@@ -20,6 +20,7 @@ afterEach(async () => {
         await Promise.race([Agents.done('main').catch(() => {}), Bun.sleep(200)])
     } finally {
         Agents.drop('main')
+        Agents.setup({ tools: () => [] })
         for (const undo of undos.splice(0).reverse()) undo()
         restoreHome(original)
     }
@@ -131,7 +132,8 @@ describe('Agents', () => {
     test('工具调用边写边推，结果落盘后能再读出来', async () => {
         const dir = tools({ 'a.ts': tool('a', 'return 1') })
         const { model } = script([{ calls: [{ name: 'a', id: 'c1', input: { x: 1 } }] }, { text: '好' }])
-        use(model, { tools: [dir], noToolRounds: 1 })
+        Agents.setup({ tools: () => [dir] })
+        use(model, { noToolRounds: 1 })
         const { events, unsub } = collect()
         await Agents.send('main', { input: 'hi' })
         await Agents.done('main')

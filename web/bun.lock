@@ -12,7 +12,7 @@
         "vue": "^3.5.0",
       },
       "devDependencies": {
-        "@kernel4632/agent-core": "^1.2.1",
+        "@kernel4632/agent-core": "^1.3.0",
         "@vitejs/plugin-vue": "^5.2.0",
         "ai": "^7.0.169",
         "typescript": "^5.6.0",
@@ -102,7 +102,7 @@
 
     "@jridgewell/sourcemap-codec": ["@jridgewell/sourcemap-codec@1.6.0", "", {}, "sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw=="],
 
-    "@kernel4632/agent-core": ["@kernel4632/agent-core@1.2.1", "", {}, "sha512-HGTE2ikfW6oxm4WLjWpKQX7XQg2Ieh6c9x1Z1KpFneejZXn6BgwNbzIL2riUJVgkcXQGvQQyMRMSZl7T3PXfyQ=="],
+    "@kernel4632/agent-core": ["@kernel4632/agent-core@1.3.0", "", {}, "sha512-VRb1aTP9V3IRTUrPirLcV2CFzv+iUcDHTfgegdAs9s/4cNjHg1Ur+ErG2ng6nGkC/V3St0yOA+V/sUbarpUeFw=="],
 
     "@rollup/rollup-android-arm-eabi": ["@rollup/rollup-android-arm-eabi@4.68.7", "", { "os": "android", "cpu": "arm" }, "sha512-ZL7MgOeMUiBum1bjzzyBotE3DuHVz+UUxcDVlLL7gpdhDM4RpjG4bZOIly7ensIcXw9jhWl7HTIIQ9KsgjykGQ=="],
 

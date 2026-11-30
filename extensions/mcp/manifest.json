@@ -1,8 +1,8 @@
 {
   "name": "mcp",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "base": 1,
   "requires": ["shell"],
   "after": ["settings"],
-  "description": "在设置页管理 MCP 连接，交给 agent-core 去连"
+  "description": "在设置页管理 MCP 连接，由本扩展连上并把工具交给 Agent"
 }

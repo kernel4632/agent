@@ -1,7 +1,7 @@
 {
   "name": "agent-backend",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "scripts": {
@@ -10,12 +10,13 @@
   },
   "dependencies": {
     "@hugeicons/core-free-icons": "^4.4.0",
-    "@kernel4632/agent-core": "^1.2.1",
+    "@kernel4632/agent-core": "^1.3.0",
+    "@ai-sdk/mcp": "^2.0.99",
+    "ai": "^7.0.169",
     "@vue/compiler-sfc": "^3.5.0",
     "vue": "^3.5.0"
   },
   "devDependencies": {
-    "ai": "^7.0.169",
     "bun-types": "^1.4.5"
   }
 }

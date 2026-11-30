@@ -4,12 +4,14 @@
 扩展前端按名字打包后从这里发出去。
 */
 
+import { Agent } from '@kernel4632/agent-core'
 import { Agents } from './features/Agents.js'
 import { Stream } from './features/Stream.js'
 import { Store } from './features/Store.js'
 import { Models } from './features/Models.js'
 import { Extension } from './features/Extension.js'
 import { Loader } from './features/Loader.js'
+import { MCP } from './features/MCP.js'
 
 const encoder = new TextEncoder()
 
@@ -51,10 +53,17 @@ async function frontend(name) {
 export function wire() {
     Agents.setup({ tools: () => Extension.paths() })
     Loader.hook({
-        targets: { Agents, Stream, Store, Models, Extension, Loader },
+        targets: { Agents, Stream, Store, Models, Extension, Loader, MCP },
         push: (id, event, data) => Stream.emit(id, event, data),
-        tool: (path) => { for (const current of Agents.all()) if (!current.agent.tools.includes(path)) current.agent.tools = [...current.agent.tools, path] },
-        untool: (path) => { for (const current of Agents.all()) current.agent.tools = current.agent.tools.filter(item => item !== path) },
+        tool: (path) => {
+            void Agent.Tool.load([path]).then(([loaded]) => {
+                if (!loaded) return
+                for (const current of Agents.all()) {
+                    if (!current.agent.tools.some(tool => tool.path === path)) current.agent.tools = [...current.agent.tools, loaded]
+                }
+            })
+        },
+        untool: (path) => { for (const current of Agents.all()) current.agent.tools = current.agent.tools.filter(tool => tool.path !== path) },
     })
 }
 

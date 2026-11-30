@@ -27,13 +27,13 @@ export interface AppConfig {
 /** 一个已打开的 Agent 实例（Agents.all() 的元素）。 */
 export interface AgentCurrent {
     agent: {
+        id: string
         history: Array<Record<string, unknown>>
-        tools: string[]
+        tools: Array<{ name: string, path?: string, description?: string, parameters?: unknown, run: (...args: any[]) => unknown, timeout?: number }>
         config: Record<string, any>
-        MCP: { list: Array<{ name: string, enabled?: boolean }>, open(name: string): Promise<unknown>, close(name: string): Promise<unknown> }
         ratios?: Record<string, unknown>
         contextRatio?: number
-        stop(): Promise<unknown>
+        stop(): Promise<{ stopped: true, wasRunning: boolean }>
         send(input?: unknown, callbacks?: Record<string, unknown>): Promise<unknown>
         compact(callbacks?: Record<string, unknown>): Promise<unknown>
     }
@@ -117,6 +117,15 @@ export interface StreamApi {
     clear(id: string): void
 }
 
+
+/** MCP：宿主侧的远程工具连接（方法签名见 features/MCP.js）。 */
+export interface MCPApi {
+    connect(servers: Array<Record<string, unknown>>, clients: Map<string, unknown>): void
+    close(clients: Map<string, unknown>, name?: string): Promise<boolean>
+    apply(agent: AgentCurrent['agent'], clients: Map<string, unknown>): void
+    wrap(server: string, tools: Record<string, any>): Promise<AgentCurrent['agent']['tools']>
+}
+
 // server.js 的 wire() 注入给 Loader 的 targets；hooks.push / tool / untool 由 wire 实现内部使用。
 export interface Ctx {
     name: string
@@ -126,6 +135,7 @@ export interface Ctx {
     Models: ModelsApi
     Extension: ExtensionApi
     Loader: LoaderApi
+    MCP: MCPApi
     /** 包任意导出对象上的方法，后加载的在外层；返回撤掉这一层的函数。 */
     patch<T extends object>(target: T, key: string, wrap: (original: any) => (...args: any[]) => any): () => void
     /** 登记一个工具文件路径，挂到每个 Agent。返回路径。 */

@@ -72,7 +72,9 @@ export const Agents = {
         await Store.ensure(id)
         const [config, meta, history] = await Promise.all([Store.config(), Store.meta(id), Store.history(id)])
         const resolved = options(meta, config)
-        const agent = Agent.create({ id, history, tools: extras.tools(), MCP: config.mcp ?? meta.mcp ?? [], ...resolved.config })
+        const { tools: _tools, MCP: _mcp, ...fields } = resolved.config
+        const tools = await Agent.Tool.load(extras.tools())              // 核心只认工具对象；路径由宿主在这里读成对象
+        const agent = Agent.create({ id, history, tools, ...fields })
         const current = { agent, model: resolved.model, effort: resolved.effort, models: resolved.models, fault: resolved.fault }
         agents.set(id, current)
         return current

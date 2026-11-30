@@ -29,7 +29,7 @@ web/src/
 extensions/<name>/             内置与第三方同一写法（manifest + backend.js + 可选 frontend/）
 ```
 
-依赖：`@kernel4632/agent-core` 通过 npm 的 `^1.2.1` 安装（`bun install` 即可），不要改用 `file:` 本地路径。
+依赖：`@kernel4632/agent-core` 通过 npm 的 `^1.3.0` 安装（`bun install` 即可），不要改用 `file:` 本地路径。
 
 ## 一次请求怎么走
 
