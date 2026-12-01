@@ -19,6 +19,12 @@ const modelOpen = ref(false)
 const contextOpen = ref(false)
 const efforts: Record<string, string> = { minimal: '最低', low: '低', medium: '中', high: '高', xhigh: '极高' }
 const model = computed(() => Agent.state.models.find(item => item.id === Agent.state.model))
+// 面板候选按 id 去重：供应商配置里同一模型可能登记两次（实测快照里就出现两条同 id 的 rwkv-test），
+// 画两行一样的没意义，还会撞 v-for 的 key。
+const models = computed(() => {
+  const seen = new Set<string>()
+  return Agent.state.models.filter(item => seen.has(item.id) ? false : (seen.add(item.id), true))
+})
 const tokens = (value?: number) => value === undefined ? '无' : value >= 1e6 ? `${(value / 1e6).toFixed(1).replace(/\.0$/, '')}M` : value >= 1000 ? `${(value / 1000).toFixed(1).replace(/\.0$/, '')}k` : String(value)
 
 const requests = computed(() => Agent.state.history.flatMap(message => 'request' in message && message.role !== 'error' && message.request ? [message.request as RequestRecord] : []))
@@ -57,7 +63,7 @@ function compact() { contextOpen.value = false; Agent.compact() }
         </span>
       </template>
       <div class="stats__list">
-        <KimaListItem v-for="item in Agent.state.models" :key="item.id" :model-value="Agent.state.model" :value="item.id" :label="item.name" selectable @update:model-value="choose">
+        <KimaListItem v-for="item in models" :key="item.id" :model-value="Agent.state.model" :value="item.id" :label="item.name" selectable @update:model-value="choose">
           <template #trailing><Icon v-if="item.id === Agent.state.model" :icon="Tick02Icon" :size="16" /></template>
         </KimaListItem>
       </div>
