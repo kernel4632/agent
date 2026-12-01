@@ -56,22 +56,26 @@ export default ctx => {
     })
     ctx.patch(ctx.Agents, 'callbacks', /** @param {(id: string) => Record<string, any>} original */ original => id => {
         const base = original(id)
-        const onInject = base.onInject
+        const onEvent = base.onEvent
         return {
             ...base,
-            /** @param {unknown} info */
-            async onInject(info) {
-                const prior = await onInject?.(info)
-                // 技能目录只在会话首轮注入：目录基本不变，每轮重发是上下文噪音，
-                // 弱模型（textTools）会被重复目录带偏（todo 扩展同款教训，见其注释）。
-                const started = ctx.Agents.get(id)?.agent.history.some(message => message.role === 'user') ?? false
-                if (started) return prior
-                const disabled = new Set((await ctx.Store.config()).skills?.disabled ?? [])
-                const items = (await scan()).filter(item => !disabled.has(item.name))
-                if (!items.length) return prior
-                const catalog = items.map(item => `- ${item.name}：${item.title}${item.description ? `，${item.description}` : ''}`).join('\n')
-                const block = `可用技能（用 skill 工具、参数 name 读取全文）：\n${catalog}`
-                return prior ? `${prior}\n\n${block}` : block
+            /** @param {any} event */
+            onEvent(event) {
+                if (event.type === 'before-ask') {
+                    // core 1.4：注入时机是 before-ask 事件。先让更内层的扩展注入，再拼自己的技能目录。
+                    return Promise.resolve(onEvent?.(event)).then(async () => {
+                        // 技能目录只在会话首轮注入：目录基本不变，每轮重发是上下文噪音，
+                        // 弱模型（textTools）会被重复目录带偏（todo 扩展同款教训，见其注释）。
+                        const started = ctx.Agents.get(id)?.agent.history.some(message => message.role === 'user') ?? false
+                        if (started) return
+                        const disabled = new Set((await ctx.Store.config()).skills?.disabled ?? [])
+                        const items = (await scan()).filter(item => !disabled.has(item.name))
+                        if (!items.length) return
+                        const catalog = items.map(item => `- ${item.name}：${item.title}${item.description ? `，${item.description}` : ''}`).join('\n')
+                        event.inject(`可用技能（用 skill 工具、参数 name 读取全文）：\n${catalog}`)
+                    })
+                }
+                return onEvent?.(event)
             },
         }
     })

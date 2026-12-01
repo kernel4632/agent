@@ -1,5 +1,6 @@
 /*
-权限审批：patch Agents.callbacks，加上 onPermission。没装这个扩展时，core 不传回调，工具直接执行。
+权限审批：patch Agents.callbacks 的 onEvent，拦截 core 1.4 的 tool-call 事件——先原样转发（页面实时看到调用写完），
+再按规则审批：allow 放行；deny / 用户拒绝调 event.deny(原因)，core 会把拒绝写进结果。没装这个扩展时工具直接执行。
 规则存在 config.permission：键是工具名，值是 allow / deny / ask，或一张「参数模式 → 动作」表。
 `*` 是默认动作。问的时候推 permission.ask，等 permission.answer；页面刷新时快照里带上还在等的请求。
 */
@@ -80,17 +81,23 @@ async function remember(ctx, item) {
 
 /** @param {import('agent-backend').Ctx} ctx */
 export default ctx => {
-    ctx.patch(ctx.Agents, 'callbacks', /** @param {(id: string) => Record<string, unknown>} original */ original => id => {
+    ctx.patch(ctx.Agents, 'callbacks', /** @param {(id: string) => Record<string, any>} original */ original => id => {
         const base = original(id)
         return {
             ...base,
-            /** @param {ToolCallInfo} call */
-            async onPermission(call) {
-                const rules = /** @type {Record<string, unknown>} */ ({ ...DEFAULTS, ...(await ctx.Store.config()).permission })
-                const action = decide(call.toolName, call.input, rules)
-                if (action === 'allow') return true
-                if (action === 'deny') return false
-                return ask(ctx, id, call)
+            /** @param {any} event */
+            onEvent(event) {
+                if (event.type === 'tool-call' && !event.call.invalid) {
+                    void base.onEvent(event)                                 // 先转发：调用的写入是实时状态，审批不挡显示
+                    return (async () => {                                    // 返回的 promise 被 core 等待：批完才放行 / 拒绝
+                        const rules = /** @type {Record<string, unknown>} */ ({ ...DEFAULTS, ...(await ctx.Store.config()).permission })
+                        const action = decide(event.call.toolName, event.call.input, rules)
+                        if (action === 'allow') return
+                        if (action === 'deny') return event.deny('命中拒绝规则')
+                        if (!await ask(ctx, id, event.call)) event.deny('工具执行被用户拒绝')
+                    })()
+                }
+                return base.onEvent(event)
             },
         }
     })

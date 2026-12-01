@@ -3,7 +3,7 @@
 需要时：RUN_REAL=1 bun test tests/real.send.test.js
 
 密钥只从 /home/box/secrets/lingloft.env 读，不打印、不写入仓库、不拷到别处。
-没有重试，请求 60 秒超时，noToolRounds=1；超过 3 次请求或 90 秒就停。
+没有重试，请求 60 秒超时，loop.idleRounds=1；超过 3 次请求或 90 秒就停。
 */
 
 import { afterEach, describe, expect, test } from 'bun:test'
@@ -53,7 +53,7 @@ describe('真实请求', () => {
         await Store.configure({
             providers: [{ name: 'relay', baseURL: cred.baseURL, apiKey: cred.key, protocol: 'chat', models: [{ id: 'glm-latest', context: 128000 }] }],
             models: { chat: 'relay/glm-latest' },
-            noToolRounds: 1,
+            loop: { idleRounds: 1 },
             retryMaxTries: 0,
             requestTimeout: 60_000,
             permission: { '*': 'allow' },

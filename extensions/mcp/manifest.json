@@ -4,5 +4,5 @@
   "base": 1,
   "requires": ["shell"],
   "after": ["settings"],
-  "description": "在设置页管理 MCP 连接，由本扩展连上并把工具交给 Agent"
+  "description": "在设置页管理 MCP 连接；连接池在扩展里自管，把远端工具交给会话"
 }

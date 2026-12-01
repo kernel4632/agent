@@ -39,7 +39,7 @@ describe('本地 RWKV 工具调用', () => {
         await Store.configure({
             providers: [{ name: 'local', baseURL: BASE, apiKey: 'sk-rwkv', protocol: 'chat', models: [{ id: 'rwkv-test', context: 32768, textTools: true }] }],
             models: { chat: 'local/rwkv-test' },
-            noToolRounds: 1,
+            loop: { idleRounds: 1 },
             retryMaxTries: 0,
             requestTimeout: 120_000,
             permission: { '*': 'allow' },

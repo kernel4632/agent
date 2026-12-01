@@ -13,7 +13,7 @@ import { Stream } from './Stream.js'
 const agents = new Map()
 const jobs = new Map()
 const reserved = new Set()
-let extras = { tools: () => [] }                                        // 由 server 注入：避免同层 import Extension
+let extras = { tools: () => [], mcp: () => [] }                         // 由 server 注入：避免同层 import Extension
 
 function busy() {
     const error = new Error('正在运行')
@@ -36,8 +36,9 @@ function options(meta, config) {
     const shared = { ...rest(config), contextRatio: meta.contextRatio, ratios: meta.ratios ?? {} }
     try {
         const resolved = Models.resolve(config, modelId, meta.effort)
+        // 压缩模型配了就把「用它总结历史」的函数交给 core；没配走 core 默认（当前模型总结）。
         const compactId = config.models?.compact
-        const compact = compactId ? Models.resolve(config, compactId) : undefined
+        const compact = compactId ? Models.compact(Models.resolve(config, compactId)) : undefined
         return { model: modelId, effort: meta.effort, models, fault: '', config: { ...shared, ...resolved, ...(compact ? { compact } : {}) } }
     } catch (error) {
         // 没有配好模型时仍打开会话，好让界面和设置能用；真正发请求时再拦住。
@@ -72,9 +73,10 @@ export const Agents = {
         await Store.ensure(id)
         const [config, meta, history] = await Promise.all([Store.config(), Store.meta(id), Store.history(id)])
         const resolved = options(meta, config)
-        const { tools: _tools, MCP: _mcp, ...fields } = resolved.config
-        const tools = await Agent.Tool.load(extras.tools())              // 核心只认工具对象；路径由宿主在这里读成对象
-        const agent = Agent.create({ id, history, tools, ...fields })
+        // core 1.4：tools 是工具对象数组。文件工具由 Agent.Tool.load 加载（getter 热读，改文件下一轮生效）；
+        // MCP 工具由 mcp 扩展把已连上的服务转成对象交过来（core 不再内置 MCP 客户端）。
+        const [loaded, remote] = await Promise.all([Agent.Tool.load(extras.tools()), Promise.resolve().then(() => extras.mcp())])
+        const agent = Agent.create({ id, history, tools: [...loaded, ...remote], ...resolved.config })
         const current = { agent, model: resolved.model, effort: resolved.effort, models: resolved.models, fault: resolved.fault }
         agents.set(id, current)
         return current
@@ -94,6 +96,7 @@ export const Agents = {
     callbacks(id) {
         return {
             onEvent(event) {
+                if (event.type === 'before-ask') return                   // 注入时机不是给用户看的；inject 字段也没法序列化
                 const written = event.type === 'message' ? Store.appendHistory(id, event.message) : undefined
                 if (event.type === 'step') {
                     const current = agents.get(id)

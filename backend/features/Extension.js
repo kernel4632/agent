@@ -106,6 +106,9 @@ export const Extension = {
         return op.handler(body)
     },
 
+    // 取某个扩展 expose 的接口（server 装配层用；扩展之间走 ctx.use）。
+    use(other) { return exposed.get(other) },
+
     // 当前已登记的工具路径（所有扩展合计，拔出时会拿掉）。
     paths() { return [...paths] },
 

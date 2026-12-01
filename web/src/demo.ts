@@ -56,7 +56,7 @@ function player(listener: Listener, signal: AbortSignal) {
       const call = { toolCallId, toolName, input }
       current.calls.push(call)
       current.content.push({ type: 'tool-call', ...call })
-      emit({ type: 'tool-call', call })
+      emit({ type: 'tool-call', call, deny: () => {} } as Event)
     },
     async end(input: number, output: number, cacheRead?: number) {
       await wait(200)

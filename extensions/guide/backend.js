@@ -57,11 +57,94 @@ export default ctx => {
     ctx.patch(ctx.Agents, 'callbacks', /** @param {(id: string) => Record<string, any>} original */ original => id => {
         const base = original(id)
         const onEvent = base.onEvent
-        const onInject = base.onInject
         return {
             ...base,
             /** @param {any} event */
             onEvent(event) {
+                if (event.type === 'before-ask') {
+                    // core 1.4：注入时机是 before-ask 事件，多次 inject 由 core 拼接。先让更内层的扩展注入，
+                    // 再算自己的引导语；inject 的文字只挂在这一次请求上，不进 history。
+                    return Promise.resolve(onEvent?.(event)).then(async () => {
+                        const note = state(id)
+                        const started = ctx.Agents.get(id)?.agent.history.some(message => message.role === 'user') ?? false
+                        const blocks = []
+
+                        // 1. 干活导向：首轮注入工作方法 + 沙箱位置。
+                        //    TODO（设置页一并迁移）：稳定文本应走 config.system（每轮生效且不破缓存），注入只是过渡方案。
+                        if (!started) {
+                            blocks.push([
+                                '工作方法（重要）：',
+                                '- 收到任务后先想一步计划，然后直接开始产出成品（写文件、写代码），不要反复勘察环境。',
+                                '- 工具结果会原样返回给你；同一个调用重复执行会得到相同结果，信息拿一次就够。',
+                                '- write_file 用相对路径（如 index.html）会落在沙箱工作区，可以直接写；父目录不存在会自动创建。',
+                                '- 一次 write_file 就写完整内容；内容太长被截断时，把成品拆成多个文件分别写。',
+                                '- 完成任务后立即调用 finish 工具结束；不要在完成后继续调用任何工具。',
+                                '- 任务要求多个文件时，逐个写完每一个再结束。',
+                            ].join('\n'))
+                        }
+
+                        // 2. 打转检测 → 逐级纠偏；窗口里出现新动作（探索恢复 / 开始产出）就降级复位。
+                        //    注入纪律：纠偏语会变成临时 user 消息、打破模型缓存——命中后强制冷却 COOLDOWN_ROUNDS 轮，
+                        //    给模型消化时间；冷却中不注入，冷却耗尽仍在打转才升下一级（冷却末轮直接注入，不空等）。
+                        // 撞墙检测不受任务类型门控：即使勘察任务，反复调用被拒绝的工具也必须制止（任务 5 实录 shell×24 撞 deny）。
+                        /** @param {string} toolName @returns {string | undefined} 最近一次该工具的失败/拒绝原因 */
+                        const whyBlocked = (toolName) => {
+                            const history = ctx.Agents.get(id)?.agent.history ?? []
+                            for (const message of [...history].reverse()) {
+                                if (message.role !== 'tool') continue
+                                for (const part of Array.isArray(message.content) ? message.content : []) {
+                                    if (part.type !== 'tool-result' || part.toolName !== toolName) continue
+                                    const type = String(part.output?.type ?? '')
+                                    if (type.startsWith('error') || type === 'execution-denied') return String(part.output?.value ?? part.output?.reason ?? '调用失败')
+                                }
+                                return undefined        // 这个工具最近一次是成功的：没被拦
+                            }
+                            return undefined
+                        }
+                        const blocked = sameTail(note.signatures) && note.signatures.at(-1)?.split(';').map(/** @param {string} one */ one => JSON.parse(one)).some(/** @param {any} c */ c => whyBlocked(c.toolName))
+                        const repeating = blocked || sameTail(note.signatures) || sameTail(note.texts) || (wantsOutput(id) && isLooking(note.signatures))
+                        let nudge = false                     // 本轮要不要注入引导语
+                        if (note.cooldown > 0) {
+                            note.cooldown -= 1
+                            if (note.cooldown === 0 && repeating) { if (note.stage < 2) note.stage += 1; nudge = true }
+                        } else if (repeating) {
+                            note.stage = Math.min(note.stage + 1, 2)
+                            nudge = true
+                        } else if (note.stage && note.signatures.length >= 2) {
+                            note.stage = 0                    // 窗口里出现了新动作：模型已恢复，降级复位
+                        }
+                        if (nudge) {
+                            if (blocked) {
+                                // 撞墙引导：点破「这个工具不可用」——弱模型读不懂「被用户拒绝」，要直说这个工具已被禁用
+                                const tool = note.signatures.at(-1)?.split(';').map(/** @param {string} one */ one => JSON.parse(one)).find(/** @param {any} c */ c => whyBlocked(c.toolName))
+                                const why = tool ? whyBlocked(tool.toolName) : '被拒绝'
+                                blocks.push(`[下一步指令] 工具 ${tool?.toolName ?? ''} 已被禁用（${why}），之后也不能用它。继续完成任务本身：根据已有信息直接给出结果或改用可用的工具。`)
+                            } else if (note.stage === 1) {
+                                // 失败引导：指名道姓说清哪次调用坏了、下一步的输出物是什么。
+                                // 弱模型提示词铁律：不说否定句（复读会强化错误），只给下一步的肯定指令；短；给可照抄的格式。
+                                const history = ctx.Agents.get(id)?.agent.history ?? []
+                                const lastResults = history.filter(m => m.role === 'tool').slice(-LOOK_LIMIT)
+                                const bad = lastResults.flatMap(m => Array.isArray(m.content) ? m.content.filter(p => p.type === 'tool-result') : []).find(p => {
+                                    const type = String(p.output?.type ?? '')
+                                    return type.startsWith('error') || type === 'execution-denied' || /拒绝|denied|找不到|不存在|不能为空/i.test(String(p.output?.value ?? p.output?.reason ?? ''))
+                                })
+                                if (bad) {
+                                    const why = String(bad.output?.value ?? bad.output?.reason ?? '调用失败').slice(0, 120)
+                                    blocks.push(`[下一步指令] ${bad.toolName} 的调用失败了：${why}。换用 write_file 工具直接写出任务成品，格式照抄：\n\n<tool_call>\n{"name": "write_file", "arguments": {"path": "文件名", "content": "任务成品的完整内容"}}\n</tool_call>`)
+                                } else {
+                                    blocks.push('[下一步指令] 你已经收集了足够的信息。现在输出一个 write_file 调用把任务成品写进文件，格式照抄：\n\n<tool_call>\n{"name": "write_file", "arguments": {"path": "文件名", "content": "任务成品的完整内容"}}\n</tool_call>\n\n写完文件后输出 finish 调用结束。')
+                                }
+                            } else {
+                                blocks.push('[下一步指令] 现在只需要两个调用：先输出 write_file 调用写出任务成品，然后输出 finish 调用结束。文件路径用简单文件名（如 result.txt）。照抄格式：\n\n<tool_call>\n{"name": "write_file", "arguments": {"path": "result.txt", "content": "...内容..."}}\n{"name": "finish", "arguments": {}}\n</tool_call>')
+                            }
+                            note.signatures = []        // 清观察：进入冷却，给引导语一轮以上的生效窗口
+                            note.texts = []
+                            note.cooldown = COOLDOWN_ROUNDS
+                        }
+                        const mine = blocks.filter(Boolean).join('\n\n')
+                        if (mine) event.inject(mine)
+                    })
+                }
                 const result = onEvent?.(event)
                 if (event.type === 'step') {
                     const note = state(id)
@@ -76,87 +159,6 @@ export default ctx => {
                     }
                 }
                 return result
-            },
-            /** @param {unknown} info */
-            async onInject(info) {
-                const prior = await onInject?.(info)
-                const note = state(id)
-                const started = ctx.Agents.get(id)?.agent.history.some(message => message.role === 'user') ?? false
-                const blocks = []
-
-                // 1. 干活导向：首轮注入工作方法 + 沙箱位置。
-                //    TODO（设置页一并迁移）：稳定文本应走 config.system（每轮生效且不破缓存），注入只是过渡方案。
-                if (!started) {
-                    blocks.push([
-                        '工作方法（重要）：',
-                        '- 收到任务后先想一步计划，然后直接开始产出成品（写文件、写代码），不要反复勘察环境。',
-                        '- 工具结果会原样返回给你；同一个调用重复执行会得到相同结果，信息拿一次就够。',
-                        '- write_file 用相对路径（如 index.html）会落在沙箱工作区，可以直接写；父目录不存在会自动创建。',
-                        '- 一次 write_file 就写完整内容；内容太长被截断时，把成品拆成多个文件分别写。',
-                        '- 完成任务后立即调用 finish 工具结束；不要在完成后继续调用任何工具。',
-                        '- 任务要求多个文件时，逐个写完每一个再结束。',
-                    ].join('\n'))
-                }
-
-                // 2. 打转检测 → 逐级纠偏；窗口里出现新动作（探索恢复 / 开始产出）就降级复位。
-                //    注入纪律：纠偏语会变成临时 user 消息、打破模型缓存——命中后强制冷却 COOLDOWN_ROUNDS 轮，
-                //    给模型消化时间；冷却中不注入，冷却耗尽仍在打转才升下一级（冷却末轮直接注入，不空等）。
-                // 撞墙检测不受任务类型门控：即使勘察任务，反复调用被拒绝的工具也必须制止（任务 5 实录 shell×24 撞 deny）。
-                /** @param {string} toolName @returns {string | undefined} 最近一次该工具的失败/拒绝原因 */
-                const whyBlocked = (toolName) => {
-                    const history = ctx.Agents.get(id)?.agent.history ?? []
-                    for (const message of [...history].reverse()) {
-                        if (message.role !== 'tool') continue
-                        for (const part of Array.isArray(message.content) ? message.content : []) {
-                            if (part.type !== 'tool-result' || part.toolName !== toolName) continue
-                            const type = String(part.output?.type ?? '')
-                            if (type.startsWith('error') || type === 'execution-denied') return String(part.output?.value ?? part.output?.reason ?? '调用失败')
-                        }
-                        return undefined        // 这个工具最近一次是成功的：没被拦
-                    }
-                    return undefined
-                }
-                const blocked = sameTail(note.signatures) && note.signatures.at(-1)?.split(';').map(/** @param {string} one */ one => JSON.parse(one)).some(/** @param {any} c */ c => whyBlocked(c.toolName))
-                const repeating = blocked || sameTail(note.signatures) || sameTail(note.texts) || (wantsOutput(id) && isLooking(note.signatures))
-                let nudge = false                     // 本轮要不要注入引导语
-                if (note.cooldown > 0) {
-                    note.cooldown -= 1
-                    if (note.cooldown === 0 && repeating) { if (note.stage < 2) note.stage += 1; nudge = true }
-                } else if (repeating) {
-                    note.stage = Math.min(note.stage + 1, 2)
-                    nudge = true
-                } else if (note.stage && note.signatures.length >= 2) {
-                    note.stage = 0                    // 窗口里出现了新动作：模型已恢复，降级复位
-                }
-                if (nudge) {
-                    if (blocked) {
-                        // 撞墙引导：点破「这个工具不可用」——弱模型读不懂「被用户拒绝」，要直说这个工具已被禁用
-                        const tool = note.signatures.at(-1)?.split(';').map(/** @param {string} one */ one => JSON.parse(one)).find(/** @param {any} c */ c => whyBlocked(c.toolName))
-                        const why = tool ? whyBlocked(tool.toolName) : '被拒绝'
-                        blocks.push(`[下一步指令] 工具 ${tool?.toolName ?? ''} 已被禁用（${why}），之后也不能用它。继续完成任务本身：根据已有信息直接给出结果或改用可用的工具。`)
-                    } else if (note.stage === 1) {
-                        // 失败引导：指名道姓说清哪次调用坏了、下一步的输出物是什么。
-                        // 弱模型提示词铁律：不说否定句（复读会强化错误），只给下一步的肯定指令；短；给可照抄的格式。
-                        const history = ctx.Agents.get(id)?.agent.history ?? []
-                        const lastResults = history.filter(m => m.role === 'tool').slice(-LOOK_LIMIT)
-                        const bad = lastResults.flatMap(m => Array.isArray(m.content) ? m.content.filter(p => p.type === 'tool-result') : []).find(p => {
-                            const type = String(p.output?.type ?? '')
-                            return type.startsWith('error') || type === 'execution-denied' || /拒绝|denied|找不到|不存在|不能为空/i.test(String(p.output?.value ?? p.output?.reason ?? ''))
-                        })
-                        if (bad) {
-                            const why = String(bad.output?.value ?? bad.output?.reason ?? '调用失败').slice(0, 120)
-                            blocks.push(`[下一步指令] ${bad.toolName} 的调用失败了：${why}。换用 write_file 工具直接写出任务成品，格式照抄：\n\n<tool_call>\n{"name": "write_file", "arguments": {"path": "文件名", "content": "任务成品的完整内容"}}\n</tool_call>`)
-                        } else {
-                            blocks.push('[下一步指令] 你已经收集了足够的信息。现在输出一个 write_file 调用把任务成品写进文件，格式照抄：\n\n<tool_call>\n{"name": "write_file", "arguments": {"path": "文件名", "content": "任务成品的完整内容"}}\n</tool_call>\n\n写完文件后输出 finish 调用结束。')
-                        }
-                    } else {
-                        blocks.push('[下一步指令] 现在只需要两个调用：先输出 write_file 调用写出任务成品，然后输出 finish 调用结束。文件路径用简单文件名（如 result.txt）。照抄格式：\n\n<tool_call>\n{"name": "write_file", "arguments": {"path": "result.txt", "content": "...内容..."}}\n{"name": "finish", "arguments": {}}\n</tool_call>')
-                    }
-                    note.signatures = []        // 清观察：进入冷却，给引导语一轮以上的生效窗口
-                    note.texts = []
-                    note.cooldown = COOLDOWN_ROUNDS
-                }
-                return [prior, ...blocks].filter(Boolean).join('\n\n')
             },
         }
     })

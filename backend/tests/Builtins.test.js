@@ -18,7 +18,7 @@ const undos = []
 async function boot(model, extra = {}) {
     const dir = dataDir()
     wire()
-    await Store.configure({ providers: [], models: { chat: 'mock/x', compact: '' }, noToolRounds: 1, retryMaxTries: 0, requestTimeout: 15 })
+    await Store.configure({ providers: [], models: { chat: 'mock/x', compact: '' }, loop: { idleRounds: 1 }, retryMaxTries: 0, requestTimeout: 15 })
     undos.push(Extension.patch(Models, 'resolve', () => () => ({ model, stream: false, ...extra })))
     await Loader.start({ roots: [builtins] })
     return dir

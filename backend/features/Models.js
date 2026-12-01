@@ -1,7 +1,13 @@
 /*
 把配置里的供应商和模型翻译成 agent-core 的连接参数，以及给前端的模型列表。
 模型 id 对外是 `供应商名/模型 id`。某一档思考强度写的参数原样合进 core 的 config，代码不认识任何一家供应商。
+压缩是例外：core 1.4 的 config.compact 是函数，这里把压缩模型的连接参数翻译成「用它给历史做总结」的函数。
 */
+
+import { Agent } from '@kernel4632/agent-core'
+
+// 压缩总结的提示词：让下一次请求拿到「还够用」的上下文，而不是文风优美的复述。
+const COMPACT_SYSTEM = '你负责压缩一段 agent 的对话历史。把它压成一份简洁的中文总结，供后续工作继续使用。保留：任务目标、关键决定与结论、已完成的操作及其结果、重要的文件路径和数据、还没做完的事。不要客套和复述过程，直接输出总结正文。'
 
 export const Models = {
     // 前端要的列表：id、显示名、支持的思考强度、上下文预算。
@@ -49,6 +55,25 @@ export const Models = {
             ...(model.textTools ? { textTools: true } : {}),
             ...rest,
             ...(provider.provider || extraProvider ? { provider: { ...provider.provider, ...extraProvider } } : {}),
+        }
+    },
+
+    /*
+    压缩：把「压缩模型」的连接参数变成 core 1.4 要的 compact 函数。
+    失败记录不发（它只是渲染用的记录）；旧的压缩总结折成一段用户消息；压缩不限输出长度。
+    返回 core 期望的消息数组（一条 role: 'compact' 的总结）。
+    */
+    compact(resolved) {
+        const { maxTokens, ...ask } = resolved
+        return async (history, { signal }) => {
+            const messages = []
+            for (const { id, request, ...message } of history) {
+                if (message.role === 'error') continue
+                if (message.role === 'compact') { messages.push({ role: 'user', content: `此前对话的总结：\n${message.content}` }); continue }
+                messages.push(message)
+            }
+            const reply = await Agent.LLM.ask({ ...ask, system: COMPACT_SYSTEM, messages, signal })
+            return [{ role: 'compact', content: reply.text }]
         }
     },
 }

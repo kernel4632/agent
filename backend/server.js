@@ -11,7 +11,6 @@ import { Store } from './features/Store.js'
 import { Models } from './features/Models.js'
 import { Extension } from './features/Extension.js'
 import { Loader } from './features/Loader.js'
-import { MCP } from './features/MCP.js'
 
 const encoder = new TextEncoder()
 
@@ -51,17 +50,14 @@ async function frontend(name) {
 }
 
 export function wire() {
-    Agents.setup({ tools: () => Extension.paths() })
+    Agents.setup({ tools: () => Extension.paths(), mcp: () => Extension.use('mcp')?.tools() ?? [] })
     Loader.hook({
-        targets: { Agents, Stream, Store, Models, Extension, Loader, MCP },
+        targets: { Agents, Stream, Store, Models, Extension, Loader },
         push: (id, event, data) => Stream.emit(id, event, data),
-        tool: (path) => {
-            void Agent.Tool.load([path]).then(([loaded]) => {
-                if (!loaded) return
-                for (const current of Agents.all()) {
-                    if (!current.agent.tools.some(tool => tool.path === path)) current.agent.tools = [...current.agent.tools, loaded]
-                }
-            })
+        // core 1.4 的 agent.tools 是工具对象数组：登记时 load 成对象再挂到活会话上，撤销按来源路径过滤（MCP 工具没有 path，不受影响）。
+        tool: async (path) => {
+            const [one] = await Agent.Tool.load([path])
+            for (const current of Agents.all()) if (one && !current.agent.tools.some(tool => tool.path === path)) current.agent.tools = [...current.agent.tools, one]
         },
         untool: (path) => { for (const current of Agents.all()) current.agent.tools = current.agent.tools.filter(tool => tool.path !== path) },
     })
