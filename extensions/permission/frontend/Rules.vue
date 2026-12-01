@@ -1,15 +1,49 @@
 <!--
 权限规则（设置页「权限」分类）：一行一个工具，右边是「允许 / 询问 / 拒绝」分段选择；第一行「其他工具」就是 * 默认动作。
 按参数细分的规则（对话里点「总是允许」记下的）显示条数，分段选择改的是它的兜底动作，细则保留。
-底部可以加一个工具名；除默认行外每行都能删。整份通过 permission.set 写回 config.permission。
+底部可以加一个工具名（kima 文本框 + 提交按钮）；除默认行外每行都能删（kima 圆形图标钮）。
+整份通过 permission.set 写回 config.permission。
 -->
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, defineComponent, h, onMounted, ref, resolveDynamicComponent } from 'vue'
 import { Delete02Icon, PlusSignIcon, Shield01Icon } from '@hugeicons/core-free-icons'
 
 const props = defineProps({ api: { type: Object, required: true }, ui: { type: Object, required: true } })
 const ui = props.ui
 const Icon = ui.Icon
+
+// kima 组件登记在宿主 app 上，按名字取（同 settings/frontend/ui.js 的套路）。
+/** @param {string} name */
+const kima = name => /** @type {import('vue').Component} */ (resolveDynamicComponent(name))
+
+// 圆形图标钮：kima 按钮的 icon-only 形态。
+const Round = defineComponent({
+    props: { label: String },
+    setup: (props, { slots }) => () => h(kima('KimaButton'), { variant: 'standard', iconOnly: true, label: props.label }, () => slots.default?.()),
+})
+
+// 添加工具名的输入框：kima 文本框，每个按键即时同步（提交按钮的禁用态跟着变）。
+const Field = defineComponent({
+    props: { modelValue: String, placeholder: String, label: String },
+    emits: ['update:modelValue'],
+    setup: (props, { emit }) => () => h(kima('KimaTextField'), {
+        modelValue: props.modelValue,
+        placeholder: props.placeholder,
+        label: props.label,
+        spellcheck: false,
+        'onUpdate:modelValue': /** @param {string} value */ value => emit('update:modelValue', value),
+    }),
+})
+
+// 提交按钮：kima 按钮 + 前置图标。
+const Add = defineComponent({
+    props: { disabled: Boolean },
+    setup: (props) => () => h(kima('KimaButton'), { type: 'submit', variant: 'tonal', disabled: props.disabled }, {
+        leading: () => [h(Icon, { icon: PlusSignIcon, size: 16 })],
+        default: () => '添加',
+    }),
+})
+
 /** @type {import('vue').Ref<Record<string, unknown>>} */
 const rules = ref({})
 const name = ref('')
@@ -63,16 +97,16 @@ onMounted(load)
   <ui.List title="按工具">
     <ui.Row v-for="key in rows" :key="key" :title="key" :description="detail(rules[key])">
       <ui.Segmented :model-value="action(rules[key])" :options="options" :label="key" @update:model-value="choose(key, $event)" />
-      <button type="button" class="ui-round hit" :aria-label="`删除 ${key} 的规则`" title="删除规则" @click="drop(key)"><Icon :icon="Delete02Icon" :size="17" /></button>
+      <Round :label="`删除 ${key} 的规则`" title="删除规则" @click="drop(key)"><Icon :icon="Delete02Icon" :size="17" /></Round>
     </ui.Row>
     <form class="ui-row rules__add" @submit.prevent="add">
-      <input v-model="name" class="ui-field" placeholder="工具名，例如 shell" aria-label="工具名" spellcheck="false">
-      <button type="submit" class="ui-btn" :disabled="!name.trim()"><Icon :icon="PlusSignIcon" :size="16" />添加</button>
+      <Field v-model="name" placeholder="工具名，例如 shell" label="工具名" />
+      <Add :disabled="!name.trim()" />
     </form>
   </ui.List>
 </template>
 
 <style scoped>
 .rules__add { gap: 10px; }
-.rules__add .ui-field { flex: 1; width: auto; }
+.rules__add :deep(.kima-text-field) { flex: 1; min-width: 220px; width: auto; }
 </style>

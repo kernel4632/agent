@@ -1,13 +1,34 @@
 <!--
-任务清单面板（对话顶栏的清单图标打开）：上面一行进度「已完成 n / 共 m」和细进度条，下面每条任务一行，
-未完成是空心圆、完成是对勾并变淡划线。清单由模型通过 todo 工具维护，这里只读，随 todo.update 推送实时刷新，切换会话时重读。
+任务清单面板（对话顶栏的清单图标打开）：上面一行进度「已完成 n / 共 m」和 kima 细进度条，下面每条任务一个 kima 列表项，
+行首是 kima 复选框（面板只读，用禁用态呈现状态；完成是对勾并变淡划线）。
+清单由模型通过 todo 工具维护，这里只读，随 todo.update 推送实时刷新，切换会话时重读。
 -->
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
-import { CheckmarkCircle02Icon, CircleIcon, CheckListIcon } from '@hugeicons/core-free-icons'
+import { computed, defineComponent, h, onMounted, ref, resolveDynamicComponent, watch } from 'vue'
+import { CheckListIcon } from '@hugeicons/core-free-icons'
 
 const props = defineProps({ app: { type: Object, required: true } })
 const Icon = props.app.shared.Components.Icon
+
+// kima 组件登记在宿主 app 上，按名字取（同 settings/frontend/ui.js 的套路）。
+/** @param {string} name */
+const kima = name => /** @type {import('vue').Component} */ (resolveDynamicComponent(name))
+
+// 细进度条：kima 线形进度。
+const Progress = defineComponent({
+    props: { value: { type: Number, default: 0 }, max: { type: Number, default: 100 } },
+    setup: (props) => () => h(kima('KimaProgress'), { value: props.value, max: props.max, label: '任务进度' }),
+})
+
+// 一条任务：kima 列表项 + 行首只读复选框；清单由模型维护，这里不响应点击。
+const Item = defineComponent({
+    props: { done: Boolean },
+    setup: (props, { slots }) => () => h(kima('KimaListItem'), { class: ['todo__item', { 'is-done': props.done }] }, {
+        leading: () => [h(kima('KimaCheckbox'), { modelValue: props.done, disabled: true })],
+        default: () => slots.default?.(),
+    }),
+})
+
 /** @typedef {{ id: string, content: string, status: 'done' | 'pending' }} TodoItem */
 /** @type {import('vue').Ref<Array<TodoItem>>} */
 const items = ref([])
@@ -31,14 +52,13 @@ onMounted(load)
     <template v-if="items.length">
       <div class="todo__progress">
         <span>已完成 {{ done }} / 共 {{ items.length }}</span>
-        <span class="todo__bar"><span :style="{ width: `${(done / items.length) * 100}%` }"></span></span>
+        <Progress :value="done" :max="items.length" />
       </div>
-      <ul class="todo__list">
-        <li v-for="item in items" :key="item.id" :class="{ 'is-done': item.status === 'done' }">
-          <Icon :icon="item.status === 'done' ? CheckmarkCircle02Icon : CircleIcon" :size="18" />
-          <span>{{ item.content }}</span>
-        </li>
-      </ul>
+      <div class="todo__list" role="list">
+        <Item v-for="item in items" :key="item.id" :done="item.status === 'done'">
+          <span class="todo__content">{{ item.content }}</span>
+        </Item>
+      </div>
     </template>
     <div v-else class="todo__empty">
       <Icon :icon="CheckListIcon" :size="28" />
@@ -50,14 +70,13 @@ onMounted(load)
 
 <style scoped>
 .todo__progress { display: grid; gap: 8px; margin-bottom: 14px; font-size: 13px; color: var(--muted); }
-.todo__bar { display: block; height: 4px; border-radius: 999px; background: var(--soft-strong); overflow: hidden; }
-.todo__bar span { display: block; height: 100%; border-radius: inherit; background: var(--success); transition: width .2s; }
-.todo__list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.todo__list li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 12px; font-size: 14px; line-height: 20px; }
-.todo__list li:hover { background: var(--hover); }
-.todo__list li :deep(.icon) { margin-top: 1px; color: var(--faint); }
-.todo__list li.is-done { color: var(--faint); text-decoration: line-through; }
-.todo__list li.is-done :deep(.icon) { color: var(--success); }
+.todo__list { display: grid; gap: 2px; }
+/* 清单只读：列表项收掉手型和悬停底，不给「能点」的错觉。 */
+.todo__item { cursor: default; }
+.todo__item :deep(.kima-list-item__content) { cursor: default; }
+.todo__item.is-done .todo__content { color: var(--faint); text-decoration: line-through; }
+.todo__item.is-done :deep(.kima-checkbox) { color: var(--success); }
+.todo__content { font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
 .todo__empty { display: grid; justify-items: center; gap: 8px; padding: 48px 12px; text-align: center; color: var(--faint); }
 .todo__empty strong { color: var(--text); font-size: 15px; font-weight: 500; }
 .todo__empty p { margin: 0; font-size: 13px; }

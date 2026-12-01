@@ -1,17 +1,79 @@
 <!--
-会话主页：标题旁是「新会话」主按钮，下面是胶囊搜索框，再按分组列出会话（标题 + 相对时间）。
+会话主页：标题旁是「新会话」主按钮（kima 实心钮），标题下是 kima 搜索字段（点开形变出输入框，收起即清空过滤），
+再按分组列出会话：每行是 kima 列表项（标题 + 相对时间），选中态跟着当前会话。
 点一行把它作为标签打开；行尾两个圆形图标钮改名、删除（触屏上也常显）。改名在行内展开标题和分组两个输入框。
 -->
 <script setup>
-import { computed, onMounted, ref } from 'vue'
-import { Delete02Icon, PencilEdit02Icon, PlusSignIcon, Search01Icon } from '@hugeicons/core-free-icons'
+import { computed, defineComponent, h, onMounted, ref, resolveDynamicComponent, watch } from 'vue'
+import { Delete02Icon, PencilEdit02Icon, PlusSignIcon } from '@hugeicons/core-free-icons'
 
 const props = defineProps({ app: { type: Object, required: true } })
 const Icon = props.app.shared.Components.Icon
+
+// kima 组件登记在宿主 app 上，按名字取（同 settings/frontend/ui.js 的套路）。
+/** @param {string} name */
+const kima = name => /** @type {import('vue').Component} */ (resolveDynamicComponent(name))
+
+// 主按钮（新会话）：kima 实心按钮 + 前置图标。
+const Primary = defineComponent({
+    setup: (_, { slots }) => () => h(kima('KimaButton'), null, {
+        leading: () => slots.lead?.(),
+        default: () => slots.default?.(),
+    }),
+})
+
+// 圆形图标钮：kima 按钮的 icon-only 形态。
+const Round = defineComponent({
+    props: { label: String },
+    setup: (props, { slots }) => () => h(kima('KimaButton'), { variant: 'standard', iconOnly: true, label: props.label }, () => slots.default?.()),
+})
+
+// 搜索字段：kima 的 morph 搜索框，开合由这里控制；输入即时过滤。
+const Search = defineComponent({
+    props: { modelValue: String, open: Boolean, placeholder: String, label: String },
+    emits: ['update:modelValue', 'update:open'],
+    setup: (props, { emit }) => () => h(kima('KimaMorphField'), {
+        modelValue: props.modelValue,
+        open: props.open,
+        placeholder: props.placeholder,
+        label: props.label,
+        'onUpdate:modelValue': /** @param {string} value */ value => emit('update:modelValue', value),
+        'onUpdate:open': /** @param {boolean} value */ value => emit('update:open', value),
+    }),
+})
+
+// 行内编辑框：kima 文本框，回车提交。
+const Field = defineComponent({
+    props: { modelValue: String, placeholder: String, label: String },
+    emits: ['update:modelValue', 'enter'],
+    setup: (props, { emit }) => () => h(kima('KimaTextField'), {
+        modelValue: props.modelValue,
+        placeholder: props.placeholder,
+        label: props.label,
+        'onUpdate:modelValue': /** @param {string} value */ value => emit('update:modelValue', value),
+        onKeydown: /** @param {KeyboardEvent} event */ event => { if (event.key === 'Enter') emit('enter') },
+    }),
+})
+
+// 会话行：kima 列表项，selectable 单选组的选中态就是「当前打开的会话」。
+const Row = defineComponent({
+    props: { value: String, selected: Boolean },
+    emits: ['open'],
+    setup: (props, { slots, emit }) => () => h(kima('KimaListItem'), {
+        selectable: true,
+        modelValue: props.selected ? props.value : null,
+        'onUpdate:modelValue': () => emit('open'),
+    }, {
+        default: () => slots.default?.(),
+        trailing: () => slots.trailing?.(),
+    }),
+})
+
 /** @typedef {{ id: string, title: string, group?: string, updatedAt?: number }} SessionEntry */
 /** @type {import('vue').Ref<Array<SessionEntry>>} */
 const items = ref([])
 const query = ref('')
+const searching = ref(false)
 const editing = ref('')
 const draft = ref('')
 const groupDraft = ref('')
@@ -37,6 +99,10 @@ function when(time) {
 }
 
 async function load() { items.value = await props.app.api.op('session.list', { query: query.value }) }
+/** @param {string} value */
+function search(value) { query.value = value; load() }
+// 搜索框收起就退出过滤，列表回到全量。
+watch(searching, open => { if (!open && query.value) { query.value = ''; load() } })
 async function create() {
     const item = await props.app.api.op('session.create')
     props.app.shell.tabs.open(item.id, item.title)
@@ -76,26 +142,29 @@ props.app.on('session.rename', () => load())
     <div class="home__column">
       <header class="home__head">
         <h1>会话</h1>
-        <button type="button" class="home__new" @click="create"><Icon :icon="PlusSignIcon" :size="18" />新会话</button>
+        <Primary @click="create"><template #lead><Icon :icon="PlusSignIcon" :size="18" /></template>新会话</Primary>
       </header>
-      <label class="home__search">
-        <Icon :icon="Search01Icon" :size="18" />
-        <input v-model="query" type="search" placeholder="搜索会话" aria-label="搜索会话" @input="load">
-      </label>
+      <Search
+        class="home__search" :model-value="query" :open="searching" placeholder="搜索会话" label="搜索会话"
+        @update:model-value="search" @update:open="searching = $event"
+      />
       <section v-for="[group, list] in groups" :key="group" class="home__group">
         <h2>{{ group }}</h2>
-        <div v-for="item in list" :key="item.id" class="home__row" :class="{ 'is-on': app.shell.session === item.id }" @click="open(item)">
+        <Row
+          v-for="item in list" :key="item.id" :value="item.id" :selected="app.shell.session === item.id"
+          @open="open(item)"
+        >
           <div v-if="editing === item.id" class="home__edit" @click.stop @focusout="$event.relatedTarget?.closest?.('.home__edit') || save(item)">
-            <input v-model="draft" placeholder="标题" aria-label="标题" @keydown.enter="save(item)">
-            <input v-model="groupDraft" placeholder="分组（可留空）" aria-label="分组" @keydown.enter="save(item)">
+            <Field v-model="draft" placeholder="标题" label="标题" @enter="save(item)" />
+            <Field v-model="groupDraft" placeholder="分组（可留空）" label="分组" @enter="save(item)" />
           </div>
-          <div v-else class="home__copy">
-            <span class="home__title">{{ item.title }}</span>
+          <span v-else class="home__title">{{ item.title }}</span>
+          <template #trailing>
             <span class="home__time">{{ when(item.updatedAt) }}</span>
-          </div>
-          <button type="button" class="home__round hit" aria-label="改名" title="改名和分组" @click.stop="start(item)"><Icon :icon="PencilEdit02Icon" :size="17" /></button>
-          <button type="button" class="home__round hit" aria-label="删除" title="删除" @click.stop="remove(item)"><Icon :icon="Delete02Icon" :size="17" /></button>
-        </div>
+            <Round label="改名" title="改名和分组" @click.stop="start(item)"><Icon :icon="PencilEdit02Icon" :size="17" /></Round>
+            <Round label="删除" title="删除" @click.stop="remove(item)"><Icon :icon="Delete02Icon" :size="17" /></Round>
+          </template>
+        </Row>
       </section>
       <p v-if="!items.length" class="home__empty">{{ query ? '没有找到会话' : '还没有会话，点「新会话」开始。' }}</p>
     </div>
@@ -107,28 +176,18 @@ props.app.on('session.rename', () => load())
 .home__column { width: 100%; max-width: 760px; margin: 0 auto; padding: 32px 20px 80px; }
 .home__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
 .home__head h1 { margin: 0; font-size: 28px; font-weight: 450; letter-spacing: -.01em; }
-.home__new { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 18px 0 14px; border: 0; border-radius: 999px; background: var(--primary); color: var(--on-primary); font: inherit; font-size: 14px; font-weight: 550; cursor: pointer; }
-.home__new:hover { opacity: .88; }
-.home__search { display: flex; align-items: center; gap: 10px; height: 48px; margin-bottom: 28px; padding: 0 18px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--faint); }
-.home__search:focus-within { border-color: var(--line-strong); }
-.home__search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 15px; }
+.home__search { margin-bottom: 28px; }
 .home__group + .home__group { margin-top: 20px; }
 .home__group h2 { margin: 0 0 6px; padding: 0 12px; font-size: 13px; font-weight: 500; color: var(--faint); }
-.home__row { display: flex; align-items: center; gap: 4px; min-height: 56px; padding: 6px 8px 6px 14px; border-radius: 16px; cursor: pointer; }
-.home__row:hover { background: var(--hover); }
-.home__row.is-on { background: var(--soft-strong); }
-.home__copy { display: flex; align-items: baseline; gap: 12px; flex: 1; min-width: 0; }
-.home__title { flex: 1; min-width: 0; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home__title { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home__time { flex: none; font-size: 13px; color: var(--faint); }
-.home__edit { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; flex: 1; min-width: 0; }
-.home__edit input { min-width: 0; height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); font: inherit; }
-.home__round { display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--faint); cursor: pointer; }
-.home__round:hover { background: var(--soft-hover); color: var(--text); }
+.home__edit { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; width: 100%; min-width: 0; }
+/* kima 文本框默认 57px 高，行内编辑压到 40px。 */
+.home__edit :deep(.kima-text-field__control) { height: 40px; }
 .home__empty { margin-top: 48px; text-align: center; color: var(--faint); }
 @media (max-width: 640px) {
   .home__column { padding: 20px 12px 64px; }
   .home__head h1 { font-size: 24px; }
   .home__edit { grid-template-columns: 1fr; }
-  .home__copy { flex-direction: column; gap: 2px; align-items: stretch; }
 }
 </style>
