@@ -44,7 +44,7 @@ onMounted(load)
   <p class="ui-hint">扩展放在项目的 extensions/ 或 ~/.agents/extensions/ 里。内置扩展也能关掉或替换。</p>
   <div v-if="changed" class="ext__reload">
     <span>界面类扩展的变化要刷新页面后才完整生效。</span>
-    <button type="button" class="ui-btn" @click="reload"><Icon :icon="RefreshIcon" :size="16" />刷新</button>
+    <ui.Button @click="reload"><Icon :icon="RefreshIcon" :size="16" />刷新</ui.Button>
   </div>
   <ui.List>
     <ui.Row

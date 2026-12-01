@@ -65,7 +65,7 @@ const efforts = model => model.efforts ? Object.keys(model.efforts).length : 0
         <ui.Field v-model="draft.id" placeholder="模型 ID（必填）" label="模型 ID" />
         <ui.Field v-model="draft.name" placeholder="显示名（可空）" label="显示名" />
         <ui.Field v-model="draft.context" type="number" placeholder="上下文 token" label="上下文" />
-        <button type="button" class="ui-btn ui-btn--primary" @click="done"><Icon :icon="Tick02Icon" :size="16" />完成</button>
+        <ui.Button variant="primary" @click="done"><Icon :icon="Tick02Icon" :size="16" />完成</ui.Button>
         <label class="model__tools">
           <input v-model="draft.textTools" type="checkbox" role="switch" aria-label="模拟工具" />
           <span>模拟工具（模型不支持原生 tool_calls 时打开：工具说明写进提示词、从回复文本解析调用）</span>
@@ -73,21 +73,23 @@ const efforts = model => model.efforts ? Object.keys(model.efforts).length : 0
       </div>
       <ui.Row v-else :icon="AiBrain01Icon" :title="model.name || model.id"
         :description="[model.id, model.context ? `上下文 ${model.context}` : '', efforts(model) ? `思考强度 ${efforts(model)} 档` : '', model.textTools ? '模拟工具' : ''].filter(Boolean).join(' · ')">
-        <button type="button" class="ui-round hit" aria-label="编辑模型" title="编辑" @click="edit(index)"><Icon :icon="PencilEdit02Icon" :size="17" /></button>
-        <button type="button" class="ui-round hit" aria-label="删除模型" title="删除" @click="drop(index)"><Icon :icon="Delete02Icon" :size="17" /></button>
+        <ui.Button variant="standard" icon-only label="编辑模型" title="编辑" @click="edit(index)"><Icon :icon="PencilEdit02Icon" :size="17" /></ui.Button>
+        <ui.Button variant="standard" icon-only label="删除模型" title="删除" @click="drop(index)"><Icon :icon="Delete02Icon" :size="17" /></ui.Button>
       </ui.Row>
     </template>
     <button v-if="editing < 0" type="button" class="ui-row ui-row--link model__add" @click="addModel"><Icon :icon="PlusSignIcon" :size="18" />添加模型</button>
   </ui.List>
 
   <ui.List title="危险操作">
-    <ui.Row title="删除供应商" description="同时移除它下面的全部模型"><button type="button" class="ui-btn ui-btn--danger" @click="remove">删除</button></ui.Row>
+    <ui.Row title="删除供应商" description="同时移除它下面的全部模型"><ui.Button variant="danger" @click="remove">删除</ui.Button></ui.Row>
   </ui.List>
 </template>
 
 <style scoped>
 .model__edit { display: grid; grid-template-columns: 1.4fr 1fr 120px auto; gap: 8px; }
 .model__edit .kima-text-field { width: 100%; }
+/* 完成钮在网格里只占自己的高度，不跟着输入框拉高。 */
+.model__edit .kima-button { align-self: center; }
 .model__tools { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
 .model__tools input { width: 18px; height: 18px; }
 .model__add { justify-content: center; gap: 6px; min-height: 52px; color: var(--muted); font-size: 14px; }

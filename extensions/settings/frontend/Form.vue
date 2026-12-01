@@ -4,7 +4,7 @@ select / boolean / number / password / text 都是一行（标题在左、控件
 ids 只显示其中几张表（例如「模型」页只要 models）。
 -->
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, resolveDynamicComponent } from 'vue'
 
 const props = defineProps({
     api: { type: Object, required: true },
@@ -17,6 +17,11 @@ const ui = props.ui
 const forms = ref([])
 const values = reactive({})
 const error = ref('')
+
+// 多行文本这一轮没进 kit（kit 只加了 Button），照 ui.js 的做法按名字解析 kima 组件：
+// h()/模板里的字符串组件名不查注册表，全局注册的 kima 组件要用 resolveDynamicComponent 取。
+/** @param {string} name */
+const kima = name => /** @type {import('vue').Component} */ (resolveDynamicComponent(name))
 
 /** @param {string} key */
 function take(key) { return key.split('.').reduce((/** @type {Record<string, any>} */ cursor, part) => cursor?.[part], values) }
@@ -53,8 +58,14 @@ onMounted(load)
         <ui.Select v-if="field.type === 'select'" :model-value="take(field.key) ?? ''" :options="field.options" :label="field.label" @update:model-value="change(field.key, $event)" />
         <ui.Switch v-else-if="field.type === 'boolean'" :model-value="Boolean(take(field.key))" :label="field.label" @update:model-value="change(field.key, $event)" />
         <ui.Field v-else-if="field.type === 'number' || field.type === 'password'" :type="field.type" :model-value="take(field.key)" :label="field.label" @update:model-value="change(field.key, $event)" />
-        <textarea v-else-if="field.type === 'textarea'" class="ui-field form__area" :value="take(field.key) ?? ''" rows="4" @change="change(field.key, $event.target.value)"></textarea>
-        <textarea v-else-if="field.type === 'json'" class="ui-field form__area form__code" :value="JSON.stringify(take(field.key) ?? null, null, 2)" rows="8" @change="parse(field.key, $event.target.value)"></textarea>
+        <component
+          :is="kima('KimaTextarea')" v-else-if="field.type === 'textarea'"
+          :model-value="String(take(field.key) ?? '')" :rows="4" :label="field.label" @change="change(field.key, $event)"
+        />
+        <component
+          :is="kima('KimaTextarea')" v-else-if="field.type === 'json'" class="form__code"
+          :model-value="JSON.stringify(take(field.key) ?? null, null, 2)" :rows="8" :label="field.label" @change="parse(field.key, $event)"
+        />
         <ui.Field v-else :model-value="take(field.key)" :label="field.label" @update:model-value="change(field.key, $event)" />
       </ui.Row>
     </ui.List>
@@ -63,6 +74,6 @@ onMounted(load)
 
 <style scoped>
 .form__error { margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); font-size: 13px; }
-.form__area { width: 100%; height: auto; padding: 10px 14px; line-height: 1.5; resize: vertical; }
+/* JSON 编辑区的等宽字体：挂在组件根上，内部 textarea font: inherit 会接住。 */
 .form__code { font-family: var(--mono); font-size: 12.5px; }
 </style>

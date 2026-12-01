@@ -1,10 +1,11 @@
 /*
-设置页的一套小控件，底层是宿主全局注册的 kima 组件（KimaListItem / KimaSwitch / KimaTextField / KimaSelect / KimaRadioGroup / KimaIcon）。
+设置页的一套小控件，底层是宿主全局注册的 kima 组件（KimaListItem / KimaButton / KimaSwitch / KimaTextField / KimaSelect / KimaRadioGroup / KimaIcon）。
 按字符串组件名渲染，运行时从宿主 app 解析——与扩展前端把 vue 外置同一架构，Bundle 不需要认识 kima。
 kit(Icon) 用组件表里的 Icon 生成一次；设置页把它作为 ui 传给每个分类组件：
     <ui.List title="连接"><ui.Row title="API Key" description="…"><ui.Field type="password" v-model="key" /></ui.Row></ui.List>
     <ui.Card :icon="Globe02Icon" title="relay" subtitle="https://…" :tags="['chat', '3 个模型']" @click="open" />
-外壳样式（分组卡片、行距、图标块、标签、空态）在 css 里，由 index.js 用 app.style 挂一次；控件的观感全部归 kima 的 style.css。
+    <ui.Button variant="primary" @click="add">添加</ui.Button>
+外壳样式（分组卡片、行距、图标块、标签、空态、工具条）在 css 里，由 index.js 用 app.style 挂一次；控件的观感全部归 kima 的 style.css。
 */
 
 import { defineComponent, h, ref, resolveDynamicComponent, watch } from 'vue'
@@ -80,6 +81,21 @@ export function kit(Icon) {
         }),
     })
 
+    // 按钮：KimaButton 的肤映射。variant：primary → filled（Grok 主按钮，文字色底）；
+    // danger → tonal 换 css 里的危险色变量（kima 没有 danger 变体）；standard → 透明图标钮肤；默认 tonal（柔和底）。
+    // 图标和文字可以混排在默认插槽里（kima 的 label 槽自带行内间距），leading / trailing 插槽照常透传；
+    // title 等未声明的属性落到原生按钮上。
+    const Button = defineComponent({
+        props: { variant: String, type: { type: String, default: 'button' }, disabled: Boolean, loading: Boolean, label: String, iconOnly: Boolean },
+        emits: ['click'],
+        setup: (props, { slots, emit }) => () => h(kima('KimaButton'), {
+            class: ['ui-button', { 'ui-button--danger': props.variant === 'danger' }],
+            variant: props.variant === 'primary' ? 'filled' : props.variant === 'standard' ? 'standard' : 'tonal',
+            type: props.type, disabled: props.disabled, loading: props.loading, label: props.label, iconOnly: props.iconOnly,
+            onClick: /** @param {MouseEvent} event */ event => emit('click', event),
+        }, { leading: slots.leading, default: slots.default, trailing: slots.trailing }),
+    })
+
     const Switch = defineComponent({
         props: { modelValue: Boolean, label: String, disabled: Boolean },
         emits: ['update:modelValue'],
@@ -134,7 +150,7 @@ export function kit(Icon) {
         setup: (props, { slots }) => () => h('div', { class: 'ui-empty' }, [props.icon && h(kima('KimaIcon'), { icon: props.icon, size: 32 }), h('strong', props.title), props.text && h('p', props.text), slots.default?.()]),
     })
 
-    made = { Icon, List, Row, Card, Switch, Field, Select, Segmented, Empty }
+    made = { Icon, List, Row, Card, Button, Switch, Field, Select, Segmented, Empty }
     return made
 }
 

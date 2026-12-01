@@ -84,7 +84,7 @@ onMounted(load)
   <template v-if="!detail">
     <div class="ui-toolbar">
       <p class="ui-hint mcp__hint">连接外部工具和数据服务（MCP）。开着的连接会在每个会话里出现为工具。</p>
-      <button type="button" class="ui-btn ui-btn--primary" @click="add"><Icon :icon="PlusSignIcon" :size="18" />添加</button>
+      <ui.Button variant="primary" @click="add"><Icon :icon="PlusSignIcon" :size="18" />添加</ui.Button>
     </div>
     <ui.Card
       v-for="item in list ?? []" :key="item.name" :icon="Plug01Icon" :title="item.name" :off="item.enabled === false"
@@ -104,10 +104,10 @@ onMounted(load)
       <ui.Row title="传输方式" description="和服务端支持的方式一致"><ui.Select :model-value="selected.transport || 'http'" :options="transports" label="传输方式" @update:model-value="set('transport', $event)" /></ui.Row>
     </ui.List>
     <ui.List title="危险操作">
-      <ui.Row title="删除连接" description="从配置里移除这条 MCP 连接"><button type="button" class="ui-btn ui-btn--danger" @click="remove">删除</button></ui.Row>
+      <ui.Row title="删除连接" description="从配置里移除这条 MCP 连接"><ui.Button variant="danger" @click="remove">删除</ui.Button></ui.Row>
     </ui.List>
   </template>
-  <ui.Empty v-else-if="list" :icon="Plug01Icon" title="这条连接已经不在了"><button type="button" class="ui-btn" @click="nav.back()">返回列表</button></ui.Empty>
+  <ui.Empty v-else-if="list" :icon="Plug01Icon" title="这条连接已经不在了"><ui.Button @click="nav.back()">返回列表</ui.Button></ui.Empty>
 </template>
 
 <style scoped>

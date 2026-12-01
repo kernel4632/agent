@@ -64,7 +64,7 @@ watch(() => props.shell.category, () => scroller.value?.scrollTo?.(0, 0))
     <div class="set__grid" :class="{ 'has-pane': current, 'has-detail': route.detail }">
       <aside class="set__home">
         <header class="set__head">
-          <button type="button" class="ui-round set__round hit" aria-label="返回应用" title="返回应用" @click="leave"><Icon :icon="ArrowLeft01Icon" :size="18" /></button>
+          <ui.Button icon-only label="返回应用" title="返回应用" @click="leave"><Icon :icon="ArrowLeft01Icon" :size="18" /></ui.Button>
           <h1>设置</h1>
         </header>
         <div class="set__scroll">
@@ -80,7 +80,7 @@ watch(() => props.shell.category, () => scroller.value?.scrollTo?.(0, 0))
 
       <section v-if="current" class="set__pane">
         <header class="set__head">
-          <button type="button" class="ui-round set__round set__up hit" aria-label="返回" title="返回" @click="up"><Icon :icon="ArrowLeft01Icon" :size="18" /></button>
+          <ui.Button icon-only label="返回" title="返回" class="set__up" @click="up"><Icon :icon="ArrowLeft01Icon" :size="18" /></ui.Button>
           <h1 :title="route.detail || current.title">{{ route.detail || current.title }}</h1>
         </header>
         <div ref="scroller" class="set__scroll">
@@ -102,7 +102,6 @@ watch(() => props.shell.category, () => scroller.value?.scrollTo?.(0, 0))
 .set__pane { container: pane / inline-size; }
 .set__head { display: flex; align-items: center; gap: 10px; flex: none; height: 60px; padding: 0 16px; }
 .set__head h1 { flex: 1; min-width: 0; margin: 0; font-size: 20px; font-weight: 500; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.set__round { width: 36px; height: 36px; background: var(--soft-strong); color: var(--text); }
 .set__scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 16px 64px; overscroll-behavior: contain; }
 .set__inner { width: 100%; max-width: 720px; margin: 0 auto; }
 @container set (min-width: 880px) {

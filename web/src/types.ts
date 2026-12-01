@@ -115,6 +115,7 @@ export interface UiKit {
   List: Component
   Row: Component
   Card: Component
+  Button: Component
   Switch: Component
   Field: Component
   Select: Component

@@ -4,7 +4,7 @@
 详情态交给 Provider.vue。整份 providers 用 settings.set 写回；改名时把 models.chat / compact 里的前缀一起改掉。
 -->
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, resolveDynamicComponent } from 'vue'
 import { Globe02Icon, PlusSignIcon, Search01Icon } from '@hugeicons/core-free-icons'
 import Provider from './Provider.vue'
 
@@ -21,6 +21,11 @@ const Icon = ui.Icon
 const config = ref(null)
 const query = ref('')
 const error = ref('')
+
+// 搜索框这一轮没进 kit（kit 只加了 Button），照 ui.js 的做法按名字解析 kima 组件：
+// h()/模板里的字符串组件名不查注册表，全局注册的 kima 组件要用 resolveDynamicComponent 取。
+/** @param {string} name */
+const kima = name => /** @type {import('vue').Component} */ (resolveDynamicComponent(name))
 
 /** @type {import('vue').ComputedRef<Array<ProviderEntry>>} */
 const providers = computed(() => config.value?.providers ?? [])
@@ -77,8 +82,8 @@ onMounted(load)
   <p v-if="error" class="providers__error" role="alert">{{ error }}</p>
   <template v-if="!detail">
     <div class="ui-toolbar">
-      <label class="ui-search"><Icon :icon="Search01Icon" :size="18" /><input v-model="query" type="search" placeholder="搜索供应商" aria-label="搜索供应商"></label>
-      <button type="button" class="ui-btn ui-btn--primary" aria-label="添加供应商" @click="add"><Icon :icon="PlusSignIcon" :size="18" />添加</button>
+      <component :is="kima('KimaTextField')" class="providers__search" v-model="query" type="search" placeholder="搜索供应商" label="搜索供应商" />
+      <ui.Button variant="primary" @click="add"><Icon :icon="PlusSignIcon" :size="18" />添加</ui.Button>
     </div>
     <p v-if="providers.length" class="ui-hint">{{ query.trim() ? `找到 ${filtered.length} 个` : `${providers.length} 个供应商` }}</p>
     <ui.Card
@@ -91,10 +96,12 @@ onMounted(load)
   </template>
   <Provider v-else-if="selected" :key="selected.name" :provider="selected" :ui="ui" @update="update" @remove="remove" />
   <ui.Empty v-else-if="config" :icon="Globe02Icon" title="这个供应商已经不在了">
-    <button type="button" class="ui-btn" @click="nav.back()">返回供应商列表</button>
+    <ui.Button @click="nav.back()">返回供应商列表</ui.Button>
   </ui.Empty>
 </template>
 
 <style scoped>
 .providers__error { margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); font-size: 13px; }
+/* 搜索框在工具条里吃掉剩余宽度（kima 的字段本身 width:100%，flex 舞台里由这里定尺）。 */
+.providers__search { flex: 1; min-width: 0; }
 </style>
