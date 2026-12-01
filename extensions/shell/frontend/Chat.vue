@@ -4,9 +4,10 @@
 宽窄按容器宽度切（container query），不区分触摸和鼠标。
 -->
 <script setup>
-import { computed, defineComponent, h, resolveDynamicComponent } from 'vue'
+import { computed } from 'vue'
 import { ArrowLeft01Icon, Cancel01Icon } from '@hugeicons/core-free-icons'
 import { state } from './state.js'
+import { Round } from './kima.js'
 
 const props = defineProps({
     shell: { type: Object, required: true },
@@ -15,20 +16,6 @@ const props = defineProps({
 })
 
 const Icon = props.app.shared.Components.Icon
-
-// kima 组件登记在宿主 app 上，按名字取（同 settings/frontend/ui.js 的套路）。
-/** @param {string} name */
-const kima = name => /** @type {import('vue').Component} */ (resolveDynamicComponent(name))
-
-// 圆形图标钮：kima 按钮的 icon-only 形态；on 时换 tonal 底表示面板开着。
-const Round = defineComponent({
-    props: { on: Boolean, label: String },
-    setup: (props, { slots }) => () => h(kima('KimaButton'), {
-        variant: props.on ? 'tonal' : 'standard',
-        iconOnly: true,
-        label: props.label,
-    }, () => slots.default?.()),
-})
 
 /** @type {import('vue').ComputedRef<import('agent-extension').ShellHeaderItem | null>} */
 const side = computed(() => state.header.find(item => item.id === state.side && item.component) ?? null)

@@ -5,16 +5,13 @@
 整份通过 permission.set 写回 config.permission。
 -->
 <script setup>
-import { computed, defineComponent, h, onMounted, ref, resolveDynamicComponent } from 'vue'
+import { computed, defineComponent, h, onMounted, ref } from 'vue'
 import { Delete02Icon, PlusSignIcon, Shield01Icon } from '@hugeicons/core-free-icons'
+import { kima } from './kima.js'
 
 const props = defineProps({ api: { type: Object, required: true }, ui: { type: Object, required: true } })
 const ui = props.ui
 const Icon = ui.Icon
-
-// kima 组件登记在宿主 app 上，按名字取（同 settings/frontend/ui.js 的套路）。
-/** @param {string} name */
-const kima = name => /** @type {import('vue').Component} */ (resolveDynamicComponent(name))
 
 // 圆形图标钮：kima 按钮的 icon-only 形态。
 const Round = defineComponent({

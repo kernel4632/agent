@@ -71,11 +71,11 @@ onMounted(load)
 <style scoped>
 .todo__progress { display: grid; gap: 8px; margin-bottom: 14px; font-size: 13px; color: var(--muted); }
 .todo__list { display: grid; gap: 2px; }
-/* 清单只读：列表项收掉手型和悬停底，不给「能点」的错觉。 */
+/* 清单只读：列表项收掉手型（原版不可点），悬停底保留引导视线。 */
 .todo__item { cursor: default; }
-.todo__item :deep(.kima-list-item__content) { cursor: default; }
 .todo__item.is-done .todo__content { color: var(--faint); text-decoration: line-through; }
-.todo__item.is-done :deep(.kima-checkbox) { color: var(--success); }
+/* 完成的对勾走成功色（对齐原版）：勾选图标的颜色挂在 kima 复选框的 __box 上（吃 currentColor），写在外层 label 上不生效。 */
+.todo__item.is-done :deep(.kima-checkbox__box) { color: var(--success); }
 .todo__content { font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
 .todo__empty { display: grid; justify-items: center; gap: 8px; padding: 48px 12px; text-align: center; color: var(--faint); }
 .todo__empty strong { color: var(--text); font-size: 15px; font-weight: 500; }

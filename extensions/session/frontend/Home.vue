@@ -1,7 +1,8 @@
 <!--
 会话主页：标题旁是「新会话」主按钮（kima 实心钮），标题下是 kima 搜索字段（点开形变出输入框，收起即清空过滤），
-再按分组列出会话：每行是 kima 列表项（标题 + 相对时间），选中态跟着当前会话。
-点一行把它作为标签打开；行尾两个圆形图标钮改名、删除（触屏上也常显）。改名在行内展开标题和分组两个输入框。
+再按分组列出会话：每行是 kima 列表项（标题在行内、相对时间和两个圆形图标钮在行尾槽）。
+点一行把它作为标签打开；行尾两个圆形图标钮改名、删除（触屏上也常显）。改名在行内展开标题和分组两个输入框，
+输入框保持 kima 原生 57px 高，行在编辑期间自然撑高，不压组件。
 -->
 <script setup>
 import { computed, defineComponent, h, onMounted, ref, resolveDynamicComponent, watch } from 'vue'
@@ -29,12 +30,15 @@ const Round = defineComponent({
 })
 
 // 搜索字段：kima 的 morph 搜索框，开合由这里控制；输入即时过滤。
+// 展开目标宽 kima 官方只收裸 px（width 文档注明包 min() 会破坏宽度过渡的插值配对），
+// 取 280 而不是默认 320：列内宽在 640px 以下是视口减 24px，280 保证 320px 的窄视口也不横向溢出。
 const Search = defineComponent({
-    props: { modelValue: String, open: Boolean, placeholder: String, label: String },
+    props: { modelValue: String, open: Boolean, width: { type: [String, Number], default: '320px' }, placeholder: String, label: String },
     emits: ['update:modelValue', 'update:open'],
     setup: (props, { emit }) => () => h(kima('KimaMorphField'), {
         modelValue: props.modelValue,
         open: props.open,
+        width: props.width,
         placeholder: props.placeholder,
         label: props.label,
         'onUpdate:modelValue': /** @param {string} value */ value => emit('update:modelValue', value),
@@ -55,14 +59,12 @@ const Field = defineComponent({
     }),
 })
 
-// 会话行：kima 列表项，selectable 单选组的选中态就是「当前打开的会话」。
+// 会话行：kima 列表项，点击整行即打开。主页上 shell.session 恒为空（apply('#/') 会清掉），
+// 不存在「当前选中行」，也就不用 selectable 单选组，click 直接透传给列表项根。
 const Row = defineComponent({
-    props: { value: String, selected: Boolean },
     emits: ['open'],
-    setup: (props, { slots, emit }) => () => h(kima('KimaListItem'), {
-        selectable: true,
-        modelValue: props.selected ? props.value : null,
-        'onUpdate:modelValue': () => emit('open'),
+    setup: (_, { slots, emit }) => () => h(kima('KimaListItem'), {
+        onClick: () => emit('open'),
     }, {
         default: () => slots.default?.(),
         trailing: () => slots.trailing?.(),
@@ -145,13 +147,13 @@ props.app.on('session.rename', () => load())
         <Primary @click="create"><template #lead><Icon :icon="PlusSignIcon" :size="18" /></template>新会话</Primary>
       </header>
       <Search
-        class="home__search" :model-value="query" :open="searching" placeholder="搜索会话" label="搜索会话"
+        class="home__search" :model-value="query" :open="searching" :width="280" placeholder="搜索会话" label="搜索会话"
         @update:model-value="search" @update:open="searching = $event"
       />
       <section v-for="[group, list] in groups" :key="group" class="home__group">
         <h2>{{ group }}</h2>
         <Row
-          v-for="item in list" :key="item.id" :value="item.id" :selected="app.shell.session === item.id"
+          v-for="item in list" :key="item.id"
           @open="open(item)"
         >
           <div v-if="editing === item.id" class="home__edit" @click.stop @focusout="$event.relatedTarget?.closest?.('.home__edit') || save(item)">
@@ -182,8 +184,7 @@ props.app.on('session.rename', () => load())
 .home__title { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home__time { flex: none; font-size: 13px; color: var(--faint); }
 .home__edit { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; width: 100%; min-width: 0; }
-/* kima 文本框默认 57px 高，行内编辑压到 40px。 */
-.home__edit :deep(.kima-text-field__control) { height: 40px; }
+.home__edit :deep(.kima-text-field) { min-width: 0; }
 .home__empty { margin-top: 48px; text-align: center; color: var(--faint); }
 @media (max-width: 640px) {
   .home__column { padding: 20px 12px 64px; }

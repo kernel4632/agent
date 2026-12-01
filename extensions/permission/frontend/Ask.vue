@@ -3,13 +3,10 @@
 刷新后从快照 extras.permission 恢复还在等的请求。
 -->
 <script setup>
-import { computed, defineComponent, h, ref, resolveDynamicComponent } from 'vue'
+import { computed, defineComponent, h, ref } from 'vue'
+import { kima } from './kima.js'
 
 const props = defineProps({ app: { type: Object, required: true } })
-
-// kima 组件登记在宿主 app 上，按名字取（同 settings/frontend/ui.js 的套路）。
-/** @param {string} name */
-const kima = name => /** @type {import('vue').Component} */ (resolveDynamicComponent(name))
 
 // 胶囊按钮：kima 按钮，靠 variant 分色（拒绝 tonal / 总是允许 outlined / 允许 filled）。
 const Action = defineComponent({
