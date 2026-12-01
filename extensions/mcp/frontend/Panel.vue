@@ -80,7 +80,7 @@ onMounted(load)
 </script>
 
 <template>
-  <p v-if="error" class="mcp__error" role="alert">{{ error }}</p>
+  <p v-if="error" class="ui-error" role="alert">{{ error }}</p>
   <template v-if="!detail">
     <div class="ui-toolbar">
       <p class="ui-hint mcp__hint">连接外部工具和数据服务（MCP）。开着的连接会在每个会话里出现为工具。</p>
@@ -111,6 +111,5 @@ onMounted(load)
 </template>
 
 <style scoped>
-.mcp__error { margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); font-size: 13px; }
 .mcp__hint { flex: 1; margin: 0; }
 </style>

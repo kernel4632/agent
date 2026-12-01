@@ -1,10 +1,13 @@
 /*
-设置页的一套小控件，底层是宿主全局注册的 kima 组件（KimaListItem / KimaButton / KimaSwitch / KimaTextField / KimaSelect / KimaRadioGroup / KimaIcon）。
+设置页的一套小控件，底层是宿主全局注册的 kima 组件（KimaListItem / KimaButton / KimaSwitch / KimaCheckbox / KimaTextField / KimaTextarea / KimaSelect / KimaRadioGroup / KimaIcon）。
 按字符串组件名渲染，运行时从宿主 app 解析——与扩展前端把 vue 外置同一架构，Bundle 不需要认识 kima。
 kit(Icon) 用组件表里的 Icon 生成一次；设置页把它作为 ui 传给每个分类组件：
     <ui.List title="连接"><ui.Row title="API Key" description="…"><ui.Field type="password" v-model="key" /></ui.Row></ui.List>
     <ui.Card :icon="Globe02Icon" title="relay" subtitle="https://…" :tags="['chat', '3 个模型']" @click="open" />
     <ui.Button variant="primary" @click="add">添加</ui.Button>
+    <ui.Search v-model="query" placeholder="搜索供应商" label="搜索供应商" />
+    <ui.Checkbox v-model="flag" label="模拟工具" />
+    <ui.Textarea :model-value="note" :rows="4" label="备注" @update:model-value="save" />
 外壳样式（分组卡片、行距、图标块、标签、空态、工具条）在 css 里，由 index.js 用 app.style 挂一次；控件的观感全部归 kima 的 style.css。
 */
 
@@ -105,6 +108,16 @@ export function kit(Icon) {
         }),
     })
 
+    // 勾选框：KimaCheckbox 直通；说明文字由组件自己渲染（就贴在方框右边，是它造型的一部分）。
+    const Checkbox = defineComponent({
+        props: { modelValue: Boolean, label: String, disabled: Boolean },
+        emits: ['update:modelValue'],
+        setup: (props, { emit }) => () => h(kima('KimaCheckbox'), {
+            modelValue: props.modelValue, label: props.label, disabled: props.disabled,
+            'onUpdate:modelValue': /** @param {boolean} value */ value => emit('update:modelValue', value),
+        }),
+    })
+
     // 文本框：内部用 KimaTextField 缓冲每一次按键，失焦或回车（kima 的 change）才提交，避免每敲一个字就写一次配置。
     const Field = defineComponent({
         props: { modelValue: [String, Number], type: { type: String, default: 'text' }, placeholder: String, label: String },
@@ -120,6 +133,37 @@ export function kit(Icon) {
             }
             return () => h(kima('KimaTextField'), {
                 modelValue: local.value, type: props.type, placeholder: props.placeholder, 'aria-label': props.label || props.placeholder,
+                autocomplete: props.type === 'password' ? 'off' : undefined, spellcheck: false,
+                'onUpdate:modelValue': /** @param {unknown} value */ value => { local.value = String(value ?? '') },
+                'onChange': commit,
+            })
+        },
+    })
+
+    // 搜索框：即时过滤——每个按键都上抛（与 Field 的失焦提交相反），列表页配 computed 过滤。
+    const Search = defineComponent({
+        props: { modelValue: String, placeholder: String, label: String },
+        emits: ['update:modelValue'],
+        setup: (props, { emit }) => () => h(kima('KimaTextField'), {
+            modelValue: props.modelValue ?? '', type: 'search', placeholder: props.placeholder, 'aria-label': props.label || props.placeholder,
+            'onUpdate:modelValue': /** @param {string} value */ value => emit('update:modelValue', value),
+        }),
+    })
+
+    // 多行文本：与 Field 同一提交语义——内部缓冲按键，失焦（kima 的 change）才写回；高度随内容自动增长（kima 的 autoResize），rows 只是初始档。
+    const Textarea = defineComponent({
+        props: { modelValue: [String, Number], rows: { type: Number, default: 3 }, placeholder: String, label: String },
+        emits: ['update:modelValue'],
+        setup: (props, { emit }) => {
+            /** @type {import('vue').Ref<string>} */
+            const local = ref(String(props.modelValue ?? ''))
+            watch(() => props.modelValue, value => { local.value = String(value ?? '') })
+            const commit = () => {
+                if (local.value === String(props.modelValue ?? '')) return
+                emit('update:modelValue', local.value)
+            }
+            return () => h(kima('KimaTextarea'), {
+                modelValue: local.value, rows: props.rows, placeholder: props.placeholder, label: props.label,
                 'onUpdate:modelValue': /** @param {unknown} value */ value => { local.value = String(value ?? '') },
                 'onChange': commit,
             })
@@ -150,7 +194,7 @@ export function kit(Icon) {
         setup: (props, { slots }) => () => h('div', { class: 'ui-empty' }, [props.icon && h(kima('KimaIcon'), { icon: props.icon, size: 32 }), h('strong', props.title), props.text && h('p', props.text), slots.default?.()]),
     })
 
-    made = { Icon, List, Row, Card, Button, Switch, Field, Select, Segmented, Empty }
+    made = { Icon, List, Row, Card, Button, Switch, Checkbox, Field, Search, Textarea, Select, Segmented, Empty }
     return made
 }
 

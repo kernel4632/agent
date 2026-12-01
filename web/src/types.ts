@@ -117,7 +117,10 @@ export interface UiKit {
   Card: Component
   Button: Component
   Switch: Component
+  Checkbox: Component
   Field: Component
+  Search: Component
+  Textarea: Component
   Select: Component
   Segmented: Component
   Empty: Component

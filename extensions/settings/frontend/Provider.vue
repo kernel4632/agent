@@ -66,10 +66,7 @@ const efforts = model => model.efforts ? Object.keys(model.efforts).length : 0
         <ui.Field v-model="draft.name" placeholder="显示名（可空）" label="显示名" />
         <ui.Field v-model="draft.context" type="number" placeholder="上下文 token" label="上下文" />
         <ui.Button variant="primary" @click="done"><Icon :icon="Tick02Icon" :size="16" />完成</ui.Button>
-        <label class="model__tools">
-          <input v-model="draft.textTools" type="checkbox" role="switch" aria-label="模拟工具" />
-          <span>模拟工具（模型不支持原生 tool_calls 时打开：工具说明写进提示词、从回复文本解析调用）</span>
-        </label>
+        <ui.Checkbox v-model="draft.textTools" class="model__tools" label="模拟工具（模型不支持原生 tool_calls 时打开：工具说明写进提示词、从回复文本解析调用）" />
       </div>
       <ui.Row v-else :icon="AiBrain01Icon" :title="model.name || model.id"
         :description="[model.id, model.context ? `上下文 ${model.context}` : '', efforts(model) ? `思考强度 ${efforts(model)} 档` : '', model.textTools ? '模拟工具' : ''].filter(Boolean).join(' · ')">
@@ -86,12 +83,9 @@ const efforts = model => model.efforts ? Object.keys(model.efforts).length : 0
 </template>
 
 <style scoped>
-.model__edit { display: grid; grid-template-columns: 1.4fr 1fr 120px auto; gap: 8px; }
-.model__edit .kima-text-field { width: 100%; }
-/* 完成钮在网格里只占自己的高度，不跟着输入框拉高。 */
-.model__edit .kima-button { align-self: center; }
-.model__tools { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
-.model__tools input { width: 18px; height: 18px; }
+/* 完成钮只有 40px 高，网格默认拉伸会把它扯到输入框的整行高，行内各自居中。 */
+.model__edit { display: grid; grid-template-columns: 1.4fr 1fr 120px auto; gap: 8px; align-items: center; }
+.model__tools { grid-column: 1 / -1; }
 .model__add { justify-content: center; gap: 6px; min-height: 52px; color: var(--muted); font-size: 14px; }
 @container pane (max-width: 560px) {
   .model__edit { grid-template-columns: 1fr; }

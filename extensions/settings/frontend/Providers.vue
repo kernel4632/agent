@@ -1,10 +1,10 @@
 <!--
 模型供应商：布局照旧前端 ProviderList（RikkaHub SettingProviderPage）。
-列表态：胶囊搜索框 + 圆形「添加」钮，下面每个供应商一张卡片（地址、协议、模型数）；点卡片进详情（#/settings/providers/<名字>）。
+列表态：搜索框 + 「添加」钮，下面每个供应商一张卡片（地址、协议、模型数）；点卡片进详情（#/settings/providers/<名字>）。
 详情态交给 Provider.vue。整份 providers 用 settings.set 写回；改名时把 models.chat / compact 里的前缀一起改掉。
 -->
 <script setup>
-import { computed, onMounted, ref, resolveDynamicComponent } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { Globe02Icon, PlusSignIcon, Search01Icon } from '@hugeicons/core-free-icons'
 import Provider from './Provider.vue'
 
@@ -21,11 +21,6 @@ const Icon = ui.Icon
 const config = ref(null)
 const query = ref('')
 const error = ref('')
-
-// 搜索框这一轮没进 kit（kit 只加了 Button），照 ui.js 的做法按名字解析 kima 组件：
-// h()/模板里的字符串组件名不查注册表，全局注册的 kima 组件要用 resolveDynamicComponent 取。
-/** @param {string} name */
-const kima = name => /** @type {import('vue').Component} */ (resolveDynamicComponent(name))
 
 /** @type {import('vue').ComputedRef<Array<ProviderEntry>>} */
 const providers = computed(() => config.value?.providers ?? [])
@@ -79,10 +74,10 @@ onMounted(load)
 </script>
 
 <template>
-  <p v-if="error" class="providers__error" role="alert">{{ error }}</p>
+  <p v-if="error" class="ui-error" role="alert">{{ error }}</p>
   <template v-if="!detail">
     <div class="ui-toolbar">
-      <component :is="kima('KimaTextField')" class="providers__search" v-model="query" type="search" placeholder="搜索供应商" label="搜索供应商" />
+      <ui.Search v-model="query" class="providers__search" placeholder="搜索供应商" label="搜索供应商" />
       <ui.Button variant="primary" @click="add"><Icon :icon="PlusSignIcon" :size="18" />添加</ui.Button>
     </div>
     <p v-if="providers.length" class="ui-hint">{{ query.trim() ? `找到 ${filtered.length} 个` : `${providers.length} 个供应商` }}</p>
@@ -101,7 +96,6 @@ onMounted(load)
 </template>
 
 <style scoped>
-.providers__error { margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); font-size: 13px; }
 /* 搜索框在工具条里吃掉剩余宽度（kima 的字段本身 width:100%，flex 舞台里由这里定尺）。 */
 .providers__search { flex: 1; min-width: 0; }
 </style>
