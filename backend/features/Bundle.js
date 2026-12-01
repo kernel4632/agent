@@ -2,6 +2,7 @@
 把扩展的 frontend/index.js 打成一棵 ESM，按 frontend/ 下所有文件里最新的 mtime 缓存（改 .vue 也会重打）。
 vue 留成外部引用，运行时由网页换成自己的 Vue；.vue 用 compiler-sfc 编进同一个文件。
 扩展目录旁边没有 node_modules 时，裸包名（如 @hugeicons/core-free-icons）退回到后端自己的依赖里找。
+import 的 .css（包自带或手写）不会输出成产物，这里内联成注入 <style> 的 js，按路径去重。
 */
 
 import { readdir, stat } from 'node:fs/promises'
@@ -27,6 +28,14 @@ function fallbackPlugin() {
             build.onResolve({ filter: /^(?!vue$)[@a-z]/ }, args => {
                 try { return { path: Bun.resolveSync(args.path, args.resolveDir) } } catch { /* 扩展自己没装 */ }
                 try { return { path: Bun.resolveSync(args.path, import.meta.dir) } } catch { return undefined }
+            })
+            // Bun.build 会把 import 的 .css 静默丢弃；这里读成文本、包成注入 <style> 的 js（与 .vue 的 style 同手法）。
+            // 按文件路径打标记去重：同一个样式文件被多次 import 只注入一次。
+            build.onLoad({ filter: /\.css$/ }, async args => {
+                const css = await Bun.file(args.path).text()
+                const mark = `css-${Bun.hash(args.path).toString(36)}`
+                const code = `;(() => { if (typeof document === 'undefined') return; if (document.head.querySelector('style[data-agent=${JSON.stringify(mark)}]')) return; const el = document.createElement('style'); el.dataset.agent = ${JSON.stringify(mark)}; el.textContent = ${JSON.stringify(css)}; document.head.appendChild(el) })()`
+                return { contents: code, loader: 'js' }
             })
         },
     }
