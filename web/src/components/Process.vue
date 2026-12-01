@@ -2,11 +2,13 @@
 一段“模型没说话”的过程：本次请求、思考、工具调用按发生顺序排成一列。
 里面有东西正在流式或运行时整段展开；全部结束后收成一行图标概括（用时、思考几段、几个工具）；
 有失败的工具就保持展开；用户手动点过以用户为准。只有一条请求时不折叠，直接显示那条 RequestStatus。
+折叠骨架交给 KimaCollapsible，收起 / 展开的动画（含流式内容长高的中途补间）也归它。
 调用示例：<component :is="Components.Process" :steps="steps" :live="true" />
 -->
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import Icon from './Icon.vue'
+import { KimaCollapsible } from '@kernel4632/kima'
 import { ArrowRight01Icon, CancelCircleIcon, Clock01Icon, Idea01Icon, Wrench01Icon } from '@hugeicons/core-free-icons'
 import { Components } from '../Extension'
 import type { Step } from '../history'
@@ -37,17 +39,17 @@ const time = computed(() => {
     <component :is="Components.RequestStatus" :step="steps[0]" />
   </div>
   <div v-else class="process" :class="{ 'is-open': open }">
-    <button class="process__head" type="button" :aria-expanded="open" @click="manual = !open">
-      <span v-if="live" class="shimmer">{{ doing }}</span>
-      <template v-else>
-        <span class="process__fact" title="请求耗时"><Icon :icon="Clock01Icon" :size="16" />{{ time }}</span>
-        <span v-if="count('thinking')" class="process__fact" title="思考段数"><Icon :icon="Idea01Icon" :size="16" />{{ count('thinking') }}</span>
-        <span v-if="count('tool')" class="process__fact" title="工具调用"><Icon :icon="Wrench01Icon" :size="16" />{{ count('tool') }}</span>
-        <span v-if="failed" class="process__fact is-failed" title="失败的工具"><Icon :icon="CancelCircleIcon" :size="16" />{{ failed }}</span>
+    <KimaCollapsible class="process__fold" :open="open" @update:open="manual = $event">
+      <template #trigger>
+        <span v-if="live" class="shimmer">{{ doing }}</span>
+        <template v-else>
+          <span class="process__fact" title="请求耗时"><Icon :icon="Clock01Icon" :size="16" />{{ time }}</span>
+          <span v-if="count('thinking')" class="process__fact" title="思考段数"><Icon :icon="Idea01Icon" :size="16" />{{ count('thinking') }}</span>
+          <span v-if="count('tool')" class="process__fact" title="工具调用"><Icon :icon="Wrench01Icon" :size="16" />{{ count('tool') }}</span>
+          <span v-if="failed" class="process__fact is-failed" title="失败的工具"><Icon :icon="CancelCircleIcon" :size="16" />{{ failed }}</span>
+        </template>
+        <Icon class="process__chevron" :icon="ArrowRight01Icon" :size="14" />
       </template>
-      <Icon class="process__chevron" :icon="ArrowRight01Icon" :size="14" />
-    </button>
-    <div class="process__fold">
       <div class="process__body">
         <template v-for="step in steps" :key="step.key">
           <component :is="Components.RequestStatus" v-if="step.kind === 'request'" :step="step" />
@@ -55,19 +57,20 @@ const time = computed(() => {
           <component :is="Components.ToolCall" v-else :step="step" />
         </template>
       </div>
-    </div>
+    </KimaCollapsible>
   </div>
 </template>
 
 <style scoped>
-.process__head { display: inline-flex; align-items: center; gap: 12px; height: 32px; margin-left: -10px; padding: 0 10px; border: 0; border-radius: 16px; background: none; color: var(--faint); font: inherit; font-size: 14px; font-variant-numeric: tabular-nums; cursor: pointer; }
-.process__head:hover { background: var(--hover); color: var(--muted); }
+.process__fold { padding: 0; border: 0; background: none; box-shadow: none; border-radius: 0; color: var(--faint); font: inherit; font-size: 14px; font-variant-numeric: tabular-nums; }
+.process__fold :deep(.kima-collapsible__content) { padding: 0; }
+/* 概括行：按内容收宽的胶囊（原 inline-flex 32 高），触发钮也收成同几何。 */
+.process__fold :deep(.kima-button) { min-width: 0; min-height: 32px; margin-left: -10px; padding: 0 10px; justify-content: flex-start; font: inherit; font-size: 14px; font-weight: inherit; color: inherit; }
+.process__fold :deep(.kima-button__label) { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .process__fact { display: inline-flex; align-items: center; gap: 4px; }
 .process__fact.is-failed { color: var(--danger); }
-.process__chevron { margin-left: -6px; transition: transform .2s ease; }
+.process__chevron { flex: none; margin-left: -6px; transition: transform .2s ease; }
 .is-open .process__chevron { transform: rotate(90deg); }
-.process__fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .25s ease; }
-.is-open .process__fold { grid-template-rows: 1fr; }
-.process__body { overflow: hidden; display: flex; flex-direction: column; gap: 2px; margin-left: 7px; padding-left: 15px; border-left: 1px solid var(--line); }
+.process__body { display: flex; flex-direction: column; gap: 2px; margin-left: 7px; padding-left: 15px; border-left: 1px solid var(--line); }
 .is-open .process__body { margin-top: 4px; }
 </style>

@@ -2,11 +2,13 @@
 一次模型请求：只在 request-start 真正到达后出现。
 进行中：转圈、模型、是否已收到首字、计时；失败待重试：原因和倒计时；结束后：首字、耗时、输入 / 输出 / 缓存 token。
 每一项用图标表示，悬停看含义。数据读消息上的 request，随历史保存；没报的用量显示“无”，不当 0。
+整行是 KimaCollapsible 的 trigger：有报错才点得开（展开看报错全文），没报错时禁用、当纯状态行看。
 调用示例：<component :is="Components.RequestStatus" :step="{ kind: 'request', key, request }" />
 -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import Icon from './Icon.vue'
+import { KimaCollapsible, KimaProgress } from '@kernel4632/kima'
 import { AiBrain01Icon, Alert02Icon, ArchiveIcon, ArrowDown02Icon, ArrowUp02Icon, Clock01Icon, Database01Icon, FlashIcon } from '@hugeicons/core-free-icons'
 import type { Step } from '../history'
 
@@ -47,33 +49,41 @@ const problem = computed(() => props.step.retry
 
 <template>
   <div class="request" :class="`is-${tone}`">
-    <button class="request__line" type="button" :disabled="!errors.length" :title="compact ? '压缩请求' : '模型请求'" @click="open = !open">
-      <span v-if="tone === 'live'" class="spinner" />
-      <Icon v-else-if="errors.length" :icon="Alert02Icon" :size="16" />
-      <Icon v-else :icon="compact ? ArchiveIcon : AiBrain01Icon" :size="16" />
-      <template v-if="errors.length && !step.live">
-        <span class="request__problem">{{ problem }}</span>
-        <span class="request__reason">{{ errors.at(-1)!.content }}</span>
+    <KimaCollapsible class="request__fold" :open="open" :disabled="!errors.length" @update:open="open = $event">
+      <template #trigger>
+        <span class="request__state">
+          <KimaProgress v-if="tone === 'live'" class="request__spin" mode="circular" indeterminate :label="model || '请求模型'" />
+          <Icon v-else-if="errors.length" :icon="Alert02Icon" :size="16" />
+          <Icon v-else :icon="compact ? ArchiveIcon : AiBrain01Icon" :size="16" />
+        </span>
+        <template v-if="errors.length && !step.live">
+          <span class="request__problem">{{ problem }}</span>
+          <span class="request__reason">{{ errors.at(-1)!.content }}</span>
+        </template>
+        <template v-else>
+          <span class="request__model">{{ model }}<template v-if="step.live && step.live.attempt > 1"> · 第 {{ step.live.attempt }} 次</template></span>
+          <span v-for="item in facts" :key="item.meaning" class="request__fact" :title="item.meaning"><Icon :icon="item.icon" :size="14" />{{ item.value }}</span>
+        </template>
       </template>
-      <template v-else>
-        <span class="request__model">{{ model }}<template v-if="step.live && step.live.attempt > 1"> · 第 {{ step.live.attempt }} 次</template></span>
-        <span v-for="item in facts" :key="item.meaning" class="request__fact" :title="item.meaning"><Icon :icon="item.icon" :size="14" />{{ item.value }}</span>
-      </template>
-    </button>
-    <pre v-if="open" class="request__error">{{ errors.map(error => error.content).join('\n') }}</pre>
+      <pre class="request__error">{{ errors.map(error => error.content).join('\n') }}</pre>
+    </KimaCollapsible>
   </div>
 </template>
 
 <style scoped>
-.request__line { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 32px; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--faint); text-align: left; cursor: default; overflow: hidden; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.request__line:enabled { cursor: pointer; }
-.request__line > svg { flex: none; }
-.is-done .request__line, .is-live .request__line { flex-wrap: wrap; }
+.request__fold { padding: 0; border: 0; background: none; box-shadow: none; border-radius: 0; font: inherit; }
+.request__fold :deep(.kima-collapsible__content) { padding: 0; }
+/* 状态行：全宽、贴左、13px、等宽数字；没报错时禁用但仍按正常外观显示（不是灰掉）。 */
+.request__fold :deep(.kima-button) { min-width: 0; width: 100%; min-height: 32px; padding: 0; justify-content: flex-start; font: inherit; font-size: 13px; font-weight: inherit; font-variant-numeric: tabular-nums; color: var(--faint); border-radius: 8px; }
+.request__fold :deep(.kima-button:disabled) { opacity: 1; cursor: default; }
+.request__fold :deep(.kima-button__label) { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; white-space: normal; overflow: hidden; }
+.request__state { display: inline-flex; align-items: center; flex: none; }
+.request__spin { --kima-progress-circular-flat-diameter: 16px; --kima-progress-circular-thickness: 2px; --kima-progress-color: var(--text); }
 .request__model { flex: none; color: var(--muted); }
 .is-live .request__model { color: var(--text); }
 .request__fact { display: inline-flex; align-items: center; gap: 4px; flex: none; }
 .request__problem { flex: none; color: var(--warn); }
-.is-retry > .request__line > svg, .is-failed > .request__line > svg { color: var(--warn); }
-.request__reason { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.is-retry .request__state, .is-failed .request__state { color: var(--warn); }
+.request__reason { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .request__error { margin: 2px 0 8px 26px; padding: 10px 12px; border-radius: 12px; background: var(--soft); color: var(--muted); font: 12px/1.6 var(--mono); white-space: pre-wrap; }
 </style>

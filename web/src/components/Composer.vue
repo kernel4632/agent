@@ -2,16 +2,19 @@
 输入框，照 Grok 网页：始终与对话流同宽。单行是 58px 高、两端全圆的胶囊，只有加号、输入、发送；
 一行放不下（或有附件）时加号和发送落到第二行，变成同一圆角的圆角矩形，输入区最高 176px 后在框内滚动；
 一旦变成多行，要清空才收回胶囊，避免来回闪。发送在运行中变停止；输入为空而上次失败或被停下时，它就是“继续”。
-两个圆钮照 grok.com 实测：都是 32px 圆、20px 图标、线宽折合 1.5px，状态切换没有过渡（颜色瞬间变）；
+两个圆钮照 grok.com 实测：都是 32px 圆、20px 图标，状态切换没有过渡（颜色瞬间变）；
 空着时发送钮是聊天底色的圆（不是透明），有字时实心蓝 #1084fe，悬停变亮。
-加号菜单只放上传文件；拖拽和粘贴的文件也进到文字上方的附件区。
+输入本体换成 KimaTextarea（自动增高、176px 封顶后内部滚动，与这里的上限同值），“换成两行布局”的测量仍在本页。
+加号菜单交给 KimaMenu（加号图标走它的 icon 触发器；上传项的图标菜单 API 不带，收进菜单文案）。
+拖拽和粘贴的文件也进到文字上方的附件区。
 调用示例：<component :is="Components.Composer" />
 -->
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Agent } from '../Agent'
 import Icon from './Icon.vue'
-import { Add01Icon, ArrowUp02Icon, Attachment01Icon, Cancel01Icon, PlayIcon, StopIcon } from '@hugeicons/core-free-icons'
+import { KimaButton, KimaMenu, KimaTextarea } from '@kernel4632/kima'
+import { Add01Icon, ArrowUp02Icon, Cancel01Icon, PlayIcon, StopIcon } from '@hugeicons/core-free-icons'
 import { PlusMenu } from '../Extension'
 
 const draft = ref('')
@@ -19,7 +22,7 @@ const files = ref<{ file: File; url?: string }[]>([])
 const stacked = ref(false)
 const menu = ref(false)
 const dragging = ref(false)
-const field = ref<HTMLTextAreaElement>()
+const field = ref()
 const picker = ref<HTMLInputElement>()
 const root = ref<HTMLElement>()
 
@@ -27,19 +30,22 @@ const filled = computed(() => Boolean(draft.value.trim() || files.value.length))
 const last = computed(() => Agent.state.history.at(-1))
 const resumable = computed(() => !Agent.state.running && (Agent.state.stopped || last.value?.role === 'error'))
 const action = computed(() => Agent.state.running ? 'stop' : filled.value ? 'send' : resumable.value ? 'continue' : 'idle')
+const menuItems = computed(() => [{ value: 'composer:upload', label: '上传文件' }, ...PlusMenu.map(item => ({ value: item.id, label: item.label }))])
 
-// 量一下：胶囊里放不下就换成两行布局；多行布局只在清空后收回。输入区高度随内容，到上限后滚动。
-async function measure() {
-  const element = field.value
+// 量一下：胶囊里放不下就换成两行布局；多行布局只在清空后收回。
+// 高度本身不再管——KimaTextarea 自动增高（封顶 176 与本设计同值），这里只判“还是不是单行”。
+function measure() {
+  const element = root.value?.querySelector('textarea')
   if (!element) return
   if (!filled.value) stacked.value = false
-  else if (!stacked.value && (files.value.length || draft.value.includes('\n') || element.scrollHeight > element.clientHeight + 2)) stacked.value = true
-  await nextTick()
-  element.style.height = ''
-  if (stacked.value) element.style.height = `${Math.min(element.scrollHeight, 176)}px`
+  else if (!stacked.value && (files.value.length || draft.value.includes('\n') || element.scrollHeight > 26)) stacked.value = true
 }
 watch([draft, () => files.value.length], measure, { flush: 'post' })
 
+function onMenu(value: string) {
+  if (value === 'composer:upload') picker.value?.click()
+  else PlusMenu.find(item => item.id === value)?.run()
+}
 function add(list: FileList | File[] | null | undefined) {
   for (const file of Array.from(list ?? [])) files.value.push({ file, url: file.type.startsWith('image/') ? URL.createObjectURL(file) : undefined })
   menu.value = false
@@ -71,9 +77,8 @@ function enter(event: KeyboardEvent) {
   if (action.value !== 'stop') submit()
 }
 
-const close = (event: PointerEvent) => { if (!root.value?.contains(event.target as Node)) menu.value = false }
-onMounted(() => { document.addEventListener('pointerdown', close); window.addEventListener('resize', measure); if (matchMedia('(pointer: fine)').matches) field.value?.focus() })
-onBeforeUnmount(() => { document.removeEventListener('pointerdown', close); window.removeEventListener('resize', measure) })
+onMounted(() => { window.addEventListener('resize', measure); if (matchMedia('(pointer: fine)').matches) field.value?.focus() })
+onBeforeUnmount(() => window.removeEventListener('resize', measure))
 </script>
 
 <template>
@@ -83,30 +88,19 @@ onBeforeUnmount(() => { document.removeEventListener('pointerdown', close); wind
       <div v-for="(item, index) in files" :key="index" class="composer__file" :class="{ 'is-image': item.url }">
         <img v-if="item.url" :src="item.url" alt="" />
         <span v-else>{{ item.file.name }}</span>
-        <button class="hit" type="button" aria-label="移除" @click="remove(index)"><Icon :icon="Cancel01Icon" :size="14" /></button>
+        <KimaButton class="composer__remove" variant="standard" icon-only label="移除" @click="remove(index)"><Icon :icon="Cancel01Icon" :size="14" /></KimaButton>
       </div>
     </div>
-    <textarea ref="field" v-model="draft" class="composer__field" rows="1" placeholder="有什么想做的？" aria-label="输入消息"
+    <KimaTextarea ref="field" v-model="draft" class="composer__field" :rows="1" placeholder="有什么想做的？" aria-label="输入消息"
       @keydown.enter="enter" @paste="paste" />
-    <div class="composer__plus">
-      <button class="composer__round composer__round--plus hit" type="button" aria-label="更多" :aria-expanded="menu" @click="menu = !menu">
-        <Icon :icon="Add01Icon" :size="20" />
-      </button>
-      <div v-if="menu" class="composer__menu" role="menu">
-        <button type="button" role="menuitem" @click="picker?.click()">
-          <Icon :icon="Attachment01Icon" :size="18" />
-          上传文件
-        </button>
-        <button v-for="item in PlusMenu" :key="item.id" type="button" role="menuitem" @click="menu = false; item.run()">{{ item.label }}</button>
-      </div>
-      <input ref="picker" type="file" multiple hidden @change="add(($event.target as HTMLInputElement).files); ($event.target as HTMLInputElement).value = ''" />
-    </div>
-    <button class="composer__round composer__send hit" :class="`is-${action}`" type="button" :disabled="action === 'idle'"
-      :aria-label="{ stop: '停止', send: '发送', continue: '继续', idle: '发送' }[action]" :title="action === 'continue' ? '继续' : undefined" @click="submit">
+    <KimaMenu v-model:open="menu" class="composer__plus" :items="menuItems" icon-only :icon="Add01Icon" label="更多" placement="top-start" @select="onMenu" />
+    <input ref="picker" type="file" multiple hidden @change="add(($event.target as HTMLInputElement).files); ($event.target as HTMLInputElement).value = ''" />
+    <KimaButton class="composer__send" :class="`is-${action}`" variant="filled" icon-only :disabled="action === 'idle'"
+      :label="{ stop: '停止', send: '发送', continue: '继续', idle: '发送' }[action]" :title="action === 'continue' ? '继续' : undefined" @click="submit">
       <Icon v-if="action === 'stop'" :icon="StopIcon" :size="16" />
       <Icon v-else-if="action === 'continue'" :icon="PlayIcon" :size="17" />
       <Icon v-else :icon="ArrowUp02Icon" :size="20" />
-    </button>
+    </KimaButton>
   </div>
 </template>
 
@@ -120,21 +114,24 @@ onBeforeUnmount(() => { document.removeEventListener('pointerdown', close); wind
 .composer__file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .composer__file.is-image { width: 56px; padding: 0; overflow: hidden; }
 .composer__file img { width: 100%; height: 100%; object-fit: cover; }
-.composer__file button { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .55); color: #fff; cursor: pointer; }
-.composer__field { grid-area: field; align-self: center; height: 24px; max-height: 176px; padding: 0; border: 0; outline: 0; resize: none; overflow: hidden; background: none; color: var(--text); font: inherit; font-size: 15px; line-height: 24px; }
-.composer__field::placeholder { color: var(--faint); }
-.is-stacked .composer__field { height: auto; margin: 2px 0 10px; padding: 0 4px; overflow-y: auto; align-self: start; }
-.composer__plus { grid-area: plus; position: relative; }
-.composer__round { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; }
-.composer__round--plus { background: var(--soft-strong); color: var(--text); }
-.composer__round--plus:hover { background: var(--soft-hover); }
-.composer__send { grid-area: send; background: var(--accent); color: var(--on-accent); }
-.composer__send:hover { background: var(--accent-hover); }
-.composer__send.is-idle { background: var(--bg); color: var(--faint); cursor: default; }
-.composer__send.is-stop, .composer__send.is-stop:hover { background: var(--primary); color: var(--on-primary); }
+.composer__remove { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; min-width: 0; min-height: 0; padding: 0; border-radius: 50%; background: rgba(0, 0, 0, .55); color: #fff; }
+.composer__remove:hover:not(:disabled) { background: rgba(0, 0, 0, .75); color: #fff; }
+/* 输入本体：胶囊的形状由外壳持有，KimaTextarea 只当裸输入用（皮肤收掉），自动增高到 176 封顶。 */
+.composer__field { grid-area: field; align-self: center; }
+.composer__field :deep(.kima-textarea__surface) { border: 0; background: none; box-shadow: none; min-height: 0; }
+.composer__field :deep(.kima-textarea__input) { min-height: 24px; padding: 0; font-size: 15px; line-height: 24px; }
+.composer__field :deep(.kima-textarea__footer) { display: none; }
+.is-stacked .composer__field { align-self: start; margin: 2px 0 10px; }
+.is-stacked .composer__field :deep(.kima-textarea__input) { padding: 0 4px; }
+/* 加号：KimaMenu 的图标触发器收成原 32px 圆、米灰底。 */
+.composer__plus { grid-area: plus; min-width: 0; }
+.composer__plus :deep(.kima-menu__trigger) { width: 32px; min-width: 32px; height: 32px; padding: 0; border-radius: 50%; background: var(--soft-strong); color: var(--text); }
+.composer__plus :deep(.kima-menu__trigger:hover:not(:disabled)) { background: var(--soft-hover); }
+.composer__plus :deep(.kima-menu__popup) { width: auto; min-width: 200px; padding: 6px; border-radius: 18px; }
+/* 发送 / 停止 / 继续 / 空档：三态颜色仍是本页设计（蓝 / 墨 / 蓝），几何收成 32px 圆。 */
+.composer__send { grid-area: send; width: 32px; height: 32px; min-width: 0; min-height: 0; padding: 0; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: inherit; font-weight: inherit; }
+.composer__send:hover:not(:disabled) { background: var(--accent-hover); }
+.composer__send.is-idle, .composer__send.is-idle:disabled { background: var(--bg); color: var(--faint); opacity: 1; cursor: default; }
+.composer__send.is-stop, .composer__send.is-stop:hover:not(:disabled) { background: var(--primary); color: var(--on-primary); }
 .composer__send.is-stop :deep(svg *) { fill: currentColor; }
-.composer__menu { position: absolute; bottom: calc(100% + 10px); left: -4px; z-index: 5; min-width: 200px; padding: 6px; border: 1px solid var(--line); border-radius: 18px; background: var(--pane); box-shadow: 0 12px 32px -12px rgba(30, 25, 15, .25); }
-.composer__menu button { display: flex; align-items: center; gap: 12px; width: 100%; height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: none; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
-.composer__menu button:hover { background: var(--hover); }
-.composer__menu svg { color: var(--muted); }
 </style>
