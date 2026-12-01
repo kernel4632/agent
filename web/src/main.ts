@@ -8,6 +8,8 @@ Icon 也进组件表：扩展从 @hugeicons/core-free-icons 取图标数据，�
 
 import * as Vue from 'vue'
 import { createApp, h } from 'vue'
+import * as kima from '@kernel4632/kima'
+import '@kernel4632/kima/style.css'
 import App from './App.vue'
 import { Agent } from './Agent'
 import { API } from './api'
@@ -43,4 +45,8 @@ if (dev) {
   await (import.meta.env.PROD ? loadDevExtensionsProd : loadDevExtensions)(dev, shared)
 } else await Extension.load(shared)
 if (!demo && !shared.shell) Agent.connect('main')
-createApp({ render: () => h(Components.App) }).mount('#app')
+// kima 组件全部登记成全局组件，扩展前端用 resolveDynamicComponent 按名字取用。
+// 这与 vue 外置同一架构——扩展自己不用 import kima，Bundle 也不需要认识它。
+const app = createApp({ render: () => h(Components.App) })
+for (const [name, component] of Object.entries(kima)) if (name.startsWith('Kima')) app.component(name, component)
+app.mount('#app')

@@ -1,12 +1,13 @@
 /*
-设置页的一套小控件（仿旧前端 SettingsList / SettingsRow / Switch / Field 和 RikkaHub 的分组卡片），给设置页和各扩展的设置分类共用。
+设置页的一套小控件，底层是宿主全局注册的 kima 组件（KimaListItem / KimaSwitch / KimaTextField / KimaSelect / KimaRadioGroup / KimaIcon）。
+按字符串组件名渲染，运行时从宿主 app 解析——与扩展前端把 vue 外置同一架构，Bundle 不需要认识 kima。
 kit(Icon) 用组件表里的 Icon 生成一次；设置页把它作为 ui 传给每个分类组件：
     <ui.List title="连接"><ui.Row title="API Key" description="…"><ui.Field type="password" v-model="key" /></ui.Row></ui.List>
     <ui.Card :icon="Globe02Icon" title="relay" subtitle="https://…" :tags="['chat', '3 个模型']" @click="open" />
-样式在 css 里，由 index.js 用 app.style 挂一次；手机宽度下行内控件落到标题下面（按 .set__pane 容器宽度）。
+外壳样式（分组卡片、行距、图标块、标签、空态）在 css 里，由 index.js 用 app.style 挂一次；控件的观感全部归 kima 的 style.css。
 */
 
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, ref, resolveDynamicComponent, watch } from 'vue'
 import { ArrowRight01Icon } from '@hugeicons/core-free-icons'
 
 /** @typedef {import('agent-extension').UiKit} UiKit */
@@ -15,12 +16,17 @@ import { ArrowRight01Icon } from '@hugeicons/core-free-icons'
 /** @type {UiKit | null} */
 let made = null
 
+// h() 的字符串参数一律当原生标签，不查注册表；全局注册的 kima 组件要用 resolveDynamicComponent 取。
+// 在渲染函数里调它，currentRenderingInstance 挂着宿主 app 的上下文，能查到。取不到时它原样返回字符串，h() 退化为原生标签（形态还在，内容全无——不可用但不崩）。
+/** @param {string} name */
+const kima = name => /** @type {import('vue').Component} */ (resolveDynamicComponent(name))
+
 /** @param {Component} Icon @returns {UiKit} */
 export function kit(Icon) {
     if (made) return made
     /** @param {import('agent-extension').IconData} [icon] @param {string} [tone] */
-    const tile = (icon, tone) => h('span', { class: ['ui-tile', `ui-tile--${tone || 'plain'}`], 'aria-hidden': 'true' }, [h(Icon, { icon, size: 20 })])
-    const chevron = () => h('span', { class: 'ui-chevron' }, [h(Icon, { icon: ArrowRight01Icon, size: 16 })])
+    const tile = (icon, tone) => h('span', { class: ['ui-tile', `ui-tile--${tone || 'plain'}`], 'aria-hidden': 'true' }, [h(kima('KimaIcon'), { icon, size: 20 })])
+    const chevron = () => h('span', { class: 'ui-chevron' }, [h(kima('KimaIcon'), { icon: ArrowRight01Icon, size: 16 })])
 
     const List = defineComponent({
         props: { title: String, note: String },
@@ -31,80 +37,101 @@ export function kit(Icon) {
         ]),
     })
 
-    // 一行设置：可带图标，link 时整行是按钮、末尾带箭头；默认插槽是右侧控件。
+    // 一行设置：可带图标，link 时整行可点、末尾带箭头；默认插槽是右侧控件。
+    // 结构用 KimaListItem（leading 放图标块、supporting 放说明、trailing 放控件），观感由 .ui-row 的壳样式对齐旧版。
     const Row = defineComponent({
         props: { title: String, description: String, icon: [Object, Array], tone: String, wide: Boolean, link: Boolean, on: Boolean },
         emits: ['click'],
-        setup: (props, { slots, emit }) => () => h(props.link ? 'button' : 'div', {
+        setup: (props, { slots, emit }) => () => h(kima('KimaListItem'), {
             class: ['ui-row', { 'ui-row--wide': props.wide, 'ui-row--link': props.link, 'is-on': props.on }],
-            type: props.link ? 'button' : undefined,
+            supporting: props.description,
             onClick: props.link ? () => emit('click') : undefined,
-        }, [
-            props.icon && tile(props.icon, props.tone),
-            h('span', { class: 'ui-row__copy' }, [
-                h('span', { class: 'ui-row__title' }, slots.title?.() ?? props.title),
-                props.description && h('span', { class: 'ui-row__desc' }, props.description),
-            ]),
-            slots.default && h('span', { class: 'ui-row__control' }, slots.default()),
-            props.link && chevron(),
-        ]),
+        }, {
+            leading: () => props.icon ? [tile(props.icon, props.tone)] : [],
+            default: () => h('span', { class: 'ui-row__title' }, slots.title?.() ?? props.title),
+            trailing: () => [
+                slots.default && h('span', { class: 'ui-row__control' }, slots.default()),
+                props.link && chevron(),
+            ],
+        }),
     })
 
     // 列表里的一张卡片（供应商、MCP 连接）：图标、名字、一行副标题、几个小标签，点开进详情。
     const Card = defineComponent({
         props: { title: String, subtitle: String, icon: [Object, Array], tone: String, tags: { type: Array, default: () => [] }, off: Boolean },
         emits: ['click'],
-        setup: (props, { slots, emit }) => () => h('div', { class: ['ui-card', { 'is-off': props.off }], role: 'button', tabindex: 0, onClick: () => emit('click'), onKeydown: event => event.key === 'Enter' && emit('click') }, [
-            props.icon && tile(props.icon, props.tone || 'accent'),
-            h('span', { class: 'ui-card__copy' }, [
+        setup: (props, { slots, emit }) => () => h(kima('KimaListItem'), {
+            class: ['ui-card', { 'is-off': props.off }],
+            role: 'button',
+            tabindex: 0,
+            onClick: () => emit('click'),
+            onKeydown: /** @param {KeyboardEvent} event */ event => event.key === 'Enter' && emit('click'),
+        }, {
+            leading: () => [props.icon ? tile(props.icon, props.tone || 'accent') : undefined],
+            default: () => h('span', { class: 'ui-card__copy' }, [
                 h('strong', props.title),
                 props.subtitle && h('small', props.subtitle),
                 props.tags.length ? h('span', { class: 'ui-tags' }, /** @type {string[]} */ (props.tags).filter(Boolean).map(tag => h('span', tag))) : undefined,
             ]),
-            slots.default && h('span', { class: 'ui-row__control', onClick: event => event.stopPropagation() }, slots.default()),
-            chevron(),
-        ]),
+            trailing: () => [
+                slots.default && h('span', { class: 'ui-row__control', onClick: event => event.stopPropagation() }, slots.default()),
+                chevron(),
+            ],
+        }),
     })
 
     const Switch = defineComponent({
         props: { modelValue: Boolean, label: String, disabled: Boolean },
         emits: ['update:modelValue'],
-        setup: (props, { emit }) => () => h('label', { class: ['ui-switch', { 'is-disabled': props.disabled }] }, [
-            h('input', { type: 'checkbox', role: 'switch', 'aria-label': props.label, checked: props.modelValue, disabled: props.disabled, onChange: event => emit('update:modelValue', /** @type {HTMLInputElement} */ (event.target).checked) }),
-            h('span', { class: 'ui-switch__track' }, [h('span', { class: 'ui-switch__thumb' })]),
-        ]),
+        setup: (props, { emit }) => () => h(kima('KimaSwitch'), {
+            modelValue: props.modelValue, disabled: props.disabled, 'aria-label': props.label,
+            'onUpdate:modelValue': /** @param {boolean} value */ value => emit('update:modelValue', value),
+        }),
     })
 
-    // 文本框：失焦或回车才提交，避免每敲一个字就写一次配置。
+    // 文本框：内部用 KimaTextField 缓冲每一次按键，失焦或回车（kima 的 change）才提交，避免每敲一个字就写一次配置。
     const Field = defineComponent({
         props: { modelValue: [String, Number], type: { type: String, default: 'text' }, placeholder: String, label: String },
         emits: ['update:modelValue'],
-        setup: (props, { emit }) => () => h('input', {
-            class: 'ui-field', type: props.type, value: props.modelValue ?? '', placeholder: props.placeholder, 'aria-label': props.label || props.placeholder,
-            autocomplete: props.type === 'password' ? 'off' : undefined, spellcheck: false,
-            onChange: event => emit('update:modelValue', props.type === 'number' ? (/** @type {HTMLInputElement} */ (event.target).value === '' ? undefined : Number(/** @type {HTMLInputElement} */ (event.target).value)) : /** @type {HTMLInputElement} */ (event.target).value),
-        }),
+        setup: (props, { emit }) => {
+            /** @type {import('vue').Ref<string>} */
+            const local = ref(String(props.modelValue ?? ''))
+            watch(() => props.modelValue, value => { local.value = String(value ?? '') })
+            const commit = () => {
+                if (local.value === String(props.modelValue ?? '')) return
+                const next = props.type === 'number' ? (local.value === '' ? undefined : Number(local.value)) : local.value
+                emit('update:modelValue', next)
+            }
+            return () => h(kima('KimaTextField'), {
+                modelValue: local.value, type: props.type, placeholder: props.placeholder, 'aria-label': props.label || props.placeholder,
+                'onUpdate:modelValue': /** @param {unknown} value */ value => { local.value = String(value ?? '') },
+                'onChange': commit,
+            })
+        },
     })
 
     const Select = defineComponent({
         props: { modelValue: String, options: { type: Array, default: () => [] }, label: String },
         emits: ['update:modelValue'],
-        setup: (props, { emit }) => () => h('select', { class: 'ui-field ui-select', value: props.modelValue ?? '', 'aria-label': props.label, onChange: event => emit('update:modelValue', /** @type {HTMLSelectElement} */ (event.target).value) },
-            /** @type {Array<{ value: string, label: string }>} */ (props.options).map(item => h('option', { value: item.value, selected: item.value === (props.modelValue ?? '') }, item.label))),
+        setup: (props, { emit }) => () => h(kima('KimaSelect'), {
+            modelValue: props.modelValue ?? '', items: props.options, label: props.label,
+            'onUpdate:modelValue': /** @param {string} value */ value => emit('update:modelValue', value),
+        }),
     })
 
-    // 分段选择（允许 / 询问 / 拒绝）：每段都是 ≥36px 高的按钮。
+    // 分段选择（允许 / 询问 / 拒绝）：横向单选组，每段都是 kima 的触达目标。
     const Segmented = defineComponent({
         props: { modelValue: String, options: { type: Array, default: () => [] }, label: String },
         emits: ['update:modelValue'],
-        setup: (props, { emit }) => () => h('span', { class: 'ui-seg', role: 'radiogroup', 'aria-label': props.label }, /** @type {Array<{ value: string, label: string }>} */ (props.options).map(item => h('button', {
-            type: 'button', role: 'radio', 'aria-checked': item.value === props.modelValue, class: { 'is-on': item.value === props.modelValue }, onClick: () => emit('update:modelValue', item.value),
-        }, item.label))),
+        setup: (props, { emit }) => () => h(kima('KimaRadioGroup'), {
+            modelValue: props.modelValue, options: props.options, label: props.label, orientation: 'horizontal',
+            'onUpdate:modelValue': /** @param {string} value */ value => emit('update:modelValue', value),
+        }),
     })
 
     const Empty = defineComponent({
         props: { icon: [Object, Array], title: String, text: String },
-        setup: (props, { slots }) => () => h('div', { class: 'ui-empty' }, [props.icon && h(Icon, { icon: props.icon, size: 32 }), h('strong', props.title), props.text && h('p', props.text), slots.default?.()]),
+        setup: (props, { slots }) => () => h('div', { class: 'ui-empty' }, [props.icon && h(kima('KimaIcon'), { icon: props.icon, size: 32 }), h('strong', props.title), props.text && h('p', props.text), slots.default?.()]),
     })
 
     made = { Icon, List, Row, Card, Switch, Field, Select, Segmented, Empty }

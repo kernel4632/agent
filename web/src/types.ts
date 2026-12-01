@@ -109,6 +109,7 @@ export interface App {
 }
 
 // 设置页 UI kit（settings 扩展的 ui.js），设置分类组件的 props.ui。
+// 控件底层是宿主全局注册的 kima 组件；Icon 是 web 组件表里的 hugeicons 渲染器。
 export interface UiKit {
   Icon: Component
   List: Component

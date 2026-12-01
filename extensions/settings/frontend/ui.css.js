@@ -1,7 +1,8 @@
 /*
-设置控件的样式：只用 web 的 Grok 变量（--bg / --soft / --line / --text / --accent …），浅色深色自动跟随。
-分组卡片是 20px 圆角的浅底块，行最少 64px 高；图标块 40px，按钮和开关都 ≥36px，再用 .hit 补到 ≥40px。
-pane 容器窄于 560px（手机）时，输入框和分段选择换到标题下面并占满整行；开关和箭头留在右边。
+设置控件的外壳样式：控件本身的观感（开关、输入框、下拉、单选）归 kima 的 style.css，这里只留
+分组卡片、行壳、图标块、标签、空态、按钮和搜索条。变量用 web 的 Grok 变量（--bg / --soft / --text / --accent …），浅色深色自动跟随。
+行壳 .ui-row 会同时挂在 KimaListItem 根元素上（对齐旧版观感），也被分类页直接用在自家裸元素上（Provider.vue 的编辑行）。
+pane 容器窄于 560px（手机）时，输入框和单选组换到标题下面并占满整行；开关和箭头留在右边。
 */
 export const css = `
 .ui-list { display: grid; gap: 8px; }
@@ -21,8 +22,6 @@ export const css = `
 .ui-row--wide .ui-row__control { width: 100%; justify-content: flex-start; }
 .ui-row__copy { display: grid; gap: 2px; flex: 1; min-width: 0; }
 .ui-row__title { font-size: 15px; font-weight: 500; line-height: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ui-row__desc { font-size: 13px; line-height: 19px; color: var(--muted); }
-.ui-row--link .ui-row__desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-row__control { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex: none; max-width: 100%; }
 .ui-tile { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--soft-strong); color: var(--text); }
 .ui-tile--accent { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
@@ -40,24 +39,14 @@ export const css = `
 .ui-card__copy small { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
 .ui-tags > span { padding: 1px 8px; border-radius: 999px; background: var(--soft-strong); color: var(--muted); font-size: 11.5px; line-height: 18px; }
-.ui-switch { position: relative; display: inline-grid; flex: none; width: 44px; height: 26px; cursor: pointer; }
-.ui-switch input { position: absolute; inset: -8px; width: auto; height: auto; margin: 0; opacity: 0; cursor: inherit; z-index: 1; }
-.ui-switch__track { display: flex; align-items: center; padding: 3px; border-radius: 999px; background: var(--soft-hover); transition: background-color .15s; }
-.ui-switch__thumb { width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .2); transition: transform .18s; }
-.ui-switch input:checked + .ui-switch__track { background: var(--accent); }
-.ui-switch input:checked + .ui-switch__track .ui-switch__thumb { transform: translateX(18px); }
-.ui-switch input:focus-visible + .ui-switch__track { outline: 2px solid var(--accent); outline-offset: 2px; }
-.ui-switch.is-disabled { opacity: .45; cursor: not-allowed; }
+/* 表单里的原生 textarea 还在用 .ui-field；kima 的输入框、下拉在行里自己限宽。 */
 .ui-field {
   width: min(300px, 100%); height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px;
   background: var(--surface); color: var(--text); font: inherit; font-size: 14px; outline: 0;
 }
 .ui-field:focus { border-color: var(--line-strong); }
 .ui-field::placeholder { color: var(--faint); }
-.ui-select { padding-right: 10px; cursor: pointer; }
-.ui-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--soft-strong); }
-.ui-seg button { height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
-.ui-seg button.is-on { background: var(--surface); color: var(--text); font-weight: 550; box-shadow: 0 1px 2px rgba(0, 0, 0, .1); }
+.ui-row .kima-text-field, .ui-row .kima-select { width: min(300px, 100%); }
 .ui-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; padding: 0 16px; border: 0; border-radius: 999px;
   background: var(--soft-strong); color: var(--text); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap;
@@ -77,9 +66,9 @@ export const css = `
 .ui-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 14px; }
 .ui-hint { margin: 0 0 16px; padding: 0 6px; font-size: 13px; line-height: 20px; color: var(--muted); }
 @container pane (max-width: 560px) {
-  .ui-row:has(.ui-field, .ui-seg) { flex-wrap: wrap; }
-  .ui-row:has(.ui-field, .ui-seg) .ui-row__control { width: 100%; justify-content: flex-start; }
-  .ui-row .ui-field { width: 100%; }
+  .ui-row:has(.kima-text-field, .kima-radio-group) { flex-wrap: wrap; }
+  .ui-row:has(.kima-text-field, .kima-radio-group) .ui-row__control { width: 100%; justify-content: flex-start; }
+  .ui-row .kima-text-field, .ui-row .kima-select { width: 100%; }
   .ui-row { padding: 12px 16px; }
 }
 `

@@ -87,7 +87,7 @@ const efforts = model => model.efforts ? Object.keys(model.efforts).length : 0
 
 <style scoped>
 .model__edit { display: grid; grid-template-columns: 1.4fr 1fr 120px auto; gap: 8px; }
-.model__edit .ui-field { width: 100%; }
+.model__edit .kima-text-field { width: 100%; }
 .model__tools { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
 .model__tools input { width: 18px; height: 18px; }
 .model__add { justify-content: center; gap: 6px; min-height: 52px; color: var(--muted); font-size: 14px; }
