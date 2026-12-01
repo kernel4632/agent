@@ -53,11 +53,12 @@ watch(() => props.text, async () => {
 <style scoped>
 .thinking__fold { padding: 0; border: 0; background: none; box-shadow: none; border-radius: 0; color: var(--faint); font: inherit; font-size: 13.5px; font-weight: inherit; }
 .thinking__fold :deep(.kima-collapsible__content) { padding: 0; }
-.thinking__fold :deep(.kima-button) { min-width: 0; width: 100%; min-height: 32px; padding: 0; justify-content: flex-start; font: inherit; font-size: 13.5px; font-weight: inherit; color: inherit; border-radius: 8px; }
-.thinking__fold :deep(.kima-button__label) { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; white-space: normal; }
+.thinking__fold :deep(.kima-button) { min-width: 0; width: 100%; padding: 0; justify-content: flex-start; font: inherit; font-size: 13.5px; font-weight: inherit; color: inherit; border-radius: 8px; }
+/* 箭头跟在摘要后面（原版同款），不钉死右侧；标题允许换行（kima 默认 nowrap，收掉）。 */
+.thinking__fold :deep(.kima-button__label) { gap: 10px; white-space: normal; }
 .thinking__state { flex: none; }
 .thinking__summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.thinking__chevron { flex: none; margin-left: auto; opacity: .6; transition: transform .2s ease, opacity .15s; }
+.thinking__chevron { opacity: .6; transition: transform .2s ease, opacity .15s; }
 .thinking__fold :deep(.kima-button:hover) .thinking__chevron, .is-full .thinking__chevron { opacity: 1; }
 .is-full .thinking__chevron { transform: rotate(90deg); }
 .thinking__body { margin: 0 0 8px 26px; color: var(--muted); font-size: 13.5px; line-height: 1.7; }

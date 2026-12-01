@@ -34,11 +34,11 @@ const title = computed(() => live.value ? `正在压缩上下文 · ${reasons[pr
 <style scoped>
 .compact { padding: 0; border: 0; background: none; box-shadow: none; border-radius: 0; color: var(--faint); font: inherit; font-size: 12.5px; font-weight: inherit; }
 .compact :deep(.kima-collapsible__content) { padding: 0; }
-/* 分隔线行：两侧发丝线夹标题，整行可点（收起态）/不可点（压缩中）。 */
-.compact :deep(.kima-button) { min-width: 0; width: 100%; min-height: 40px; padding: 0; justify-content: flex-start; font: inherit; font-size: 12.5px; font-weight: inherit; color: inherit; border-radius: 8px; }
+/* 分隔线行：两侧发丝线夹标题，整行可点（收起态）/不可点（压缩中）；高度走 kima 默认。 */
+.compact :deep(.kima-button) { min-width: 0; width: 100%; padding: 0; justify-content: flex-start; font: inherit; font-size: 12.5px; font-weight: inherit; color: inherit; border-radius: 8px; }
 .compact :deep(.kima-button__label) { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
 /* 压缩中按钮被禁用，但外观要保持正常（禁用是挡点击，不是报灰）。 */
-.compact.is-live :deep(.kima-button:disabled) { opacity: 1; cursor: default; color: inherit; }
+.compact.is-live :deep(.kima-button:disabled) { cursor: default; color: inherit; }
 .compact__rule { flex: 1; height: 1px; background: var(--line); }
 .compact__title { display: inline-flex; align-items: center; gap: 6px; }
 .compact__summary { margin: 6px 0 0; padding: 12px 16px; border-radius: 16px; background: var(--soft); color: var(--muted); font-size: 13.5px; line-height: 1.7; }

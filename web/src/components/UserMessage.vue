@@ -62,18 +62,16 @@ function resend() {
 .user__files { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .user__image { width: 120px; height: 120px; object-fit: cover; border-radius: 16px; border: 1px solid var(--line); }
 .user__file { padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; color: var(--muted); }
-/* 编辑钮：原是 32px 的隐形圆钮，kima 的 icon-only 按钮收到同一几何；颜色仍走本页的淡色档。 */
-.user__tool { width: 32px; height: 32px; min-width: 0; min-height: 0; padding: 0; border-radius: 16px; color: var(--ghost); }
-.user__tool:hover:not(:disabled) { color: var(--text); background: var(--hover); }
+/* 编辑钮：颜色仍走本页的淡色档；几何走 kima icon-only 默认（40 圆钮，触达区比原 32 更大）。 */
+.user__tool { color: var(--ghost); }
 .user:hover .user__tool:enabled { color: var(--faint); }
 .user__tool:disabled { visibility: hidden; }
 /* 编辑表单：气泡形状由表单自己持有，KimaTextarea 只当裸输入用（皮肤收掉）。 */
 .user__edit { width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 24px; background: var(--surface); }
-.user__field { display: block; }
 .user__field :deep(.kima-textarea__surface) { border: 0; background: none; box-shadow: none; min-height: 0; }
 .user__field :deep(.kima-textarea__input) { min-height: 0; padding: 0; font-size: 16px; line-height: 1.7; }
 .user__field :deep(.kima-textarea__footer) { display: none; }
 .user__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
-/* kima 按钮默认 40 高 / 650 字重 / 15px：收回到原来的小号胶囊。 */
-.user__actions .kima-button { min-width: 0; height: 36px; min-height: 0; padding: 0 16px; font-size: 13px; font-weight: inherit; }
+/* kima 按钮默认 650 字重 / 15px：字重字号收回到本页的小号档，几何走默认。 */
+.user__actions .kima-button { font-size: 13px; font-weight: inherit; }
 </style>

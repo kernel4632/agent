@@ -40,12 +40,12 @@ const reason = computed(() => props.errors.at(-1)?.content ?? '')
 .is-stopped .error__line { background: var(--soft); color: var(--muted); }
 .error__line > svg { flex: none; }
 .error__title { flex: none; font-weight: 500; }
-/* 原因文字占满余宽、超长截断；它是行内文字钮，悬停不铺水色（kima text 的 wash 在红底上太吵）。 */
-.error__reason { flex: 1; align-self: stretch; min-width: 0; min-height: 32px; height: auto; padding: 0; justify-content: flex-start; font: inherit; font-size: 13px; font-weight: inherit; color: inherit; opacity: .75; border-radius: 8px; }
+/* 原因文字占满余宽、超长截断；它是行内文字钮，悬停不铺水色（kima text 的 wash 在红底上太吵）。几何走 kima 默认。 */
+.error__reason { flex: 1; align-self: stretch; min-width: 0; padding: 0; justify-content: flex-start; font: inherit; font-size: 13px; font-weight: inherit; color: inherit; opacity: .75; border-radius: 8px; }
 .error__reason:hover:not(:disabled) { background: none; color: inherit; }
 .error__reason :deep(.kima-button__label) { min-width: 0; }
 .error__reason-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.error__continue { flex: none; margin-left: auto; width: auto; min-width: 0; height: 32px; min-height: 0; padding: 0 14px 0 10px; font-size: 13px; font-weight: inherit; border-radius: 16px; }
+.error__continue { flex: none; margin-left: auto; font-size: 13px; font-weight: inherit; }
 .error__continue :deep(.kima-button__label) { gap: 4px; }
 .error__detail { margin: 8px 0 0; padding: 10px 14px; border-radius: 14px; background: var(--soft); color: var(--muted); font: 12px/1.6 var(--mono); white-space: pre-wrap; }
 </style>

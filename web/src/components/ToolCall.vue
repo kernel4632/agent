@@ -40,7 +40,7 @@ const vBottom = { updated: (element: HTMLElement) => { element.scrollTop = eleme
   <div class="tool" :class="[`is-${step.state}`, { 'is-open': open }]">
     <KimaCollapsible class="tool__fold" :open="open" @update:open="manual = $event">
       <template #trigger>
-        <span class="tool__state">
+        <span class="tool__state" :title="meanings[step.state]">
           <KimaProgress v-if="step.state === 'running'" class="tool__spin" mode="circular" indeterminate :label="meanings[step.state]" />
           <Icon v-else :icon="icons[step.state as 'done']" :size="16" />
         </span>
@@ -63,14 +63,14 @@ const vBottom = { updated: (element: HTMLElement) => { element.scrollTop = eleme
 /* KimaCollapsible 自带卡片皮肤，这里当裸折叠用：皮肤全收，只留展开 / 收起机制。 */
 .tool__fold { padding: 0; border: 0; background: none; box-shadow: none; border-radius: 0; color: var(--faint); font: inherit; font-size: 13.5px; font-weight: inherit; }
 .tool__fold :deep(.kima-collapsible__content) { padding: 0; }
-/* 头部行 = KimaCollapsible 的 trigger 按钮：全宽、贴左、32 高，行内布局接管 label 槽。 */
-.tool__fold :deep(.kima-button) { min-width: 0; width: 100%; min-height: 32px; padding: 0; justify-content: flex-start; font: inherit; font-size: 13.5px; font-weight: inherit; color: inherit; border-radius: 8px; }
-.tool__fold :deep(.kima-button__label) { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; white-space: normal; }
+/* 头部行 = KimaCollapsible 的 trigger 按钮：全宽、贴左，行内布局接管 label 槽；高度走 kima 默认。 */
+.tool__fold :deep(.kima-button) { min-width: 0; width: 100%; padding: 0; justify-content: flex-start; font: inherit; font-size: 13.5px; font-weight: inherit; color: inherit; border-radius: 8px; }
+.tool__fold :deep(.kima-button__label) { flex: 1; justify-content: flex-start; gap: 10px; white-space: normal; }
 .tool__state { display: inline-flex; align-items: center; flex: none; }
 .tool__spin { --kima-progress-circular-flat-diameter: 16px; --kima-progress-circular-thickness: 2px; --kima-progress-color: var(--text); }
 .tool__name { flex: none; color: var(--text); font-weight: 500; }
-.tool__brief { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12.5px var(--mono); }
-.tool__chevron { flex: none; margin-left: auto; opacity: .6; transition: transform .2s ease, opacity .15s; }
+.tool__brief { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12.5px var(--mono); }
+.tool__chevron { margin-left: auto; opacity: .6; transition: transform .2s ease, opacity .15s; }
 .tool__fold :deep(.kima-button:hover) .tool__chevron, .is-open .tool__chevron { opacity: 1; }
 .is-open .tool__chevron { transform: rotate(90deg); }
 .is-done .tool__state { color: var(--success); }

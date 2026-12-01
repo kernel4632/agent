@@ -64,12 +64,12 @@ const time = computed(() => {
 <style scoped>
 .process__fold { padding: 0; border: 0; background: none; box-shadow: none; border-radius: 0; color: var(--faint); font: inherit; font-size: 14px; font-variant-numeric: tabular-nums; }
 .process__fold :deep(.kima-collapsible__content) { padding: 0; }
-/* 概括行：按内容收宽的胶囊（原 inline-flex 32 高），触发钮也收成同几何。 */
-.process__fold :deep(.kima-button) { min-width: 0; min-height: 32px; margin-left: -10px; padding: 0 10px; justify-content: flex-start; font: inherit; font-size: 14px; font-weight: inherit; color: inherit; }
-.process__fold :deep(.kima-button__label) { display: flex; align-items: center; gap: 12px; min-width: 0; }
+/* 概括行：按内容收宽的胶囊（原 inline-flex），负 margin + 内边距把悬停块向左扩到与正文对齐；高度走 kima 默认。 */
+.process__fold :deep(.kima-button) { min-width: 0; margin-left: -10px; padding: 0 10px; justify-content: flex-start; font: inherit; font-size: 14px; font-weight: inherit; color: inherit; }
+.process__fold :deep(.kima-button__label) { gap: 12px; }
 .process__fact { display: inline-flex; align-items: center; gap: 4px; }
 .process__fact.is-failed { color: var(--danger); }
-.process__chevron { flex: none; margin-left: -6px; transition: transform .2s ease; }
+.process__chevron { margin-left: -6px; transition: transform .2s ease; }
 .is-open .process__chevron { transform: rotate(90deg); }
 .process__body { display: flex; flex-direction: column; gap: 2px; margin-left: 7px; padding-left: 15px; border-left: 1px solid var(--line); }
 .is-open .process__body { margin-top: 4px; }
