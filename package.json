@@ -1,7 +1,0 @@
-{
-  "name": "agent-workspace",
-  "private": true,
-  "dependencies": {
-    "@ai-sdk/mcp": "^2.0.107"
-  }
-}
