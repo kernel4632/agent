@@ -86,10 +86,19 @@ function compact() { contextOpen.value = false; Agent.compact() }
 </template>
 
 <style scoped>
-.stats { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; font-size: 13px; color: var(--faint); }
+.stats { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; margin-block-start: var(--kima-space-2); font-size: 13px; color: var(--faint); }
 .stats__context { flex: none; }
 /* 下拉按内容收宽，空间不足时只让模型名收缩，思考强度仍可点。 */
-.stats__choices { display: flex; align-items: center; gap: var(--kima-space-2); min-width: 0; max-width: 100%; }
+.stats__choices {
+  display: flex;
+  align-items: center;
+  gap: var(--kima-space-2);
+  min-width: 0;
+  max-width: 100%;
+  /* 这是聊天底栏，不是设置表单：用 Kima 的紧凑控件高度和内边距。 */
+  --kima-field-height: var(--kima-control-height-lg);
+  --kima-field-padding: var(--kima-space-3);
+}
 .stats__choices > * { width: auto; }
 .stats__effort { flex: none; }
 .stats__context :deep(button[aria-haspopup="dialog"]) { padding: 0 10px; font: inherit; color: var(--faint); }
