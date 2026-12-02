@@ -130,9 +130,19 @@ onBeforeUnmount(() => resize?.disconnect())
   --kima-color-primary-active: rgb(0 0 0 / .85);
   --kima-color-on-primary: #fff;
 }
-/* 输入本体：胶囊的形状由外壳持有，KimaTextarea 只当裸输入用（皮肤收掉），自动增高到 176 封顶。 */
+/* 胶囊统一显示边框和焦点；内层只负责输入和增高，不能在占位文字后再画一条高亮。 */
 .composer__field { grid-area: field; align-self: center; }
-.composer__field :deep(.kima-textarea__surface) { border: 0; background: none; box-shadow: none; min-height: 0; }
+.composer__field :deep(.kima-textarea__surface) {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  min-height: 0;
+  --kima-color-input-bg-hover: transparent;
+  --kima-color-input-border-focus: transparent;
+  --kima-state-hover: 0;
+  --kima-state-focus: 0;
+  --kima-state-press: 0;
+}
 .composer__field :deep(.kima-textarea__input) { min-height: 24px; padding: 0; font-size: 15px; line-height: 24px; }
 .composer__field :deep(.kima-textarea__footer) { display: none; }
 .is-stacked .composer__field { align-self: start; margin: 2px 0 10px; }
