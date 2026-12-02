@@ -119,9 +119,17 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent);
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 
 .app { display: flex; flex-direction: column; height: 100dvh; }
-.app__flow { flex: 1; min-height: 0; overflow-y: auto; padding-top: 72px; }
-/* 留白跟着消息一起滚动，贴底时最后一行也不会紧贴裁切边。 */
-.app__flow > .app__column { padding-block-end: var(--kima-space-3); }
+.app__flow {
+  --message-fade: var(--kima-space-6, 1.5rem);
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-top: 72px;
+  /* 消息经过底边时逐渐变透明，输入框不参与渐隐。 */
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--message-fade)), transparent);
+}
+/* 滚到底时用同样高的留白承接渐隐，让最后一行能完整读完。 */
+.app__flow > .app__column { padding-block-end: var(--message-fade); }
 /* 非浮动滚动条也要给两栏留一样的边，避免窄屏时消息与输入框错位。 */
 .app__flow, .app__dock { scrollbar-gutter: stable both-edges; }
 .app__column { width: 100%; max-width: 796px; margin: 0 auto; padding: 0 16px; }
