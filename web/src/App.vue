@@ -11,16 +11,24 @@ import { Components } from './Extension'
 const flow = ref<HTMLElement>()
 const messages = ref<HTMLElement>()
 let follow = true
+let lastScrollTop = 0
 let resize: ResizeObserver | undefined
 
 // 离底部不到 80px 就算在跟随；用户主动往上翻就不再自动滚。
 function scroll() {
   const element = flow.value!
-  follow = element.scrollHeight - element.scrollTop - element.clientHeight < 80
+  const top = element.scrollTop
+  const distance = element.scrollHeight - top - element.clientHeight
+  // 输入框变高也会拉大底部距离；只有实际向上滚动才退出跟随。
+  if (distance < 80) follow = true
+  else if (top < lastScrollTop) follow = false
+  lastScrollTop = top
 }
 function scrollToEnd() {
   const element = flow.value!
-  if (follow) element.scrollTop = element.scrollHeight
+  if (!follow) return
+  element.scrollTop = element.scrollHeight
+  lastScrollTop = element.scrollTop
 }
 
 watch(() => Agent.state.history.filter(message => message.role === 'user').at(-1)?.id, () => {
@@ -112,6 +120,8 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent);
 
 .app { display: flex; flex-direction: column; height: 100dvh; }
 .app__flow { flex: 1; min-height: 0; overflow-y: auto; padding-top: 72px; }
+/* 留白跟着消息一起滚动，贴底时最后一行也不会紧贴裁切边。 */
+.app__flow > .app__column { padding-block-end: var(--kima-space-3); }
 /* 非浮动滚动条也要给两栏留一样的边，避免窄屏时消息与输入框错位。 */
 .app__flow, .app__dock { scrollbar-gutter: stable both-edges; }
 .app__column { width: 100%; max-width: 796px; margin: 0 auto; padding: 0 16px; }
