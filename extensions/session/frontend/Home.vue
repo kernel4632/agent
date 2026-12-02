@@ -57,18 +57,6 @@ const Field = defineComponent({
     }),
 })
 
-// 会话行：kima 列表项，点击整行即打开。主页上 shell.session 恒为空（apply('#/') 会清掉），
-// 不存在「当前选中行」，也就不用 selectable 单选组，click 直接透传给列表项根。
-const Row = defineComponent({
-    emits: ['open'],
-    setup: (_, { slots, emit }) => () => h(kima('KimaListItem'), {
-        onClick: () => emit('open'),
-    }, {
-        default: () => slots.default?.(),
-        trailing: () => slots.trailing?.(),
-    }),
-})
-
 /** @typedef {{ id: string, title: string, group?: string, updatedAt?: number }} SessionEntry */
 /** @type {import('vue').Ref<Array<SessionEntry>>} */
 const items = ref([])
@@ -171,16 +159,14 @@ props.app.on('session.rename', () => load())
             <Field v-model="draft" placeholder="标题" label="标题" />
             <Field v-model="groupDraft" placeholder="分组（可留空）" label="分组" />
           </form>
-          <Row v-else @open="open(item)">
-            <span class="home__title" :title="item.title">{{ item.title }}</span>
-            <template #trailing>
-              <div class="home__actions">
-                <span class="home__time">{{ when(item.updatedAt) }}</span>
-                <Round label="改名" title="改名和分组" @click.stop="start(item)"><Icon :icon="PencilEdit02Icon" :size="17" /></Round>
-                <Round label="删除" title="删除" @click.stop="remove(item)"><Icon :icon="Delete02Icon" :size="17" /></Round>
-              </div>
-            </template>
-          </Row>
+           <div v-else class="home__row">
+             <button type="button" class="home__open" @click="open(item)">
+               <span class="home__title" :title="item.title">{{ item.title }}</span>
+               <span class="home__time">{{ when(item.updatedAt) }}</span>
+             </button>
+             <Round label="改名" title="改名和分组" @click="start(item)"><Icon :icon="PencilEdit02Icon" :size="17" /></Round>
+             <Round label="删除" title="删除" @click="remove(item)"><Icon :icon="Delete02Icon" :size="17" /></Round>
+           </div>
         </template>
       </section>
       <p v-if="!items.length" class="home__empty">{{ query ? '没有找到会话' : '还没有会话，点「新会话」开始。' }}</p>
@@ -196,7 +182,12 @@ props.app.on('session.rename', () => load())
 .home__search { margin-bottom: 28px; }
 .home__group + .home__group { margin-top: 20px; }
 .home__group h2 { margin: 0 0 6px; padding: 0 12px; font-size: 13px; font-weight: 500; color: var(--faint); }
-.home__actions { display: flex; align-items: center; gap: 8px; }
+.home__row { display: flex; align-items: center; gap: 8px; padding-right: 8px; }
+/* 打开、改名、删除各有自己的按压范围，标题起点对齐分组名。 */
+.home__open { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: 1; min-width: 0; min-height: 56px; padding: 0 8px 0 12px; border: 0; border-radius: var(--kima-radius-md); background: transparent; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.home__open:hover { background: var(--hover); }
+.home__open:active { background: var(--soft-strong); }
+.home__open:focus-visible { outline: var(--kima-focus-ring-width) solid var(--kima-color-focus-ring); outline-offset: var(--kima-focus-ring-offset); }
 .home__title { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home__time { flex: none; font-size: 13px; color: var(--faint); }
 .home__edit { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 8px; padding: 4px 8px; }

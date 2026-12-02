@@ -72,24 +72,20 @@ export function kit(Icon) {
     const Card = defineComponent({
         props: { title: String, subtitle: String, icon: [Object, Array], tone: String, tags: { type: Array, default: () => [] }, off: Boolean },
         emits: ['click'],
-        setup: (props, { slots, emit }) => () => h(kima('KimaListItem'), {
-            class: ['ui-card', { 'is-off': props.off }],
-            role: 'button',
-            tabindex: 0,
-            onClick: () => emit('click'),
-            onKeydown: /** @param {KeyboardEvent} event */ event => event.key === 'Enter' && emit('click'),
-        }, {
-            leading: () => [props.icon ? tile(props.icon, props.tone || 'accent') : undefined],
-            default: () => h('span', { class: 'ui-card__copy' }, [
-                h('strong', props.title),
-                props.subtitle && h('small', props.subtitle),
-                props.tags.length ? h('span', { class: 'ui-tags' }, /** @type {string[]} */ (props.tags).filter(Boolean).map(tag => h('span', tag))) : undefined,
-            ]),
-            trailing: () => [
-                slots.default && h('span', { class: 'ui-row__control', onClick: event => event.stopPropagation() }, slots.default()),
+        setup: (props, { slots, emit }) => () => h('div', {
+            class: ['ui-card', { 'is-off': props.off, 'ui-card--with-control': slots.default }],
+        }, [
+            h('button', { class: 'ui-card__open', type: 'button', onClick: () => emit('click') }, [
+                props.icon && tile(props.icon, props.tone || 'accent'),
+                h('span', { class: 'ui-card__copy' }, [
+                    h('strong', props.title),
+                    props.subtitle && h('small', props.subtitle),
+                    props.tags.length ? h('span', { class: 'ui-tags' }, /** @type {string[]} */ (props.tags).filter(Boolean).map(tag => h('span', tag))) : undefined,
+                ]),
                 chevron(),
-            ],
-        }),
+            ]),
+            slots.default?.(),
+        ]),
     })
 
     // 按钮：KimaButton 的肤映射。variant：primary → filled（Grok 主按钮，文字色底）；

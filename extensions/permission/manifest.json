@@ -1,6 +1,6 @@
 {
   "name": "permission",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "base": 1,
   "requires": [
     "shell"

@@ -25,8 +25,13 @@ export const css = `
 .ui-tile--success { background: color-mix(in srgb, var(--success) 14%, transparent); color: var(--success); }
 .ui-tile--warn { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
 .ui-chevron { display: grid; flex: none; color: var(--faint); }
-/* 列表卡片（供应商、MCP 连接）：几何归 kima 列表项，这里只管文字排版与标签。 */
-.ui-card { color: var(--text); cursor: pointer; }
+/* 打开详情和改变连接开关是独立动作，两个控件同排。 */
+.ui-card { display: flex; align-items: center; gap: 8px; }
+.ui-card--with-control { padding-inline-end: 8px; }
+.ui-card__open { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: 56px; padding: 4px 12px; border: 0; border-radius: var(--kima-radius-md); background: transparent; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.ui-card__open:hover { background: var(--hover); }
+.ui-card__open:active { background: var(--soft-strong); }
+.ui-card__open:focus-visible { outline: var(--kima-focus-ring-width) solid var(--kima-color-focus-ring); outline-offset: var(--kima-focus-ring-offset); }
 .ui-card + .ui-card { margin-top: 8px; }
 .ui-card.is-off .ui-tile { background: var(--soft-strong); color: var(--faint); }
 .ui-card__copy { display: grid; gap: 3px; flex: 1; min-width: 0; }

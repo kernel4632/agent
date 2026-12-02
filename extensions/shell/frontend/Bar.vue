@@ -99,9 +99,9 @@ const on = item => (item.id === 'home' && state.page === 'home') || (item.id ===
   display: flex; align-items: center; gap: 4px; flex: none; height: 40px; max-width: 200px; padding: 0 6px 0 14px;
   border-radius: 999px; color: var(--muted); font-size: 13.5px; cursor: pointer; user-select: none;
 }
-.bar__tab:hover { background: var(--hover); color: var(--text); }
+.bar__tab:hover:not(:has(.bar__close:hover, .bar__rename:hover)) { background: var(--hover); color: var(--text); }
 .bar__tab.is-on { background: var(--soft-strong); color: var(--text); font-weight: 550; }
-.bar__tab:active { background: var(--kima-color-wash-selected); color: var(--text); }
+.bar__tab:active:not(:has(.bar__close:active, .bar__rename:active)) { background: var(--kima-color-wash-selected); color: var(--text); }
 .bar__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar__rename { width: 128px; min-width: 0; height: 26px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; }
 /* 关闭钮不吃收缩：胶囊限宽时被压扁会破相，让它保持 kima 的原生方圆。 */

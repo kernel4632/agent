@@ -74,9 +74,7 @@ const efforts = model => model.efforts ? Object.keys(model.efforts).length : 0
         <ui.Button variant="standard" icon-only label="删除模型" title="删除" @click="drop(index)"><Icon :icon="Delete02Icon" :size="17" /></ui.Button>
       </ui.Row>
     </template>
-    <ui.Row v-if="editing < 0" link @click="addModel">
-      <span class="model__add-label"><Icon :icon="PlusSignIcon" :size="18" />添加模型</span>
-    </ui.Row>
+    <ui.Row v-if="editing < 0" link :icon="PlusSignIcon" title="添加模型" @click="addModel" />
   </ui.List>
 
   <ui.List title="危险操作">
@@ -89,7 +87,6 @@ const efforts = model => model.efforts ? Object.keys(model.efforts).length : 0
 .model__edit { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, .8fr); gap: 8px; align-items: center; padding: 8px 12px; }
 .model__tools { grid-column: 1 / -1; }
 .model__done { grid-column: 1 / -1; justify-self: end; }
-.model__add-label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 14px; }
 @container pane (max-width: 560px) {
   .model__edit { grid-template-columns: minmax(0, 1fr); }
 }

@@ -1,5 +1,5 @@
 <!--
-任务清单面板（对话顶栏的清单图标打开）：上面一行进度「已完成 n / 共 m」和 kima 细进度条，下面每条任务一个 kima 列表项，
+任务清单面板（对话顶栏的清单图标打开）：上面一行进度「已完成 n / 共 m」和 kima 细进度条，下面是只读任务列表，
 行首是 kima 复选框（面板只读，用禁用态呈现状态；完成是对勾并变淡划线）。
 清单由模型通过 todo 工具维护，这里只读，随 todo.update 推送实时刷新，切换会话时重读。
 -->
@@ -20,14 +20,7 @@ const Progress = defineComponent({
     setup: (props) => () => h(kima('KimaProgress'), { value: props.value, max: props.max, label: '任务进度' }),
 })
 
-// 一条任务：kima 列表项 + 行首只读复选框；清单由模型维护，这里不响应点击。
-const Item = defineComponent({
-    props: { done: Boolean },
-    setup: (props, { slots }) => () => h(kima('KimaListItem'), { class: ['todo__item', { 'is-done': props.done }] }, {
-        leading: () => [h(kima('KimaCheckbox'), { modelValue: props.done, disabled: true })],
-        default: () => slots.default?.(),
-    }),
-})
+const Checkbox = kima('KimaCheckbox')
 
 /** @typedef {{ id: string, content: string, status: 'done' | 'pending' }} TodoItem */
 /** @type {import('vue').Ref<Array<TodoItem>>} */
@@ -54,11 +47,12 @@ onMounted(load)
         <span>已完成 {{ done }} / 共 {{ items.length }}</span>
         <Progress :value="done" :max="items.length" />
       </div>
-      <div class="todo__list" role="list">
-        <Item v-for="item in items" :key="item.id" :done="item.status === 'done'">
+      <ul class="todo__list">
+        <li v-for="item in items" :key="item.id" class="todo__item" :class="{ 'is-done': item.status === 'done' }">
+          <Checkbox :model-value="item.status === 'done'" disabled />
           <span class="todo__content">{{ item.content }}</span>
-        </Item>
-      </div>
+        </li>
+      </ul>
     </template>
     <div v-else class="todo__empty">
       <Icon :icon="CheckListIcon" :size="28" />
@@ -70,9 +64,8 @@ onMounted(load)
 
 <style scoped>
 .todo__progress { display: grid; gap: 8px; margin-bottom: 14px; font-size: 13px; color: var(--muted); }
-.todo__list { display: grid; gap: 2px; }
-/* 清单只读：列表项收掉手型（原版不可点），悬停底保留引导视线。 */
-.todo__item { cursor: default; }
+.todo__list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.todo__item { display: flex; align-items: center; gap: 8px; min-height: 56px; padding-inline: 8px; }
 .todo__item.is-done .todo__content { color: var(--faint); text-decoration: line-through; }
 /* 完成的对勾走成功色（对齐原版）：勾选图标的颜色挂在 kima 复选框的 __box 上（吃 currentColor），写在外层 label 上不生效。 */
 .todo__item.is-done :deep(.kima-checkbox__box) { color: var(--success); }

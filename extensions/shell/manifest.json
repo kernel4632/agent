@@ -1,6 +1,6 @@
 {
   "name": "shell",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "base": 1,
   "description": "顶部栏与页面槽：已打开的会话标签、对话顶栏、整页设置的壳，不含业务"
 }
