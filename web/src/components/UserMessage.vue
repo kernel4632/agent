@@ -57,12 +57,12 @@ function resend() {
 </template>
 
 <style scoped>
-.user { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; margin-top: 8px; }
+.user { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .user__bubble { max-width: min(85%, 600px); padding: 10px 16px; border-radius: 24px; background: var(--bubble); color: var(--text); font-size: 16px; line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
 .user__files { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .user__image { width: 120px; height: 120px; object-fit: cover; border-radius: 16px; border: 1px solid var(--line); }
 .user__file { padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; color: var(--muted); }
-/* 编辑钮：颜色仍走本页的淡色档；几何走 kima icon-only 默认（40 圆钮，触达区比原 32 更大）。 */
+/* 只改文字颜色档，几何全走 kima icon-only 默认（40 圆钮，触达区比原 32 更大）。 */
 .user__tool { color: var(--ghost); }
 .user:hover .user__tool:enabled { color: var(--faint); }
 .user__tool:disabled { visibility: hidden; }

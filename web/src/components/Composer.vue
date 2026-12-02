@@ -127,9 +127,10 @@ onBeforeUnmount(() => window.removeEventListener('resize', measure))
 .composer__field :deep(.kima-textarea__footer) { display: none; }
 .is-stacked .composer__field { align-self: start; margin: 2px 0 10px; }
 .is-stacked .composer__field :deep(.kima-textarea__input) { padding: 0 4px; }
-/* 加号：KimaMenu 的图标触发器收成原 32px 圆、米灰底（胶囊 58 高是 grok 实测常量，kima 无对应尺寸档）。 */
+/* 加号：KimaMenu 的图标触发器收成原 32px 圆、米灰底（胶囊 58 高是 grok 实测常量，kima 无对应尺寸档）。
+   min-height 必须一起压：kima 基类给 trigger 挂了 56px 的 min-height，只改 height 会被顶成 32×56 的椭圆。 */
 .composer__plus { grid-area: plus; min-width: 0; }
-.composer__plus :deep(.kima-menu__trigger) { width: 32px; min-width: 32px; height: 32px; padding: 0; border-radius: 50%; background: var(--soft-strong); color: var(--text); }
+.composer__plus :deep(.kima-menu__trigger) { width: 32px; min-width: 32px; height: 32px; min-height: 0; padding: 0; border-radius: 50%; background: var(--soft-strong); color: var(--text); }
 .composer__plus :deep(.kima-menu__trigger:hover:not(:disabled)) { background: var(--soft-hover); }
 /* 发送 / 停止 / 继续 / 空档：三态颜色仍是本页设计（蓝 / 墨 / 蓝），几何收成 32px 圆（同上，成对的圆钮要对称）。 */
 .composer__send { grid-area: send; width: 32px; height: 32px; min-width: 0; min-height: 0; padding: 0; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
