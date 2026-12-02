@@ -6,7 +6,7 @@
 空着时发送钮是聊天底色的圆（不是透明），有字时实心蓝 #1084fe，悬停变亮。
 输入本体换成 KimaTextarea（自动增高、176px 封顶后内部滚动，与这里的上限同值），“换成两行布局”的测量仍在本页。
 加号菜单交给 KimaMenu：加号图标走 trigger 插槽回本页 Icon（线宽按尺寸算，图标入口仍只有 Icon 一个），
-弹层的宽高、内边距全走库默认（随视口自适应）；上传项的图标菜单 API 不带，收进菜单文案。
+弹层的宽高、内边距全走库默认（随视口自适应）；上传项带回形针图标（kima 0.30 起菜单条目支持 icon）。
 拖拽和粘贴的文件也进到文字上方的附件区。
 调用示例：<component :is="Components.Composer" />
 -->
@@ -15,7 +15,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Agent } from '../Agent'
 import Icon from './Icon.vue'
 import { KimaButton, KimaMenu, KimaTextarea } from '@kernel4632/kima'
-import { Add01Icon, ArrowUp02Icon, Cancel01Icon, PlayIcon, StopIcon } from '@hugeicons/core-free-icons'
+import { Add01Icon, ArrowUp02Icon, Cancel01Icon, PlayIcon, StopIcon, Upload04Icon } from '@hugeicons/core-free-icons'
 import { PlusMenu } from '../Extension'
 
 const draft = ref('')
@@ -31,7 +31,7 @@ const filled = computed(() => Boolean(draft.value.trim() || files.value.length))
 const last = computed(() => Agent.state.history.at(-1))
 const resumable = computed(() => !Agent.state.running && (Agent.state.stopped || last.value?.role === 'error'))
 const action = computed(() => Agent.state.running ? 'stop' : filled.value ? 'send' : resumable.value ? 'continue' : 'idle')
-const menuItems = computed(() => [{ value: 'composer:upload', label: '上传文件' }, ...PlusMenu.map(item => ({ value: item.id, label: item.label }))])
+const menuItems = computed(() => [{ value: 'composer:upload', label: '上传文件', icon: Upload04Icon }, ...PlusMenu.map(item => ({ value: item.id, label: item.label }))])
 
 // 量一下：胶囊里放不下就换成两行布局；多行布局只在清空后收回。
 // 高度本身不再管——KimaTextarea 自动增高（封顶 176 与本设计同值），这里只判“还是不是单行”：
