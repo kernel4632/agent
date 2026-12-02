@@ -1,42 +1,51 @@
 <!--
-对话页本身：只有对话流和底部悬浮的输入区，没有顶栏；扩展要顶部区域就包一层 App。
-对话流占满整个高度，上下留大 padding，底部 padding 跟着输入区实际高度走，最后一行永远不会被挡住。
-滚动跟随到底；用户往上翻就脱离，再发送时恢复。全局配色和字体也在这里（参照 Grok 网页的中性色）。
+对话页：上面是可滚动的消息，下方是随内容增高的输入区；扩展可在 App 外加顶栏。
+滚动跟随到底；用户往上翻就脱离，再发送时恢复。全局配色和字体也在这里。
+调用示例：<component :is="Components.App" />
 -->
 <script setup lang="ts">
-import { nextTick, onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Agent } from './Agent'
 import { Components } from './Extension'
 
 const flow = ref<HTMLElement>()
-const dock = ref<HTMLElement>()
-const space = ref(160)
+const messages = ref<HTMLElement>()
 let follow = true
+let resize: ResizeObserver | undefined
 
 // 离底部不到 80px 就算在跟随；用户主动往上翻就不再自动滚。
 function scroll() {
   const element = flow.value!
   follow = element.scrollHeight - element.scrollTop - element.clientHeight < 80
 }
-watch(() => Agent.state, async () => {
-  if (!follow) return
-  await nextTick()
-  flow.value?.scrollTo({ top: flow.value.scrollHeight })
-}, { deep: true })
-watch(() => Agent.state.history.filter(message => message.role === 'user').length, () => { follow = true })
+function scrollToEnd() {
+  const element = flow.value!
+  if (follow) element.scrollTop = element.scrollHeight
+}
 
-onMounted(() => new ResizeObserver(([entry]) => { space.value = entry!.contentRect.height + 72 }).observe(dock.value!))
+watch(() => Agent.state.history.filter(message => message.role === 'user').at(-1)?.id, () => {
+  follow = true
+  scrollToEnd()
+}, { flush: 'post' })
+
+onMounted(() => {
+  // Markdown 逐帧排版、输入框换行都会改变可见的底部，直接跟随实际尺寸。
+  resize = new ResizeObserver(scrollToEnd)
+  resize.observe(flow.value!)
+  resize.observe(messages.value!)
+})
+onBeforeUnmount(() => resize?.disconnect())
 </script>
 
 <template>
   <main class="app">
-    <div ref="flow" class="app__flow" :style="{ paddingBottom: `${space}px` }" @scroll="scroll">
-      <div class="app__column">
+    <div ref="flow" class="app__flow" @scroll="scroll">
+      <div ref="messages" class="app__column">
         <p v-if="!Agent.state.history.length && !Agent.state.running" class="app__empty">有什么可以帮你？</p>
         <component :is="Components.History" v-else />
       </div>
     </div>
-    <div ref="dock" class="app__dock">
+    <div class="app__dock">
       <div class="app__column">
         <component :is="Components.Composer" />
         <component :is="Components.Stats" />
@@ -101,11 +110,13 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent);
 .shimmer { background: linear-gradient(90deg, var(--faint) 0%, var(--faint) 40%, var(--text) 50%, var(--faint) 60%, var(--faint) 100%); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 2s linear infinite; }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 
-.app { position: relative; height: 100dvh; }
-.app__flow { height: 100%; overflow-y: auto; padding-top: 72px; scrollbar-gutter: stable both-edges; }
+.app { display: flex; flex-direction: column; height: 100dvh; }
+.app__flow { flex: 1; min-height: 0; overflow-y: auto; padding-top: 72px; }
+/* 非浮动滚动条也要给两栏留一样的边，避免窄屏时消息与输入框错位。 */
+.app__flow, .app__dock { scrollbar-gutter: stable both-edges; }
 .app__column { width: 100%; max-width: 796px; margin: 0 auto; padding: 0 16px; }
 .app__empty { margin: 30vh 0 0; text-align: center; font-size: 28px; font-weight: 450; letter-spacing: -.01em; color: var(--text); }
-.app__dock { position: absolute; left: 0; right: 0; bottom: 0; padding: 24px 0 max(6px, env(safe-area-inset-bottom)); background: linear-gradient(to bottom, transparent, var(--bg) 24px); scrollbar-gutter: stable both-edges; }
+.app__dock { flex: none; padding: 24px 0 max(6px, env(safe-area-inset-bottom)); overflow: hidden; }
 @media (max-width: 640px) {
   .app__flow { padding-top: 40px; }
   .app__column { padding: 0 12px; }

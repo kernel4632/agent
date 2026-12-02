@@ -2,8 +2,7 @@
 输入框，照 Grok 网页：始终与对话流同宽。单行是 58px 高、两端全圆的胶囊，只有加号、输入、发送；
 一行放不下（或有附件）时加号和发送落到第二行，变成同一圆角的圆角矩形，输入区最高 176px 后在框内滚动；
 一旦变成多行，要清空才收回胶囊，避免来回闪。发送在运行中变停止；输入为空而上次失败或被停下时，它就是“继续”。
-两个圆钮照 grok.com 实测：都是 32px 圆、20px 图标，状态切换没有过渡（颜色瞬间变）；
-空着时发送钮是聊天底色的圆（不是透明），有字时实心蓝 #1084fe，悬停变亮。
+两个圆钮都是 32px，交互反馈由 Kima 绘制；发送钮用本页的蓝色，停止时切换到 Kima 默认色。
 输入本体换成 KimaTextarea（自动增高、176px 封顶后内部滚动，与这里的上限同值），“换成两行布局”的测量仍在本页。
 加号菜单交给 KimaMenu：加号图标走 trigger 插槽回本页 Icon（线宽按尺寸算，图标入口仍只有 Icon 一个），
 弹层的宽高、内边距全走库默认（随视口自适应）；上传项带回形针图标（kima 0.30 起菜单条目支持 icon）。
@@ -129,13 +128,15 @@ onBeforeUnmount(() => window.removeEventListener('resize', measure))
 .is-stacked .composer__field :deep(.kima-textarea__input) { padding: 0 4px; }
 /* 加号：KimaMenu 的图标触发器收成原 32px 圆、米灰底（胶囊 58 高是 grok 实测常量，kima 无对应尺寸档）。
    min-height 必须一起压：kima 基类给 trigger 挂了 56px 的 min-height，只改 height 会被顶成 32×56 的椭圆。 */
-.composer__plus { grid-area: plus; min-width: 0; }
-.composer__plus :deep(.kima-menu__trigger) { width: 32px; min-width: 32px; height: 32px; min-height: 0; padding: 0; border-radius: 50%; background: var(--soft-strong); color: var(--text); }
-.composer__plus :deep(.kima-menu__trigger:hover:not(:disabled)) { background: var(--soft-hover); }
-/* 发送 / 停止 / 继续 / 空档：三态颜色仍是本页设计（蓝 / 墨 / 蓝），几何收成 32px 圆（同上，成对的圆钮要对称）。 */
-.composer__send { grid-area: send; width: 32px; height: 32px; min-width: 0; min-height: 0; padding: 0; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
-.composer__send:hover:not(:disabled) { background: var(--accent-hover); }
-.composer__send.is-idle, .composer__send.is-idle:disabled { background: var(--bg); color: var(--faint); cursor: default; }
-.composer__send.is-stop, .composer__send.is-stop:hover:not(:disabled) { background: var(--primary); color: var(--on-primary); }
+.composer__plus { grid-area: plus; --kima-touch-target: 32px; }
+.composer__plus :deep(.kima-menu__trigger) { min-height: 0; border-radius: 50%; }
+.composer__send { grid-area: send; width: 32px; height: 32px; min-width: 0; min-height: 0; padding: 0; }
+/* 给 Kima 的实心按钮提供同一组颜色；只改静止背景会在按下时露出库的默认色。 */
+.composer__send:is(.is-send, .is-continue) {
+  --kima-color-primary: var(--accent);
+  --kima-color-on-primary: var(--on-accent);
+  --kima-color-primary-hover: var(--accent-hover);
+  --kima-color-primary-active: var(--accent);
+}
 .composer__send.is-stop :deep(svg *) { fill: currentColor; }
 </style>

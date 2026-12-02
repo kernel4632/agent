@@ -54,7 +54,7 @@ function compact() { contextOpen.value = false; Agent.compact() }
       <template #trigger>
         <span class="stats__trigger" title="模型与思考强度">
           <Icon :icon="AiBrain01Icon" :size="16" />
-          <span>{{ model?.name ?? Agent.state.model }}</span>
+          <span class="stats__name" :title="model?.name ?? Agent.state.model">{{ model?.name ?? Agent.state.model }}</span>
           <KimaBadge v-if="Agent.state.effort && model?.efforts" class="stats__effort" variant="neutral" title="思考强度">
             <template #leading><Icon :icon="Idea01Icon" :size="12" /></template>
             {{ efforts[Agent.state.effort] ?? Agent.state.effort }}
@@ -62,60 +62,60 @@ function compact() { contextOpen.value = false; Agent.compact() }
           <Icon :icon="ArrowDown01Icon" :size="14" />
         </span>
       </template>
-      <div class="stats__list">
-        <KimaListItem v-for="item in models" :key="item.id" :model-value="Agent.state.model" :value="item.id" :label="item.name" selectable @update:model-value="choose">
-          <template #trailing><Icon v-if="item.id === Agent.state.model" :icon="Tick02Icon" :size="16" /></template>
-        </KimaListItem>
-      </div>
+      <KimaListItem v-for="item in models" :key="item.id" :model-value="Agent.state.model" :value="item.id" :label="item.name" selectable @update:model-value="choose">
+        <template #trailing><Icon v-if="item.id === Agent.state.model" :icon="Tick02Icon" :size="16" /></template>
+      </KimaListItem>
       <div v-if="model?.efforts" class="stats__efforts">
         <span class="stats__efforts-label"><Icon :icon="Idea01Icon" :size="14" />思考强度</span>
         <div class="stats__segment">
-          <KimaButton v-for="effort in model.efforts" :key="effort" variant="text" :class="{ 'is-on': effort === Agent.state.effort }" @click="Agent.configure({ effort })">{{ efforts[effort] ?? effort }}</KimaButton>
+          <KimaButton v-for="effort in model.efforts" :key="effort" variant="text" :aria-pressed="effort === Agent.state.effort" @click="Agent.configure({ effort })">{{ efforts[effort] ?? effort }}</KimaButton>
         </div>
       </div>
     </KimaPopover>
-    <span class="stats__usage" title="本次对话累计用量">
-      <span title="输入 token"><Icon :icon="ArrowUp02Icon" :size="14" />{{ tokens(total.input) }}</span>
-      <span title="输出 token"><Icon :icon="ArrowDown02Icon" :size="14" />{{ tokens(total.output) }}</span>
-      <span title="缓存命中 token"><Icon :icon="Database01Icon" :size="14" />{{ tokens(total.cache) }}</span>
-    </span>
-    <KimaPopover v-model:open="contextOpen" class="stats__context" variant="text" placement="top-end" content-label="上下文占用">
-      <template #trigger>
-        <span class="stats__trigger" title="上下文占用（点开可压缩）">
-          <KimaProgress class="stats__ring" mode="circular" :value="context.percent ?? 0"
-            :label="`上下文占用${context.percent === undefined ? '：尚无数据' : ` ${Math.round(context.percent)}%`}`" />
-          <span>{{ context.percent === undefined ? '无' : `${Math.round(context.percent)}%` }}</span>
-        </span>
-      </template>
-      <p class="stats__row"><span>上下文</span><b>{{ tokens(context.used) }} / {{ tokens(context.limit) }}</b></p>
-      <KimaProgress class="stats__bar" :value="context.percent ?? 0" label="上下文占用" />
-      <p class="stats__hint">{{ context.compacted ? '刚压缩过，下一次请求后显示新的占用' : '最近一次请求的输入加输出' }}</p>
-      <KimaButton class="stats__compact" variant="filled" :disabled="Agent.state.running" @click="compact">压缩上下文</KimaButton>
-    </KimaPopover>
+    <div class="stats__counts">
+      <span class="stats__usage" title="本次对话累计用量">
+        <span title="输入 token"><Icon :icon="ArrowUp02Icon" :size="14" />{{ tokens(total.input) }}</span>
+        <span title="输出 token"><Icon :icon="ArrowDown02Icon" :size="14" />{{ tokens(total.output) }}</span>
+        <span title="缓存命中 token"><Icon :icon="Database01Icon" :size="14" />{{ tokens(total.cache) }}</span>
+      </span>
+      <KimaPopover v-model:open="contextOpen" class="stats__context" variant="text" placement="top-end" content-label="上下文占用">
+        <template #trigger>
+          <span class="stats__trigger" title="上下文占用（点开可压缩）">
+            <KimaProgress class="stats__ring" mode="circular" :value="context.percent ?? 0" aria-hidden="true" />
+            <span :aria-label="context.percent === undefined ? '上下文占用：尚无数据' : `上下文占用 ${Math.round(context.percent)}%`">{{ context.percent === undefined ? '无' : `${Math.round(context.percent)}%` }}</span>
+          </span>
+        </template>
+        <p class="stats__row"><span>上下文</span><b>{{ tokens(context.used) }} / {{ tokens(context.limit) }}</b></p>
+        <KimaProgress class="stats__bar" :value="context.percent ?? 0" label="上下文占用" />
+        <p class="stats__hint">{{ context.compacted ? '刚压缩过，下一次请求后显示新的占用' : '最近一次请求的输入加输出' }}</p>
+        <KimaButton class="stats__compact" variant="filled" :disabled="Agent.state.running" @click="compact">压缩上下文</KimaButton>
+      </KimaPopover>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.stats { position: relative; display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 8px 0 10px; font-size: 13px; color: var(--faint); }
-/* 两个触发钮：负 margin 抵掉内边距、与上方输入框对齐；高度正好是本行的 40，其余几何走 kima 默认。 */
-.stats__model, .stats__context { flex: none; }
-.stats__model { margin-left: -10px; }
-.stats__context { margin-right: -10px; }
-.stats :deep(.kima-button) { padding: 0 10px; font: inherit; font-size: 13px; font-weight: inherit; }
-.stats__model :deep(.kima-button) { color: var(--muted); }
-.stats__context :deep(.kima-button) { color: var(--faint); }
-.stats__trigger { display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
-.stats__effort { flex: none; }
-/* 用量放不下时整项换到被裁掉的第二行，宁可少显示一项，也不把数字截一半。 */
-.stats__usage { display: flex; flex: 1; flex-wrap: wrap; justify-content: flex-end; gap: 0 10px; height: 20px; min-width: 0; margin-left: auto; overflow: hidden; white-space: nowrap; color: var(--faint); font-variant-numeric: tabular-nums; }
+.stats { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; font-size: 13px; color: var(--faint); }
+.stats__context { flex: none; }
+/* 只给统计行里的触发钮设文字色；弹层里的压缩按钮用库自己的实心配色。 */
+.stats :deep(button[aria-haspopup="dialog"]) { padding: 0 10px; font: inherit; }
+.stats__model :deep(button[aria-haspopup="dialog"]) { max-width: 100%; color: var(--muted); }
+.stats__model :deep(.kima-button__label), .stats__model .stats__trigger { min-width: 0; }
+.stats__context :deep(button[aria-haspopup="dialog"]) { color: var(--faint); }
+.stats__trigger { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.stats__trigger > :not(.stats__name) { flex: none; }
+/* 模型名可缩可省略，图标、强度和展开箭头仍留在触发钮里。 */
+.stats__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* 累计数据和上下文一起靠右，空间不足时一起换行，三个数字都不会被裁掉。 */
+.stats__counts { display: flex; align-items: center; column-gap: 12px; margin-inline-start: auto; }
+.stats__usage { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 10px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .stats__usage > span { display: inline-flex; align-items: center; gap: 3px; }
-.stats__list { display: flex; flex-direction: column; }
 .stats__efforts { margin-top: 6px; padding: 10px 12px 8px; border-top: 1px solid var(--line); }
 .stats__efforts-label { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; font-size: 12px; color: var(--muted); }
-/* 思考强度分段：kima 无分段控件，按钮换成 KimaButton，选中档沿用原“浮起小卡片”的样式。 */
+/* 选中档用实底加深分段，深色下也能分辨，不需要覆盖悬停和按下规则。 */
 .stats__segment { display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--soft); }
 .stats__segment .kima-button { flex: 1; min-width: 0; padding: 0; border-radius: 9px; font-size: 13px; font-weight: inherit; color: var(--muted); }
-.stats__segment .kima-button.is-on, .stats__segment .kima-button.is-on:hover:not(:disabled) { background: var(--pane); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .08); }
+.stats__segment .kima-button[aria-pressed="true"] { background: var(--soft-strong); color: var(--text); }
 .stats__row { display: flex; justify-content: space-between; margin: 0 0 10px; font-size: 13px; }
 .stats__row b { font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; }
 .stats__bar { margin: 0 0 2px; --kima-progress-linear-thickness: 6px; --kima-progress-color: var(--text); --kima-progress-track-color: var(--soft); }
