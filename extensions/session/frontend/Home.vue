@@ -1,11 +1,10 @@
 <!--
 会话主页：标题旁是「新会话」主按钮（kima 实心钮），标题下是 kima 搜索字段（点开形变出输入框，收起即清空过滤），
-再按分组列出会话：每行是 kima 列表项（标题在行内、相对时间和两个圆形图标钮在行尾槽）。
-点一行把它作为标签打开；行尾两个圆形图标钮改名、删除（触屏上也常显）。改名在行内展开标题和分组两个输入框，
-输入框保持 kima 原生 57px 高，行在编辑期间自然撑高，不压组件。
+再按分组列出会话：每行是 kima 列表项。点一行打开标签，行尾可改名、删除。
+改名时整行换成标题和分组输入框，回车或离开表单保存。
 -->
 <script setup>
-import { computed, defineComponent, h, onMounted, ref, resolveDynamicComponent, watch } from 'vue'
+import { computed, defineComponent, h, nextTick, onMounted, ref, resolveDynamicComponent, watch } from 'vue'
 import { Delete02Icon, PencilEdit02Icon, PlusSignIcon } from '@hugeicons/core-free-icons'
 
 const props = defineProps({ app: { type: Object, required: true } })
@@ -49,13 +48,12 @@ const Search = defineComponent({
 // 行内编辑框：kima 文本框，回车提交。
 const Field = defineComponent({
     props: { modelValue: String, placeholder: String, label: String },
-    emits: ['update:modelValue', 'enter'],
+    emits: ['update:modelValue'],
     setup: (props, { emit }) => () => h(kima('KimaTextField'), {
         modelValue: props.modelValue,
         placeholder: props.placeholder,
         label: props.label,
         'onUpdate:modelValue': /** @param {string} value */ value => emit('update:modelValue', value),
-        onKeydown: /** @param {KeyboardEvent} event */ event => { if (event.key === 'Enter') emit('enter') },
     }),
 })
 
@@ -79,6 +77,8 @@ const searching = ref(false)
 const editing = ref('')
 const draft = ref('')
 const groupDraft = ref('')
+/** @type {import('vue').Ref<HTMLFormElement[]>} */
+const editor = ref([])
 
 /** @type {import('vue').ComputedRef<Array<[string, Array<SessionEntry>]>>} */
 const groups = computed(() => {
@@ -110,12 +110,14 @@ async function create() {
     props.app.shell.tabs.open(item.id, item.title)
 }
 /** @param {SessionEntry} item */
-function open(item) { if (editing.value !== item.id) props.app.shell.tabs.open(item.id, item.title) }
+function open(item) { props.app.shell.tabs.open(item.id, item.title) }
 /** @param {SessionEntry} item */
-function start(item) {
+async function start(item) {
     editing.value = item.id
     draft.value = item.title
     groupDraft.value = item.group || ''
+    await nextTick()
+    editor.value[0]?.querySelector('input')?.select()
 }
 /** @param {SessionEntry} item */
 async function save(item) {
@@ -123,9 +125,18 @@ async function save(item) {
     const title = draft.value.trim()
     const group = groupDraft.value.trim()
     editing.value = ''
-    if (title && title !== item.title) props.app.shell.tabs.rename(item.id, title)
+    if (title && title !== item.title) await props.app.shell.tabs.rename(item.id, title)
     if (group !== (item.group || '')) await props.app.api.op('session.group', { id: item.id, group })
     await load()
+}
+/** @param {KeyboardEvent} event @param {SessionEntry} item */
+function editKey(event, item) {
+    if (event.isComposing) return // 中文输入法的回车用于选字，不能提前保存。
+    if (event.key === 'Enter') {
+        event.preventDefault()
+        void save(item)
+    }
+    if (event.key === 'Escape') editing.value = ''
 }
 /** @param {SessionEntry} item */
 async function remove(item) {
@@ -152,21 +163,25 @@ props.app.on('session.rename', () => load())
       />
       <section v-for="[group, list] in groups" :key="group" class="home__group">
         <h2>{{ group }}</h2>
-        <Row
-          v-for="item in list" :key="item.id"
-          @open="open(item)"
-        >
-          <div v-if="editing === item.id" class="home__edit" @click.stop @focusout="$event.relatedTarget?.closest?.('.home__edit') || save(item)">
-            <Field v-model="draft" placeholder="标题" label="标题" @enter="save(item)" />
-            <Field v-model="groupDraft" placeholder="分组（可留空）" label="分组" @enter="save(item)" />
-          </div>
-          <span v-else class="home__title">{{ item.title }}</span>
-          <template #trailing>
-            <span class="home__time">{{ when(item.updatedAt) }}</span>
-            <Round label="改名" title="改名和分组" @click.stop="start(item)"><Icon :icon="PencilEdit02Icon" :size="17" /></Round>
-            <Round label="删除" title="删除" @click.stop="remove(item)"><Icon :icon="Delete02Icon" :size="17" /></Round>
-          </template>
-        </Row>
+        <template v-for="item in list" :key="item.id">
+          <!-- 编辑时把整行还给表单，窄屏也不用和时间、操作按钮争宽度。 -->
+          <form v-if="editing === item.id" ref="editor" class="home__edit" @submit.prevent="save(item)"
+            @keydown="editKey($event, item)"
+            @focusout="$event.relatedTarget?.closest?.('.home__edit') || save(item)">
+            <Field v-model="draft" placeholder="标题" label="标题" />
+            <Field v-model="groupDraft" placeholder="分组（可留空）" label="分组" />
+          </form>
+          <Row v-else @open="open(item)">
+            <span class="home__title" :title="item.title">{{ item.title }}</span>
+            <template #trailing>
+              <div class="home__actions">
+                <span class="home__time">{{ when(item.updatedAt) }}</span>
+                <Round label="改名" title="改名和分组" @click.stop="start(item)"><Icon :icon="PencilEdit02Icon" :size="17" /></Round>
+                <Round label="删除" title="删除" @click.stop="remove(item)"><Icon :icon="Delete02Icon" :size="17" /></Round>
+              </div>
+            </template>
+          </Row>
+        </template>
       </section>
       <p v-if="!items.length" class="home__empty">{{ query ? '没有找到会话' : '还没有会话，点「新会话」开始。' }}</p>
     </div>
@@ -181,17 +196,14 @@ props.app.on('session.rename', () => load())
 .home__search { margin-bottom: 28px; }
 .home__group + .home__group { margin-top: 20px; }
 .home__group h2 { margin: 0 0 6px; padding: 0 12px; font-size: 13px; font-weight: 500; color: var(--faint); }
-/* 行尾三件套（相对时间 + 改名 + 删除）之间的间距：kima 的 trailing 槽默认没有 gap，
- * 多个内容会贴死（实测 0px），这里补上 8px 与行内其他间距一致。 */
-.home__group :deep(.kima-list-item__trailing) { gap: 8px; }
+.home__actions { display: flex; align-items: center; gap: 8px; }
 .home__title { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home__time { flex: none; font-size: 13px; color: var(--faint); }
-.home__edit { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; width: 100%; min-width: 0; }
-.home__edit :deep(.kima-text-field) { min-width: 0; }
+.home__edit { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 8px; padding: 4px 8px; }
 .home__empty { margin-top: 48px; text-align: center; color: var(--faint); }
 @media (max-width: 640px) {
   .home__column { padding: 20px 12px 64px; }
   .home__head h1 { font-size: 24px; }
-  .home__edit { grid-template-columns: 1fr; }
+  .home__edit { grid-template-columns: minmax(0, 1fr); }
 }
 </style>

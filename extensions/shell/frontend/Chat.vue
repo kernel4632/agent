@@ -63,7 +63,9 @@ function act(item) {
 .chat__title { flex: 1; min-width: 0; margin: 0; font-size: 15px; font-weight: 550; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat__actions { display: flex; gap: 8px; flex: none; }
 .chat__body { position: relative; display: flex; flex: 1; min-height: 0; }
-.chat__main { position: relative; flex: 1; min-width: 0; }
+.chat__main { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+/* 宿主独立运行时占整屏；套壳后由剩余高度决定，不依赖宿主内部类名。 */
+.chat__main > :deep(*) { flex: 1; min-height: 0; }
 .chat__side { display: flex; flex-direction: column; flex: none; width: 360px; border-left: 1px solid var(--line-soft); background: var(--bg); }
 .chat__side-head { display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 12px 0 20px; }
 .chat__side-head h2 { flex: 1; margin: 0; font-size: 15px; font-weight: 550; }

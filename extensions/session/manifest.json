@@ -1,6 +1,6 @@
 {
   "name": "session",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "base": 1,
   "requires": [
     "shell"

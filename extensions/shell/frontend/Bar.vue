@@ -6,7 +6,7 @@
 而浏览器式标签胶囊条是 kima 无对应物的保留结构，改名框跟着胶囊走原生。胶囊高 40px，正好容纳 kima 图标钮的原生 40px。
 -->
 <script setup>
-import { nextTick, ref } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import { Cancel01Icon } from '@hugeicons/core-free-icons'
 import { state } from './state.js'
 import { Round } from './kima.js'
@@ -17,6 +17,20 @@ const editing = ref('')
 const draft = ref('')
 /** @type {import('vue').Ref<Array<HTMLInputElement> | null>} */
 const input = ref(null)
+/** @type {import('vue').Ref<HTMLElement | null>} */
+const tabs = ref(null)
+
+// 从列表打开标签或把窗口拉窄时，都把当前标签留在可视区。
+function showCurrent() {
+    tabs.value?.querySelector('.is-on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+}
+watch(() => [state.page, state.session], showCurrent, { flush: 'post' })
+watch(tabs, (list, _, onCleanup) => {
+    if (!list) return
+    const observer = new ResizeObserver(showCurrent)
+    observer.observe(list)
+    onCleanup(() => observer.disconnect())
+})
 
 /** @param {string} id */
 function close(id) { props.shell.tabs.close(id) }
@@ -44,7 +58,7 @@ const on = item => (item.id === 'home' && state.page === 'home') || (item.id ===
       :title="item.title || item.label" @click="item.run?.()"
     ><Icon v-if="item.icon" :icon="item.icon" :size="18" /><span v-else>{{ item.label }}</span></Round>
 
-    <div class="bar__tabs" role="tablist">
+    <div v-if="state.tabs.length" ref="tabs" class="bar__tabs" role="tablist">
       <div
         v-for="item in state.tabs" :key="item.id" class="bar__tab" role="tab"
         :class="{ 'is-on': state.page === 'session' && state.session === item.id }"
@@ -63,36 +77,37 @@ const on = item => (item.id === 'home' && state.page === 'home') || (item.id ===
       v-for="item in state.extras" :key="item.id" soft :label="item.title || item.label"
       :title="item.title || item.label" @click="item.run?.()"
     ><Icon v-if="item.icon" :icon="item.icon" :size="18" /><span v-else>{{ item.label }}</span></Round>
-    <span class="bar__gap"></span>
-
-    <Round
-      v-for="item in state.end" :key="item.id" :on="on(item)" :label="item.title || item.label"
-      :title="item.title || item.label" @click="item.run?.()"
-    ><Icon v-if="item.icon" :icon="item.icon" :size="18" /><span v-else>{{ item.label }}</span></Round>
+    <div v-if="state.end.length" class="bar__end">
+      <Round
+        v-for="item in state.end" :key="item.id" :on="on(item)" :label="item.title || item.label"
+        :title="item.title || item.label" @click="item.run?.()"
+      ><Icon v-if="item.icon" :icon="item.icon" :size="18" /><span v-else>{{ item.label }}</span></Round>
+    </div>
   </nav>
 </template>
 
 <style scoped>
-.bar { display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 12px; background: var(--bg); border-bottom: 1px solid var(--line-soft); }
+.bar { --bar-gap: 8px; display: flex; align-items: center; gap: var(--bar-gap); min-height: 56px; padding-inline: 12px; background: var(--bg); border-bottom: 1px solid var(--line-soft); }
+.bar > :not(.bar__tabs) { flex: none; }
+.bar__end { display: flex; gap: var(--bar-gap); margin-inline-start: auto; }
 .bar__tabs {
-  display: flex; align-items: center; gap: 4px; flex: 0 1 auto; min-width: 0; height: 100%; padding: 0 4px;
+  display: flex; align-items: center; gap: 4px; min-width: 0; padding-block: 4px;
   overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
-  mask-image: linear-gradient(to right, transparent, #000 8px, #000 calc(100% - 8px), transparent);
 }
 .bar__tabs::-webkit-scrollbar { display: none; }
-.bar__gap { flex: 1; min-width: 0; }
 .bar__tab {
   display: flex; align-items: center; gap: 4px; flex: none; height: 40px; max-width: 200px; padding: 0 6px 0 14px;
   border-radius: 999px; color: var(--muted); font-size: 13.5px; cursor: pointer; user-select: none;
 }
 .bar__tab:hover { background: var(--hover); color: var(--text); }
 .bar__tab.is-on { background: var(--soft-strong); color: var(--text); font-weight: 550; }
+.bar__tab:active { background: var(--kima-color-wash-selected); color: var(--text); }
 .bar__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bar__rename { width: 128px; height: 26px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; }
+.bar__rename { width: 128px; min-width: 0; height: 26px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; }
 /* 关闭钮不吃收缩：胶囊限宽时被压扁会破相，让它保持 kima 的原生方圆。 */
 .bar__close { flex: none; }
 @media (max-width: 640px) {
-  .bar { gap: 4px; padding: 0 8px; height: 52px; }
+  .bar { --bar-gap: 4px; min-height: 52px; padding-inline: 8px; }
   .bar__tab { max-width: 148px; padding-left: 12px; }
 }
 </style>

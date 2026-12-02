@@ -15,7 +15,8 @@ export default async app => {
     const rename = shell.tabs.rename
     shell.tabs.rename = (id, title) => {
         rename(id, title)
-        void app.api.op('session.rename', { id, title })
+        // 行内表单会等改名落盘再刷新列表，避免读回旧标题。
+        return app.api.op('session.rename', { id, title })
     }
 
     shell.bar.add({ id: 'home', place: 'start', icon: BubbleChatIcon, label: '会话', title: '全部会话', run: () => shell.go('#/') })
