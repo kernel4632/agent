@@ -32,21 +32,22 @@ const resumable = computed(() => !Agent.state.running && (Agent.state.stopped ||
 const action = computed(() => Agent.state.running ? 'stop' : filled.value ? 'send' : resumable.value ? 'continue' : 'idle')
 const menuItems = computed(() => [{ value: 'composer:upload', label: '上传文件', icon: Upload04Icon }, ...PlusMenu.map(item => ({ value: item.id, label: item.label }))])
 
-// 文本超过一行就把按钮移到下方；已展开时只在清空后收回，避免宽度变化引起反复跳动。
-function measure() {
-  const element = field.value
-  if (!element) return
-  // 空行不能发送，但仍占一行；只有真正清空正文和附件才收回胶囊。
+// 只看浏览器排出的行高。不猜字符数，也不区分手动换行和自动折行。
+function updateLayout() {
+  // 展开会让输入区变宽，文字可能又排回一行；留到真正清空时再收回，防止来回跳动。
   if (!draft.value && !files.value.length) {
     stacked.value = false
     return
   }
   if (stacked.value) return
-  const lineHeight = Math.ceil(parseFloat(getComputedStyle(element).lineHeight))
-  stacked.value = files.value.length > 0 || draft.value.includes('\n') || element.scrollHeight > lineHeight
+  const element = field.value
+  if (!element) return
+  // scrollHeight 是整数，单行高度向上取整，避免小数舍入误判。
+  const singleLine = Math.ceil(parseFloat(getComputedStyle(element).lineHeight))
+  stacked.value = files.value.length > 0 || element.scrollHeight > singleLine
 }
 // 清空一个已缩回单行的草稿不会触发尺寸变化，也要让按钮回到两侧。
-watch([draft, () => files.value.length], measure, { flush: 'post' })
+watch([draft, () => files.value.length], updateLayout, { flush: 'post' })
 
 function onMenu(value: string) {
   if (value === 'composer:upload') picker.value?.click()
@@ -85,7 +86,7 @@ function enter(event: KeyboardEvent) {
 
 onMounted(() => {
   // CSS 负责增高；这里仅在输入框尺寸变化时重新判断按钮是否需要换行。
-  resize = new ResizeObserver(measure)
+  resize = new ResizeObserver(updateLayout)
   resize.observe(field.value!)
   if (matchMedia('(pointer: fine)').matches) field.value?.focus()
 })
