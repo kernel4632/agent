@@ -3,7 +3,7 @@
 入口和 + 都由别的扩展用 shell.bar.add 登记，画成 kima 的圆形图标钮（tonal 表示当前页/软底），无 icon 时显示文字。
 标签是软胶囊：点选、双击改名、× 从条上拿掉（会话本身还在列表里）。标签多了就横向滚动，+ 和两侧入口始终露在外面。
 改名框是胶囊里的原生小输入框：kima 文本框只有 57px 一档高度（--kima-field-height 无尺寸变体），56px 的顶栏连原高都放不下，
-而浏览器式标签胶囊条是 kima 无对应物的保留结构，改名框跟着胶囊走原生。胶囊高 40px，正好容纳 kima 图标钮的原生 40px。
+而浏览器式标签胶囊条是 kima 无对应物的保留结构，改名框跟着胶囊走原生。
 -->
 <script setup>
 import { nextTick, ref, watch } from 'vue'
@@ -96,7 +96,8 @@ const on = item => (item.id === 'home' && state.page === 'home') || (item.id ===
 }
 .bar__tabs::-webkit-scrollbar { display: none; }
 .bar__tab {
-  display: flex; align-items: center; gap: 4px; flex: none; height: 40px; max-width: 200px; padding: 0 6px 0 14px;
+  display: flex; align-items: center; gap: 4px; flex: none; max-width: 200px;
+  padding: var(--kima-space-1) var(--kima-space-1) var(--kima-space-1) 14px;
   border-radius: 999px; color: var(--muted); font-size: 13.5px; cursor: pointer; user-select: none;
 }
 .bar__tab:hover:not(:has(.bar__close:hover, .bar__rename:hover)) { background: var(--hover); color: var(--text); }
@@ -104,8 +105,8 @@ const on = item => (item.id === 'home' && state.page === 'home') || (item.id ===
 .bar__tab:active:not(:has(.bar__close:active, .bar__rename:active)) { background: var(--kima-color-wash-selected); color: var(--text); }
 .bar__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar__rename { width: 128px; min-width: 0; height: 26px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; }
-/* 关闭钮不吃收缩：胶囊限宽时被压扁会破相，让它保持 kima 的原生方圆。 */
-.bar__close { flex: none; }
+/* 标签内的关闭钮用紧凑尺寸，标签的内边距给悬停圆留出等距的边。 */
+.bar__close { flex: none; --kima-button-height-s: var(--kima-control-height-lg); }
 @media (max-width: 640px) {
   .bar { --bar-gap: 4px; min-height: 52px; padding-inline: 8px; }
   .bar__tab { max-width: 148px; padding-left: 12px; }
