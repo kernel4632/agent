@@ -10,7 +10,7 @@
 调用示例：<component :is="Components.Composer" />
 -->
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Agent } from '../Agent'
 import Icon from './Icon.vue'
 import { KimaButton, KimaMenu } from '@kernel4632/kima'
@@ -24,6 +24,7 @@ const menu = ref(false)
 const dragging = ref(false)
 const field = ref<HTMLTextAreaElement>()
 const picker = ref<HTMLInputElement>()
+const composer = ref<HTMLElement>()
 let resize: ResizeObserver | undefined
 
 const filled = computed(() => Boolean(draft.value.trim() || files.value.length))
@@ -48,6 +49,35 @@ function updateLayout() {
 }
 // 清空一个已缩回单行的草稿不会触发尺寸变化，也要让按钮回到两侧。
 watch([draft, () => files.value.length], updateLayout, { flush: 'post' })
+
+// Grid 不会给换行加动画。量出外壳和按钮的前后尺寸，动画结束后仍由内容决定高度。
+watch(stacked, async (_expanded, _previous, onCleanup) => {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const box = composer.value!
+  const startHeight = box.getBoundingClientRect().height
+  const buttons = [...box.querySelectorAll('.composer__plus, .composer__send')]
+  const starts = buttons.map(button => button.getBoundingClientRect())
+  const animations: Animation[] = []
+  let cancelled = false
+  onCleanup(() => {
+    cancelled = true
+    for (const animation of animations) animation.cancel()
+  })
+  await nextTick()
+  if (cancelled) return
+  const timing = { duration: 200, easing: 'ease-out' }
+  const endHeight = box.getBoundingClientRect().height
+  if (startHeight !== endHeight) {
+    animations.push(box.animate({ height: [`${startHeight}px`, `${endHeight}px`], minHeight: ['0px', '0px'] }, timing))
+  }
+  // 外壳先回到起始高度，再量按钮差值，避免把外壳自身的位移算两次。
+  buttons.forEach((button, index) => {
+    const end = button.getBoundingClientRect()
+    const start = starts[index]!
+    const offset = `${start.left - end.left}px ${start.top - end.top}px`
+    animations.push(button.animate({ translate: [offset, '0px 0px'] }, timing))
+  })
+})
 
 function onMenu(value: string) {
   if (value === 'composer:upload') picker.value?.click()
@@ -94,7 +124,7 @@ onBeforeUnmount(() => resize?.disconnect())
 </script>
 
 <template>
-  <div class="composer" :class="{ 'is-stacked': stacked, 'is-dragging': dragging }"
+  <div ref="composer" class="composer" :class="{ 'is-stacked': stacked, 'is-dragging': dragging }"
     @dragover.prevent="dragging = true" @dragleave="dragging = false" @drop.prevent="drop">
     <div v-if="files.length" class="composer__files">
       <div v-for="(item, index) in files" :key="index" class="composer__file" :class="{ 'is-image': item.url }">
@@ -122,7 +152,11 @@ onBeforeUnmount(() => resize?.disconnect())
 .composer { position: relative; display: grid; grid-template-columns: 32px 1fr 32px; grid-template-areas: 'plus field send'; align-items: center; column-gap: 10px; min-height: 58px; padding: 0 12px 0 11px; border: 1px solid var(--line); border-radius: 29px; background: var(--surface); box-shadow: 0 6px 14px -8px rgba(30, 25, 15, .14); transition: border-color .15s; }
 .composer:focus-within { border-color: var(--line-strong); }
 .composer.is-dragging { border-color: var(--accent); }
-.composer.is-stacked { grid-template-columns: 32px 1fr 32px; grid-template-areas: 'files files files' 'field field field' 'plus . send'; align-items: end; row-gap: 0; min-height: 108px; padding: 14px 12px 12px; }
+.composer.is-stacked { grid-template-areas: 'files files files' 'field field field' 'plus . send'; grid-template-rows: auto minmax(0, 1fr) auto; align-items: end; min-height: 108px; padding: 14px 12px 12px; border-radius: var(--kima-radius-island, 22px); }
+@media (prefers-reduced-motion: no-preference) {
+  /* 保留尺寸限制，淡化单行与多行外壳之间的形状变化。 */
+  .composer { transition: border-color .15s, border-radius .2s ease-out; }
+}
 .composer__files { grid-area: files; display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; padding: 0 4px; }
 .composer__file { position: relative; display: flex; align-items: center; max-width: 220px; height: 56px; padding: 0 30px 0 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); font-size: 13px; color: var(--muted); }
 .composer__file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
