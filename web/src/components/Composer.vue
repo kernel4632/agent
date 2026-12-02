@@ -36,11 +36,14 @@ const menuItems = computed(() => [{ value: 'composer:upload', label: '上传文�
 function measure() {
   const element = field.value
   if (!element) return
-  if (!filled.value) stacked.value = false
-  else if (!stacked.value) {
-    const lineHeight = Math.ceil(parseFloat(getComputedStyle(element).lineHeight))
-    stacked.value = files.value.length > 0 || draft.value.includes('\n') || element.scrollHeight > lineHeight
+  // 空行不能发送，但仍占一行；只有真正清空正文和附件才收回胶囊。
+  if (!draft.value && !files.value.length) {
+    stacked.value = false
+    return
   }
+  if (stacked.value) return
+  const lineHeight = Math.ceil(parseFloat(getComputedStyle(element).lineHeight))
+  stacked.value = files.value.length > 0 || draft.value.includes('\n') || element.scrollHeight > lineHeight
 }
 // 清空一个已缩回单行的草稿不会触发尺寸变化，也要让按钮回到两侧。
 watch([draft, () => files.value.length], measure, { flush: 'post' })
