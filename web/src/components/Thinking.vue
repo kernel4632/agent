@@ -53,7 +53,7 @@ watch(() => props.text, async () => {
 <style scoped>
 .thinking__fold { padding: 0; border: 0; background: none; box-shadow: none; border-radius: 0; color: var(--faint); font: inherit; font-size: 13.5px; font-weight: inherit; }
 .thinking__fold :deep(.kima-collapsible__content) { padding: 0; }
-.thinking__fold :deep(.kima-button) { min-width: 0; width: 100%; padding: 0; justify-content: flex-start; font: inherit; font-size: 13.5px; font-weight: inherit; color: inherit; border-radius: 8px; }
+.thinking__fold :deep(.kima-button) { min-width: 0; width: 100%; padding: 0 10px; justify-content: flex-start; font: inherit; color: inherit; border-radius: 8px; }
 /* 箭头跟在摘要后面（原版同款），不钉死右侧；标题允许换行（kima 默认 nowrap，收掉）。 */
 .thinking__fold :deep(.kima-button__label) { gap: 10px; white-space: normal; }
 .thinking__state { flex: none; }

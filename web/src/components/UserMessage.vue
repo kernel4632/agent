@@ -44,7 +44,7 @@ function resend() {
         @keydown.enter.exact.prevent="resend" @keydown.esc="editing = false" />
       <div class="user__actions">
         <KimaButton type="button" variant="outlined" @click="editing = false">取消</KimaButton>
-        <KimaButton type="submit" variant="filled" :disabled="Agent.state.running">重新发送</KimaButton>
+        <KimaButton type="submit" variant="filled" :disabled="Agent.state.running || !draft.trim()">重新发送</KimaButton>
       </div>
     </form>
     <template v-else>
@@ -59,9 +59,9 @@ function resend() {
 <style scoped>
 .user { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .user__bubble { max-width: min(85%, 600px); padding: 10px 16px; border-radius: 24px; background: var(--bubble); color: var(--text); font-size: 16px; line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
-.user__files { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.user__files { display: flex; max-width: 100%; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .user__image { width: 120px; height: 120px; object-fit: cover; border-radius: 16px; border: 1px solid var(--line); }
-.user__file { padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; color: var(--muted); }
+.user__file { min-width: 0; overflow-wrap: anywhere; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; color: var(--muted); }
 /* 只改文字颜色档，几何全走 kima icon-only 默认（40 圆钮，触达区比原 32 更大）。 */
 .user__tool { color: var(--ghost); }
 .user:hover .user__tool:enabled { color: var(--faint); }

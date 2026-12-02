@@ -64,9 +64,9 @@ const time = computed(() => {
 <style scoped>
 .process__fold { padding: 0; border: 0; background: none; box-shadow: none; border-radius: 0; color: var(--faint); font: inherit; font-size: 14px; font-variant-numeric: tabular-nums; }
 .process__fold :deep(.kima-collapsible__content) { padding: 0; }
-/* 概括行：按内容收宽的胶囊（原 inline-flex），负 margin + 内边距把悬停块向左扩到与正文对齐；高度走 kima 默认。 */
-.process__fold :deep(.kima-button) { min-width: 0; margin-left: -10px; padding: 0 10px; justify-content: flex-start; font: inherit; font-size: 14px; font-weight: inherit; color: inherit; }
-.process__fold :deep(.kima-button__label) { gap: 12px; }
+/* 概括行的尺寸只属于自己的触发器；内层请求、思考和工具各自排版。 */
+.process__fold :deep(> div > button) { min-width: 0; padding: 0 10px; font: inherit; color: inherit; }
+.process__fold :deep(> div > button > .kima-button__label) { gap: 12px; }
 .process__fact { display: inline-flex; align-items: center; gap: 4px; }
 .process__fact.is-failed { color: var(--danger); }
 .process__chevron { margin-left: -6px; transition: transform .2s ease; }

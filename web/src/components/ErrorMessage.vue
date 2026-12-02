@@ -15,8 +15,9 @@ import { Agent } from '../Agent'
 
 const props = defineProps<{ errors: ErrorMessage[]; text?: string; stopped?: boolean; last?: boolean }>()
 const open = ref(false)
-const title = computed(() => props.stopped ? '已停止' : props.text ?? `请求失败${props.errors.length > 1 ? `，已自动重试 ${props.errors.length - 1} 次` : ''}`)
-const reason = computed(() => props.errors.at(-1)?.content ?? '')
+const title = computed(() => props.stopped ? '已停止' : `请求失败${props.errors.length > 1 ? `，已自动重试 ${props.errors.length - 1} 次` : ''}`)
+const reason = computed(() => props.errors.at(-1)?.content ?? props.text ?? '')
+const details = computed(() => props.errors.length ? props.errors.map((error, index) => `${index + 1}. ${error.content}`).join('\n') : reason.value)
 </script>
 
 <template>
@@ -24,14 +25,14 @@ const reason = computed(() => props.errors.at(-1)?.content ?? '')
     <div class="error__line">
       <Icon :icon="stopped ? StopCircleIcon : Alert02Icon" :size="16" />
       <span class="error__title">{{ title }}</span>
-      <KimaButton v-if="reason" class="error__reason" variant="text" :title="reason" @click="open = !open">
+      <KimaButton v-if="reason" class="error__reason" variant="text" :title="reason" :aria-expanded="open" @click="open = !open">
         <span class="error__reason-text">{{ reason }}</span>
       </KimaButton>
       <KimaButton v-if="last && !Agent.state.running" class="error__continue" variant="filled" title="不带新输入，从这里接着跑" @click="Agent.continue()">
         <Icon :icon="PlayIcon" :size="14" />继续
       </KimaButton>
     </div>
-    <pre v-if="open" class="error__detail">{{ errors.map((error, index) => `${index + 1}. ${error.content}`).join('\n') }}</pre>
+    <pre v-if="open" class="error__detail">{{ details }}</pre>
   </div>
 </template>
 
@@ -39,13 +40,18 @@ const reason = computed(() => props.errors.at(-1)?.content ?? '')
 .error__line { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 6px 6px 14px; border-radius: 22px; background: color-mix(in srgb, var(--danger) 8%, transparent); color: var(--danger); font-size: 14px; }
 .is-stopped .error__line { background: var(--soft); color: var(--muted); }
 .error__line > svg { flex: none; }
-.error__title { flex: none; font-weight: 500; }
-/* 原因文字占满余宽、超长截断；它是行内文字钮，悬停不铺水色（kima text 的 wash 在红底上太吵）。几何走 kima 默认。 */
-.error__reason { flex: 1; align-self: stretch; min-width: 0; padding: 0; justify-content: flex-start; font: inherit; font-size: 13px; font-weight: inherit; color: inherit; opacity: .75; border-radius: 8px; }
-.error__reason:hover:not(:disabled) { background: none; color: inherit; }
+.error__title { min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
+/* 原因占满剩余宽度，文字截断；按钮可展开全文。 */
+.error__reason { flex: 1; min-width: 0; padding: 0 10px; justify-content: flex-start; font: inherit; font-size: 13px; color: inherit; border-radius: 8px; }
 .error__reason :deep(.kima-button__label) { min-width: 0; }
 .error__reason-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .error__continue { flex: none; margin-left: auto; font-size: 13px; font-weight: inherit; }
 .error__continue :deep(.kima-button__label) { gap: 4px; }
-.error__detail { margin: 8px 0 0; padding: 10px 14px; border-radius: 14px; background: var(--soft); color: var(--muted); font: 12px/1.6 var(--mono); white-space: pre-wrap; }
+.error__detail { margin: 8px 0 0; padding: 10px 14px; border-radius: 14px; background: var(--soft); color: var(--muted); font: 12px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .error__line:has(.error__reason) { flex-wrap: wrap; row-gap: 2px; border-radius: 16px; padding-inline-start: 6px; }
+  .error__line:has(.error__reason) > svg { margin-inline-start: 8px; }
+  .error__line:has(.error__reason) .error__title { flex: 1; }
+  .error__reason { order: 1; flex-basis: 100%; }
+}
 </style>

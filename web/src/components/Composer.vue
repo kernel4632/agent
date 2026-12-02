@@ -25,6 +25,7 @@ const dragging = ref(false)
 const field = ref()
 const picker = ref<HTMLInputElement>()
 const root = ref<HTMLElement>()
+let resize: ResizeObserver | undefined
 
 const filled = computed(() => Boolean(draft.value.trim() || files.value.length))
 const last = computed(() => Agent.state.history.at(-1))
@@ -33,13 +34,12 @@ const action = computed(() => Agent.state.running ? 'stop' : filled.value ? 'sen
 const menuItems = computed(() => [{ value: 'composer:upload', label: '上传文件', icon: Upload04Icon }, ...PlusMenu.map(item => ({ value: item.id, label: item.label }))])
 
 // 量一下：胶囊里放不下就换成两行布局；多行布局只在清空后收回。
-// 高度本身不再管——KimaTextarea 自动增高（封顶 176 与本设计同值），这里只判“还是不是单行”：
-// 内容高超过当前可视高（单行 24px）就说明换行了，与迁移前同一条判式。
+// KimaTextarea 自动增高，测量内容是否超过一行，而不是是否超过已增高的输入框。
 function measure() {
   const element = root.value?.querySelector('textarea')
   if (!element) return
   if (!filled.value) stacked.value = false
-  else if (!stacked.value && (files.value.length || draft.value.includes('\n') || element.scrollHeight > element.clientHeight + 2)) stacked.value = true
+  else if (!stacked.value && (files.value.length || element.scrollHeight > parseFloat(getComputedStyle(element).lineHeight))) stacked.value = true
 }
 watch([draft, () => files.value.length], measure, { flush: 'post' })
 
@@ -78,8 +78,13 @@ function enter(event: KeyboardEvent) {
   if (action.value !== 'stop') submit()
 }
 
-onMounted(() => { window.addEventListener('resize', measure); if (matchMedia('(pointer: fine)').matches) field.value?.focus() })
-onBeforeUnmount(() => window.removeEventListener('resize', measure))
+onMounted(() => {
+  // 自动增高和窗口缩窄都会改变输入框尺寸；用同一个观察器跟随。
+  resize = new ResizeObserver(measure)
+  resize.observe(root.value!.querySelector('textarea')!)
+  if (matchMedia('(pointer: fine)').matches) field.value?.focus()
+})
+onBeforeUnmount(() => resize?.disconnect())
 </script>
 
 <template>
@@ -89,7 +94,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', measure))
       <div v-for="(item, index) in files" :key="index" class="composer__file" :class="{ 'is-image': item.url }">
         <img v-if="item.url" :src="item.url" alt="" />
         <span v-else>{{ item.file.name }}</span>
-        <KimaButton class="composer__remove" variant="standard" icon-only label="移除" @click="remove(index)"><Icon :icon="Cancel01Icon" :size="14" /></KimaButton>
+        <KimaButton class="composer__remove" variant="filled" icon-only label="移除" @click="remove(index)"><Icon :icon="Cancel01Icon" :size="14" /></KimaButton>
       </div>
     </div>
     <KimaTextarea ref="field" v-model="draft" class="composer__field" :rows="1" placeholder="有什么想做的？" aria-label="输入消息"
@@ -117,8 +122,14 @@ onBeforeUnmount(() => window.removeEventListener('resize', measure))
 .composer__file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .composer__file.is-image { width: 56px; padding: 0; overflow: hidden; }
 .composer__file img { width: 100%; height: 100%; object-fit: cover; }
-.composer__remove { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; min-width: 0; min-height: 0; padding: 0; border-radius: 50%; background: rgba(0, 0, 0, .55); color: #fff; }
-.composer__remove:hover:not(:disabled) { background: rgba(0, 0, 0, .75); color: #fff; }
+.composer__remove {
+  position: absolute; top: 4px; right: 4px; width: 24px; padding: 0;
+  --kima-button-height-s: 24px;
+  --kima-color-primary: rgb(0 0 0 / .55);
+  --kima-color-primary-hover: rgb(0 0 0 / .75);
+  --kima-color-primary-active: rgb(0 0 0 / .85);
+  --kima-color-on-primary: #fff;
+}
 /* 输入本体：胶囊的形状由外壳持有，KimaTextarea 只当裸输入用（皮肤收掉），自动增高到 176 封顶。 */
 .composer__field { grid-area: field; align-self: center; }
 .composer__field :deep(.kima-textarea__surface) { border: 0; background: none; box-shadow: none; min-height: 0; }

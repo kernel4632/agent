@@ -64,7 +64,7 @@ const vBottom = { updated: (element: HTMLElement) => { element.scrollTop = eleme
 .tool__fold { padding: 0; border: 0; background: none; box-shadow: none; border-radius: 0; color: var(--faint); font: inherit; font-size: 13.5px; font-weight: inherit; }
 .tool__fold :deep(.kima-collapsible__content) { padding: 0; }
 /* 头部行 = KimaCollapsible 的 trigger 按钮：全宽、贴左，行内布局接管 label 槽；高度走 kima 默认。 */
-.tool__fold :deep(.kima-button) { min-width: 0; width: 100%; padding: 0; justify-content: flex-start; font: inherit; font-size: 13.5px; font-weight: inherit; color: inherit; border-radius: 8px; }
+.tool__fold :deep(.kima-button) { min-width: 0; width: 100%; padding: 0 10px; justify-content: flex-start; font: inherit; color: inherit; border-radius: 8px; }
 .tool__fold :deep(.kima-button__label) { flex: 1; justify-content: flex-start; gap: 10px; white-space: normal; }
 .tool__state { display: inline-flex; align-items: center; flex: none; }
 .tool__spin { --kima-progress-circular-flat-diameter: 16px; --kima-progress-circular-thickness: 2px; --kima-progress-color: var(--text); }

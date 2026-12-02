@@ -77,6 +77,8 @@ const problem = computed(() => props.step.retry
 /* 状态行：全宽、贴左、13px、等宽数字；没报错时禁用但仍按正常外观显示（不是灰掉）。 */
 .request__fold :deep(.kima-button) { min-width: 0; width: 100%; padding: 0; justify-content: flex-start; font: inherit; font-size: 13px; font-weight: inherit; font-variant-numeric: tabular-nums; color: var(--faint); border-radius: 8px; }
 .request__fold :deep(.kima-button:disabled) { cursor: default; }
+/* 只有能展开报错的行有高亮；给图标和截断文字留出同样的边距。 */
+.request__fold :deep(.kima-button:enabled) { padding-inline: 10px; }
 /* 单行截断，只有 done / live 允许折行（与迁移前的 flex-wrap 分档一致）；kima label 默认居中，行内容要贴左。 */
 .request__fold :deep(.kima-button__label) { flex: 1; flex-wrap: nowrap; justify-content: flex-start; gap: 10px; overflow: hidden; }
 .is-done .request__fold :deep(.kima-button__label), .is-live .request__fold :deep(.kima-button__label) { flex-wrap: wrap; }
@@ -88,5 +90,5 @@ const problem = computed(() => props.step.retry
 .request__problem { flex: none; color: var(--warn); }
 .is-retry .request__state, .is-failed .request__state { color: var(--warn); }
 .request__reason { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.request__error { margin: 2px 0 8px 26px; padding: 10px 12px; border-radius: 12px; background: var(--soft); color: var(--muted); font: 12px/1.6 var(--mono); white-space: pre-wrap; }
+.request__error { margin: 2px 0 8px 26px; padding: 10px 12px; border-radius: 12px; background: var(--soft); color: var(--muted); font: 12px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 </style>
