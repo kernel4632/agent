@@ -26,6 +26,7 @@ const field = ref<HTMLTextAreaElement>()
 const picker = ref<HTMLInputElement>()
 const composer = ref<HTMLElement>()
 let resize: ResizeObserver | undefined
+let layoutAnimations: Animation[] = []
 
 const filled = computed(() => Boolean(draft.value.trim() || files.value.length))
 const last = computed(() => Agent.state.history.at(-1))
@@ -50,32 +51,39 @@ function updateLayout() {
 // 清空一个已缩回单行的草稿不会触发尺寸变化，也要让按钮回到两侧。
 watch([draft, () => files.value.length], updateLayout, { flush: 'post' })
 
-// Grid 不会给换行加动画。量出外壳和按钮的前后尺寸，动画结束后仍由内容决定高度。
+// Grid 不会给换行加动画。量出换行前后的尺寸，过渡完再把布局交还给 CSS。
 watch(stacked, async (_expanded, _previous, onCleanup) => {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
   const box = composer.value!
+  const input = field.value!
+  const parts = [input, ...box.querySelectorAll('.composer__plus, .composer__send')]
   const startHeight = box.getBoundingClientRect().height
-  const buttons = [...box.querySelectorAll('.composer__plus, .composer__send')]
-  const starts = buttons.map(button => button.getBoundingClientRect())
-  const animations: Animation[] = []
+  const starts = parts.map(element => element.getBoundingClientRect())
+  // 快速反向时从画面上的当前位置接着走，而不是先跳回上一段动画的终点。
+  for (const animation of layoutAnimations) animation.cancel()
+  layoutAnimations = []
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
   let cancelled = false
-  onCleanup(() => {
-    cancelled = true
-    for (const animation of animations) animation.cancel()
-  })
+  onCleanup(() => { cancelled = true })
   await nextTick()
   if (cancelled) return
   const timing = { duration: 200, easing: 'ease-out' }
   const endHeight = box.getBoundingClientRect().height
+  const inputEnd = input.getBoundingClientRect()
+  const inputStart = starts[0]!
   if (startHeight !== endHeight) {
-    animations.push(box.animate({ height: [`${startHeight}px`, `${endHeight}px`], minHeight: ['0px', '0px'] }, timing))
+    layoutAnimations.push(box.animate({ height: [`${startHeight}px`, `${endHeight}px`], minHeight: ['0px', '0px'] }, timing))
   }
-  // 外壳先回到起始高度，再量按钮差值，避免把外壳自身的位移算两次。
-  buttons.forEach((button, index) => {
-    const end = button.getBoundingClientRect()
+  // 改真实宽高，让文字随宽度重新折行；不缩放文字，也不替换输入节点。
+  layoutAnimations.push(input.animate({
+    width: [`${inputStart.width}px`, `${inputEnd.width}px`],
+    height: [`${inputStart.height}px`, `${inputEnd.height}px`],
+  }, timing))
+  // 先应用起始尺寸再量位置，避免把尺寸变化造成的位移算两遍。
+  parts.forEach((element, index) => {
+    const end = element.getBoundingClientRect()
     const start = starts[index]!
     const offset = `${start.left - end.left}px ${start.top - end.top}px`
-    animations.push(button.animate({ translate: [offset, '0px 0px'] }, timing))
+    layoutAnimations.push(element.animate({ translate: [offset, '0px 0px'] }, timing))
   })
 })
 
@@ -120,7 +128,10 @@ onMounted(() => {
   resize.observe(field.value!)
   if (matchMedia('(pointer: fine)').matches) field.value?.focus()
 })
-onBeforeUnmount(() => resize?.disconnect())
+onBeforeUnmount(() => {
+  resize?.disconnect()
+  for (const animation of layoutAnimations) animation.cancel()
+})
 </script>
 
 <template>
