@@ -181,6 +181,9 @@ props.app.on('session.rename', () => load())
 .home__search { margin-bottom: 28px; }
 .home__group + .home__group { margin-top: 20px; }
 .home__group h2 { margin: 0 0 6px; padding: 0 12px; font-size: 13px; font-weight: 500; color: var(--faint); }
+/* 行尾三件套（相对时间 + 改名 + 删除）之间的间距：kima 的 trailing 槽默认没有 gap，
+ * 多个内容会贴死（实测 0px），这里补上 8px 与行内其他间距一致。 */
+.home__group :deep(.kima-list-item__trailing) { gap: 8px; }
 .home__title { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home__time { flex: none; font-size: 13px; color: var(--faint); }
 .home__edit { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; width: 100%; min-width: 0; }

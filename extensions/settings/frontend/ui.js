@@ -42,17 +42,20 @@ export function kit(Icon) {
     })
 
     // 一行设置：可带图标，link 时整行可点、末尾带箭头；默认插槽是右侧控件。
-    // 结构用 KimaListItem（leading 放图标块、supporting 放说明、trailing 放控件），观感由 .ui-row 的壳样式对齐旧版。
+    // 结构用 KimaListItem（leading 放图标块、label/supporting 放标题和说明、trailing 放控件）：
+    // 标题和说明走 kima 的原生槽，字号/行高/字重/省略全归库；行的 padding / 高度 / 列间距也归 kima。
+    // wide 用在 textarea / json 这类宽行控件上：trailing 换到标题下方并占满整行。
     const Row = defineComponent({
         props: { title: String, description: String, icon: [Object, Array], tone: String, wide: Boolean, link: Boolean, on: Boolean },
         emits: ['click'],
         setup: (props, { slots, emit }) => () => h(kima('KimaListItem'), {
             class: ['ui-row', { 'ui-row--wide': props.wide, 'ui-row--link': props.link, 'is-on': props.on }],
+            label: props.title,
             supporting: props.description,
             onClick: props.link ? () => emit('click') : undefined,
         }, {
             leading: () => props.icon ? [tile(props.icon, props.tone)] : [],
-            default: () => h('span', { class: 'ui-row__title' }, slots.title?.() ?? props.title),
+            default: () => slots.title?.() ?? [],
             trailing: () => [
                 slots.default && h('span', { class: 'ui-row__control' }, slots.default()),
                 props.link && chevron(),

@@ -96,6 +96,7 @@ onMounted(load)
       <ui.Segmented :model-value="action(rules[key])" :options="options" :label="key" @update:model-value="choose(key, $event)" />
       <Round :label="`删除 ${key} 的规则`" title="删除规则" @click="drop(key)"><Icon :icon="Delete02Icon" :size="17" /></Round>
     </ui.Row>
+    <!-- 添加规则的行也是 kima 行壳：只借 padding 和行高，输入组自己排。 -->
     <form class="ui-row rules__add" @submit.prevent="add">
       <Field v-model="name" placeholder="工具名，例如 shell" label="工具名" />
       <Add :disabled="!name.trim()" />
@@ -104,6 +105,7 @@ onMounted(load)
 </template>
 
 <style scoped>
-.rules__add { gap: 10px; }
+/* 添加行是原生 form，不是 kima 组件，借不到行壳的 padding——用 kima 的空间变量补齐（与列表行一致）。 */
+.rules__add { display: flex; align-items: center; padding: var(--kima-space-1) var(--kima-space-2); }
 .rules__add :deep(.kima-text-field) { flex: 1; min-width: 220px; width: auto; }
 </style>

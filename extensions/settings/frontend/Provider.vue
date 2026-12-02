@@ -61,7 +61,8 @@ const efforts = model => model.efforts ? Object.keys(model.efforts).length : 0
 
   <ui.List :title="`模型（${provider.models?.length ?? 0}）`" note="在输入框下方的模型选择里出现为「名称/ID」。">
     <template v-for="(model, index) in [...(provider.models ?? []), ...(editing === (provider.models?.length ?? 0) ? [{}] : [])]" :key="index">
-      <div v-if="editing === index" class="ui-row model__edit">
+      <!-- 编辑行是输入组（三个字段 + 完成钮 + 勾选），不是列表项：包在 kima 行的壳里只借用 padding 和行高。 -->
+      <div v-if="editing === index" class="model__edit ui-row ui-row--wide">
         <ui.Field v-model="draft.id" placeholder="模型 ID（必填）" label="模型 ID" />
         <ui.Field v-model="draft.name" placeholder="显示名（可空）" label="显示名" />
         <ui.Field v-model="draft.context" type="number" placeholder="上下文 token" label="上下文" />
@@ -74,7 +75,9 @@ const efforts = model => model.efforts ? Object.keys(model.efforts).length : 0
         <ui.Button variant="standard" icon-only label="删除模型" title="删除" @click="drop(index)"><Icon :icon="Delete02Icon" :size="17" /></ui.Button>
       </ui.Row>
     </template>
-    <button v-if="editing < 0" type="button" class="ui-row ui-row--link model__add" @click="addModel"><Icon :icon="PlusSignIcon" :size="18" />添加模型</button>
+    <ui.Row v-if="editing < 0" link class="model__add" @click="addModel">
+      <span class="model__add-label"><Icon :icon="PlusSignIcon" :size="18" />添加模型</span>
+    </ui.Row>
   </ui.List>
 
   <ui.List title="危险操作">
@@ -83,10 +86,14 @@ const efforts = model => model.efforts ? Object.keys(model.efforts).length : 0
 </template>
 
 <style scoped>
-/* 完成钮只有 40px 高，网格默认拉伸会把它扯到输入框的整行高，行内各自居中。 */
-.model__edit { display: grid; grid-template-columns: 1.4fr 1fr 120px auto; gap: 8px; align-items: center; }
+/* 编辑行网格：这是原生 div，不是 kima 组件，借不到行壳的 padding——
+ * 用 kima 的空间变量补齐（--kima-space-1=4px 纵向、--kima-space-2=8px 横向，与列表行一致）。
+ * 输入组自己排：完成钮 40px 高，网格默认拉伸会把它扯到输入框的整行高，所以行内各自居中。 */
+.model__edit { display: grid; grid-template-columns: 1.4fr 1fr 120px auto; gap: 8px; align-items: center; padding: var(--kima-space-1) var(--kima-space-2); }
 .model__tools { grid-column: 1 / -1; }
-.model__add { justify-content: center; gap: 6px; min-height: 52px; color: var(--muted); font-size: 14px; }
+/* 「添加模型」走 kima 行（行高、hover、手型全归库），只把文字调成柔和的引导色并整体居中。 */
+.model__add { justify-content: center; }
+.model__add-label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 14px; }
 @container pane (max-width: 560px) {
   .model__edit { grid-template-columns: 1fr; }
 }
