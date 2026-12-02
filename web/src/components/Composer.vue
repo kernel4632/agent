@@ -37,7 +37,10 @@ function measure() {
   const element = field.value
   if (!element) return
   if (!filled.value) stacked.value = false
-  else if (!stacked.value && element.scrollHeight > Math.ceil(parseFloat(getComputedStyle(element).lineHeight))) stacked.value = true
+  else if (!stacked.value) {
+    const lineHeight = Math.ceil(parseFloat(getComputedStyle(element).lineHeight))
+    stacked.value = files.value.length > 0 || draft.value.includes('\n') || element.scrollHeight > lineHeight
+  }
 }
 // 清空一个已缩回单行的草稿不会触发尺寸变化，也要让按钮回到两侧。
 watch([draft, () => files.value.length], measure, { flush: 'post' })
@@ -87,7 +90,7 @@ onBeforeUnmount(() => resize?.disconnect())
 </script>
 
 <template>
-  <div class="composer" :class="{ 'is-stacked': stacked || files.length > 0, 'is-dragging': dragging }"
+  <div class="composer" :class="{ 'is-stacked': stacked, 'is-dragging': dragging }"
     @dragover.prevent="dragging = true" @dragleave="dragging = false" @drop.prevent="drop">
     <div v-if="files.length" class="composer__files">
       <div v-for="(item, index) in files" :key="index" class="composer__file" :class="{ 'is-image': item.url }">
@@ -143,10 +146,11 @@ onBeforeUnmount(() => resize?.disconnect())
   background: transparent;
   color: inherit;
   font: inherit;
+  font-size: 15px;
   line-height: 1.6;
 }
 .composer__field:focus-visible { outline: none; }
-.composer__field::placeholder { color: var(--muted); }
+.composer__field::placeholder { color: var(--faint); }
 .is-stacked .composer__field { margin: 2px 0 10px; padding-inline: 4px; }
 /* 加号：KimaMenu 的图标触发器收成原 32px 圆、米灰底（胶囊 58 高是 grok 实测常量，kima 无对应尺寸档）。
    min-height 必须一起压：kima 基类给 trigger 挂了 56px 的 min-height，只改 height 会被顶成 32×56 的椭圆。 */
