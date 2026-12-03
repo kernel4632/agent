@@ -210,7 +210,7 @@ props.app.on('session.rename', () => load())
   padding-inline: var(--workspace-padding);
 }
 .home__sidebar, .home__column { min-width: 0; min-height: 0; overflow-y: auto; padding-block: var(--workspace-padding); }
-.home__sidebar { display: flex; flex-direction: column; gap: var(--kima-space-3); padding-inline-end: var(--kima-space-3); border-inline-end: 1px solid var(--line-soft); }
+.home__sidebar { display: flex; flex-direction: column; gap: var(--kima-space-3); padding-inline-end: var(--kima-space-3); }
 .home__sidebar-title, .home__heading { display: flex; align-items: center; min-height: var(--workspace-heading); }
 .home__sidebar-title { margin: 0; padding-inline: var(--kima-space-2); font-size: 13px; font-weight: 500; color: var(--muted); }
 .home__groups { display: grid; gap: var(--kima-space-1); }
@@ -223,12 +223,13 @@ props.app.on('session.rename', () => load())
 .home__groups button:hover, .home__groups button[aria-pressed="true"] { background: var(--soft); color: var(--text); }
 /* 长列表滚动时，搜索和当前分组仍留在上方。 */
 .home__head { position: sticky; top: 0; z-index: 1; display: grid; gap: var(--kima-space-3); padding-bottom: var(--kima-space-3); background: var(--workspace-background); }
-/* 沿用旧版搜索框的细边和圆角，尺寸仍跟标题行对齐。 */
+/* 搜索框靠浅底和圆角与列表区分，键盘焦点仍由 Kima 显示。 */
 .home__head :deep(.kima-text-field) {
   --kima-field-height: var(--workspace-heading);
   --kima-field-padding: var(--kima-space-4);
   --kima-radius-input: var(--kima-radius-full);
-  --kima-color-input-border: var(--line);
+  --kima-color-input-border: transparent;
+  --kima-color-input-bg: var(--soft);
 }
 .home__heading { justify-content: space-between; gap: var(--kima-space-2); }
 .home__heading > :last-child { flex: none; }
@@ -252,7 +253,7 @@ props.app.on('session.rename', () => load())
 .home__empty { margin-top: 48px; text-align: center; color: var(--faint); }
 @media (max-width: 700px) {
   .home__workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 0; }
-  .home__sidebar { border-inline-end: 0; border-block-end: 1px solid var(--line-soft); padding-inline-end: 0; }
+  .home__sidebar { padding-inline-end: 0; }
   .home__sidebar-title { display: none; }
   .home__groups { display: flex; overflow-x: auto; }
   .home__groups button { flex: none; max-width: 100%; }

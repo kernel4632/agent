@@ -51,7 +51,6 @@ const page = computed(() => state.pages.find(item => item.id === state.page && !
   margin: var(--kima-space-2);
   border-radius: var(--kima-radius-panel);
   background: var(--workspace-background);
-  box-shadow: inset 0 0 0 1px var(--line-soft);
   overflow: clip;
 }
 .chrome__overlay { position: absolute; inset: 0; pointer-events: none; }

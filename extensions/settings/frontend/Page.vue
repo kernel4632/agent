@@ -101,7 +101,8 @@ watch(() => props.shell.category, () => scroller.value?.scrollTo?.(0, 0))
   /* 设置里有成排的字段：收紧到旧版密度附近，焦点和悬停仍由 Kima 绘制。 */
   --kima-field-height: var(--kima-control-height-2xl);
   --kima-field-padding: var(--kima-space-4);
-  --kima-color-input-border: var(--line);
+  --kima-color-input-border: transparent;
+  --kima-color-input-bg: var(--soft);
 }
 .set__grid { display: grid; grid-template-columns: minmax(0, 1fr); height: 100%; min-height: 0; }
 .set__home, .set__pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
@@ -114,7 +115,7 @@ watch(() => props.shell.category, () => scroller.value?.scrollTo?.(0, 0))
 @container set (min-width: 880px) {
   .set__grid { grid-template-columns: 360px minmax(0, 1fr); }
   .set__grid.has-pane .set__home { display: flex; }
-  .set__home { border-right: 1px solid var(--line-soft); }
+  .set__home { background: var(--bg); }
   .set__blank { display: grid; place-items: center; }
   .set__grid:not(.has-detail) .set__up { display: none; }
   .set__pane .set__head { padding-inline: max(var(--workspace-padding), calc((100% - 720px) / 2)); }

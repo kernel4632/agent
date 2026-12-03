@@ -87,7 +87,7 @@ const on = item => (item.id === 'home' && state.page === 'home') || (item.id ===
 </template>
 
 <style scoped>
-.bar { --bar-gap: 8px; display: flex; align-items: center; gap: var(--bar-gap); min-height: 56px; padding-inline: 12px; background: var(--bg); border-bottom: 1px solid var(--line-soft); }
+.bar { --bar-gap: 8px; display: flex; align-items: center; gap: var(--bar-gap); min-height: 56px; padding-inline: 12px; background: var(--bg); }
 .bar > :not(.bar__tabs) { flex: none; }
 .bar__end { display: flex; gap: var(--bar-gap); margin-inline-start: auto; }
 .bar__tabs {

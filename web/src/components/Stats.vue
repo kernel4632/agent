@@ -98,11 +98,14 @@ function compact() { contextOpen.value = false; Agent.compact() }
   /* 这是聊天底栏，不是设置表单：用 Kima 的紧凑控件高度和内边距。 */
   --kima-field-height: var(--kima-control-height-lg);
   --kima-field-padding: var(--kima-space-3);
-  /* 底栏选项用胶囊形的细描边，与上方输入框呼应。 */
+  /* 与正文输入框一样用底色区分，不给胶囊再画一圈线。 */
   --kima-radius-input: var(--kima-radius-full);
-  --kima-color-input-border: var(--line);
+  --kima-color-input-border: transparent;
 }
 .stats__choices > * { width: auto; }
+.stats__choices :deep(.kima-select__control) { box-shadow: none; }
+.stats__choices :deep(.kima-select__control:not(:hover)) { background: var(--soft); }
+.stats__choices :deep(.kima-select--open .kima-select__control) { background: var(--soft-strong); }
 .stats__effort { flex: none; }
 .stats__context :deep(button[aria-haspopup="dialog"]) { padding: 0 10px; font: inherit; color: var(--faint); }
 .stats__trigger { display: flex; align-items: center; gap: 6px; white-space: nowrap; }

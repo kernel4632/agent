@@ -160,13 +160,14 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.composer { position: relative; display: grid; grid-template-columns: 32px 1fr 32px; grid-template-areas: 'plus field send'; align-items: center; column-gap: 10px; min-height: 58px; padding: 0 12px 0 11px; border: 1px solid var(--line); border-radius: 29px; background: var(--surface); box-shadow: 0 6px 14px -8px rgba(30, 25, 15, .14); transition: border-color .15s; }
-.composer:focus-within { border-color: var(--line-strong); }
-.composer.is-dragging { border-color: var(--accent); }
+/* 输入区用整块底色表示焦点和拖放状态，保持一个连续的表面。 */
+.composer { position: relative; display: grid; grid-template-columns: 32px 1fr 32px; grid-template-areas: 'plus field send'; align-items: center; column-gap: 10px; min-height: 58px; padding: 0 13px 0 12px; border-radius: 29px; background: var(--soft); }
+.composer:focus-within { background: var(--soft-strong); }
+.composer.is-dragging { background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .composer.is-stacked { grid-template-areas: 'files files files' 'field field field' 'plus . send'; grid-template-rows: auto minmax(0, 1fr) auto; align-items: end; min-height: 108px; padding: 14px 12px 12px; border-radius: var(--kima-radius-island, 22px); }
 @media (prefers-reduced-motion: no-preference) {
   /* 保留尺寸限制，淡化单行与多行外壳之间的形状变化。 */
-  .composer { transition: border-color .15s, border-radius .2s ease-out; }
+  .composer { transition: background-color .15s, border-radius .2s ease-out; }
 }
 .composer__files { grid-area: files; display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; padding: 0 4px; }
 .composer__file { position: relative; display: flex; align-items: center; max-width: 220px; height: 56px; padding: 0 30px 0 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); font-size: 13px; color: var(--muted); }
