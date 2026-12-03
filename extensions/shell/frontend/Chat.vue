@@ -59,21 +59,20 @@ function act(item) {
 
 <style scoped>
 .chat { display: flex; flex-direction: column; height: 100%; min-height: 0; container: chat / inline-size; }
-.chat__head { display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 20px 0 24px; }
-.chat__title { flex: 1; min-width: 0; margin: 0; font-size: 15px; font-weight: 550; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat__head { display: flex; align-items: center; gap: 12px; min-height: var(--workspace-heading); padding: var(--workspace-padding) var(--workspace-padding) 0; }
+.chat__title { flex: 1; min-width: 0; margin: 0; font-size: var(--workspace-title); font-weight: 550; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat__actions { display: flex; gap: 8px; flex: none; }
 .chat__body { position: relative; display: flex; flex: 1; min-height: 0; }
 .chat__main { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 /* 宿主独立运行时占整屏；套壳后由剩余高度决定，不依赖宿主内部类名。 */
 .chat__main > :deep(*) { flex: 1; min-height: 0; }
-.chat__side { display: flex; flex-direction: column; flex: none; width: 360px; border-left: 1px solid var(--line-soft); background: var(--bg); }
+.chat__side { display: flex; flex-direction: column; flex: none; width: 360px; border-inline-start: 1px solid var(--line-soft); background: var(--workspace-background); }
 .chat__side-head { display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 12px 0 20px; }
 .chat__side-head h2 { flex: 1; margin: 0; font-size: 15px; font-weight: 550; }
 .chat__back { display: none; }
 .chat__side-body { flex: 1; overflow: auto; padding: 4px 20px 24px; }
 @container chat (max-width: 760px) {
-  .chat__head { padding: 0 12px 0 16px; }
-  .chat__side { position: absolute; inset: 0; z-index: 40; width: auto; border-left: 0; }
+  .chat__side { position: absolute; inset: 0; z-index: 40; width: auto; border-inline-start: 0; }
   .chat__side-head { padding: 0 12px 0 8px; }
   .chat__back { display: inline-flex; }
   .chat__close { display: none; }

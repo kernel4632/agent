@@ -100,9 +100,9 @@ watch(() => props.shell.category, () => scroller.value?.scrollTo?.(0, 0))
 .set__home, .set__pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .set__grid.has-pane .set__home, .set__blank { display: none; }
 .set__pane { container: pane / inline-size; }
-.set__head { display: flex; align-items: center; gap: 10px; flex: none; height: 60px; padding: 0 16px; }
-.set__head h1 { flex: 1; min-width: 0; margin: 0; font-size: 20px; font-weight: 500; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.set__scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 16px 64px; overscroll-behavior: contain; }
+.set__head { display: flex; align-items: center; gap: 10px; flex: none; min-height: var(--workspace-heading); padding: var(--workspace-padding) var(--workspace-padding) var(--kima-space-3); }
+.set__head h1 { flex: 1; min-width: 0; margin: 0; font-size: var(--workspace-title); font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set__scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 var(--workspace-padding) 64px; overscroll-behavior: contain; }
 .set__inner { width: 100%; max-width: 720px; margin: 0 auto; }
 @container set (min-width: 880px) {
   .set__grid { grid-template-columns: 360px minmax(0, 1fr); }
@@ -110,7 +110,6 @@ watch(() => props.shell.category, () => scroller.value?.scrollTo?.(0, 0))
   .set__home { border-right: 1px solid var(--line-soft); }
   .set__blank { display: grid; place-items: center; }
   .set__grid:not(.has-detail) .set__up { display: none; }
-  .set__pane .set__head { padding: 0 max(28px, calc((100% - 720px) / 2)); }
-  .set__pane .set__scroll { padding: 4px 28px 64px; }
+  .set__pane .set__head { padding-inline: max(var(--workspace-padding), calc((100% - 720px) / 2)); }
 }
 </style>

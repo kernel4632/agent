@@ -1,6 +1,6 @@
 {
   "name": "settings",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "base": 1,
   "requires": [
     "shell"

@@ -198,9 +198,8 @@ props.app.on('session.rename', () => load())
 <style scoped>
 .home {
   height: 100%;
-  padding: var(--kima-space-2);
 }
-/* 一块面板把导航和列表连起来；两列各自滚动，分组不会随长列表消失。 */
+/* 外框由壳统一绘制；这里仅安排两列及各自的滚动。 */
 .home__workspace {
   display: grid;
   grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
@@ -208,13 +207,11 @@ props.app.on('session.rename', () => load())
   max-width: 66rem;
   height: 100%;
   margin-inline: auto;
-  padding-inline: var(--kima-space-6);
-  background: var(--surface);
-  border-radius: var(--kima-radius-panel);
+  padding-inline: var(--workspace-padding);
 }
-.home__sidebar, .home__column { min-width: 0; min-height: 0; overflow-y: auto; padding-block: var(--kima-space-6); }
+.home__sidebar, .home__column { min-width: 0; min-height: 0; overflow-y: auto; padding-block: var(--workspace-padding); }
 .home__sidebar { display: flex; flex-direction: column; gap: var(--kima-space-3); padding-inline-end: var(--kima-space-3); border-inline-end: 1px solid var(--line-soft); }
-.home__sidebar-title, .home__heading { display: flex; align-items: center; min-height: var(--kima-control-height-xl); }
+.home__sidebar-title, .home__heading { display: flex; align-items: center; min-height: var(--workspace-heading); }
 .home__sidebar-title { margin: 0; padding-inline: var(--kima-space-2); font-size: 13px; font-weight: 500; color: var(--muted); }
 .home__groups { display: grid; gap: var(--kima-space-1); }
 .home__group h2 { margin: 0; padding: var(--kima-space-2); font-size: 13px; font-weight: 500; color: var(--muted); }
@@ -225,10 +222,10 @@ props.app.on('session.rename', () => load())
 }
 .home__groups button:hover, .home__groups button[aria-pressed="true"] { background: var(--soft); color: var(--text); }
 /* 长列表滚动时，搜索和当前分组仍留在上方。 */
-.home__head { position: sticky; top: 0; z-index: 1; display: grid; gap: var(--kima-space-3); padding-bottom: var(--kima-space-3); background: var(--surface); --kima-field-height: var(--kima-control-height-xl); }
+.home__head { position: sticky; top: 0; z-index: 1; display: grid; gap: var(--kima-space-3); padding-bottom: var(--kima-space-3); background: var(--workspace-background); --kima-field-height: var(--workspace-heading); }
 .home__heading { justify-content: space-between; gap: var(--kima-space-2); }
 .home__heading > :last-child { flex: none; }
-.home__head h1 { margin: 0; font-size: 20px; font-weight: 550; overflow-wrap: anywhere; }
+.home__head h1 { margin: 0; font-size: var(--workspace-title); font-weight: 550; overflow-wrap: anywhere; }
 .home__group + .home__group { margin-top: var(--kima-space-4); }
 .home__row { display: flex; align-items: center; gap: 8px; padding-right: 8px; }
 /* 操作保持可见；鼠标进入行或键盘聚焦时再加深，标题仍是视觉重点。 */
@@ -247,8 +244,7 @@ props.app.on('session.rename', () => load())
 .home__edit { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 8px; padding: 4px 8px; }
 .home__empty { margin-top: 48px; text-align: center; color: var(--faint); }
 @media (max-width: 700px) {
-  .home__workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 0; padding-inline: var(--kima-space-3); }
-  .home__sidebar, .home__column { padding-block: var(--kima-space-3); }
+  .home__workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 0; }
   .home__sidebar { border-inline-end: 0; border-block-end: 1px solid var(--line-soft); padding-inline-end: 0; }
   .home__sidebar-title { display: none; }
   .home__groups { display: flex; overflow-x: auto; }

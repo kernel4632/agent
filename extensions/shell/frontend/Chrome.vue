@@ -1,5 +1,5 @@
 <!--
-壳的根：上面是标签栏，下面是当前页（会话列表、对话、设置，或别人登记的整页）。
+壳的根：标签栏下只有一块工作区，切换会话列表、对话和设置时保留同一外框。
 权限询问等浮层画在内容区里，不挡住标签。
 -->
 <script setup>
@@ -32,8 +32,29 @@ const page = computed(() => state.pages.find(item => item.id === state.page && !
 </template>
 
 <style scoped>
-.chrome { display: flex; flex-direction: column; height: 100dvh; background: var(--bg); }
-.chrome__body { position: relative; flex: 1; min-height: 0; }
+.chrome {
+  /* 各页共用这一套底色、内边距和页头高度，只决定自己的内容怎么排。 */
+  --workspace-background: var(--surface);
+  --workspace-padding: var(--kima-space-6);
+  --workspace-heading: var(--kima-control-height-xl);
+  --workspace-title: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  background: var(--bg);
+}
+.chrome__body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: var(--kima-space-2);
+  border-radius: var(--kima-radius-panel);
+  background: var(--workspace-background);
+  overflow: clip;
+}
 .chrome__overlay { position: absolute; inset: 0; pointer-events: none; }
 .chrome__overlay > :deep(*) { pointer-events: auto; }
+@media (max-width: 700px) {
+  .chrome { --workspace-padding: var(--kima-space-3); }
+}
 </style>
