@@ -1,5 +1,5 @@
 <!--
-会话主页：左栏用现有分组导航，右栏搜索并按更新时间列出会话。窄屏时分组移到列表上方。
+会话主页：分组、搜索和列表共享一块工作区。窄屏时分组移到列表上方。
 由 shell 在 #/ 挂载：<Home :app="app" />。点会话打开标签；改名时整行换成表单。
 -->
 <script setup>
@@ -145,12 +145,10 @@ props.app.on('session.rename', () => load())
 
 <template>
   <main class="home">
+    <div class="home__workspace">
     <aside class="home__sidebar">
-      <div class="home__start">
-        <Primary @click="create"><template #lead><Icon :icon="PlusSignIcon" :size="18" /></template>新会话</Primary>
-      </div>
+      <h2 class="home__sidebar-title">分组</h2>
       <nav class="home__groups" aria-label="会话分组">
-        <p>分组</p>
         <button type="button" :aria-pressed="selectedGroup === null" @click="selectedGroup = null">全部会话</button>
         <button v-for="group in groups" :key="group" type="button" :title="group || '未分组'"
           :aria-pressed="selectedGroup === group" @click="selectedGroup = group">{{ group || '未分组' }}</button>
@@ -159,7 +157,10 @@ props.app.on('session.rename', () => load())
 
     <div class="home__column">
       <header class="home__head">
-        <h1>{{ selectedGroup === null ? '会话' : selectedGroup || '未分组' }}</h1>
+        <div class="home__heading">
+          <h1>{{ selectedGroup === null ? '会话' : selectedGroup || '未分组' }}</h1>
+          <Primary @click="create"><template #lead><Icon :icon="PlusSignIcon" :size="18" /></template>新会话</Primary>
+        </div>
         <Field v-model="query" type="search" placeholder="搜索会话" label="搜索会话" />
       </header>
       <p v-if="error" class="home__empty" role="alert">{{ error }}</p>
@@ -185,16 +186,22 @@ props.app.on('session.rename', () => load())
             </button>
             <Round label="改名" title="改名和分组" @click="start(item)"><Icon :icon="PencilEdit02Icon" :size="17" /></Round>
             <Round label="删除" title="删除" @click="remove(item)"><Icon :icon="Delete02Icon" :size="17" /></Round>
-           </div>
+          </div>
         </template>
       </section>
       <p v-if="loaded && !error && !sections.length" class="home__empty">{{ query.trim() ? '没有找到会话' : '这里还没有会话，点「新会话」开始。' }}</p>
+    </div>
     </div>
   </main>
 </template>
 
 <style scoped>
 .home {
+  height: 100%;
+  padding: var(--kima-space-2);
+}
+/* 一块面板把导航和列表连起来；两列各自滚动，分组不会随长列表消失。 */
+.home__workspace {
   display: grid;
   grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
   gap: var(--kima-space-6);
@@ -202,11 +209,15 @@ props.app.on('session.rename', () => load())
   height: 100%;
   margin-inline: auto;
   padding-inline: var(--kima-space-6);
+  background: var(--surface);
+  border-radius: var(--kima-radius-panel);
 }
-.home__sidebar, .home__column { min-width: 0; overflow-y: auto; padding-block: var(--kima-space-6); }
-.home__sidebar { display: flex; flex-direction: column; gap: var(--kima-space-6); }
+.home__sidebar, .home__column { min-width: 0; min-height: 0; overflow-y: auto; padding-block: var(--kima-space-6); }
+.home__sidebar { display: flex; flex-direction: column; gap: var(--kima-space-3); padding-inline-end: var(--kima-space-3); border-inline-end: 1px solid var(--line-soft); }
+.home__sidebar-title, .home__heading { display: flex; align-items: center; min-height: var(--kima-control-height-xl); }
+.home__sidebar-title { margin: 0; padding-inline: var(--kima-space-2); font-size: 13px; font-weight: 500; color: var(--muted); }
 .home__groups { display: grid; gap: var(--kima-space-1); }
-.home__groups p, .home__group h2 { margin: 0; padding: var(--kima-space-2); font-size: 13px; font-weight: 500; color: var(--muted); }
+.home__group h2 { margin: 0; padding: var(--kima-space-2); font-size: 13px; font-weight: 500; color: var(--muted); }
 .home__groups button {
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   padding: var(--kima-space-2); border: 0; border-radius: var(--kima-radius-md);
@@ -214,11 +225,15 @@ props.app.on('session.rename', () => load())
 }
 .home__groups button:hover, .home__groups button[aria-pressed="true"] { background: var(--soft); color: var(--text); }
 /* 长列表滚动时，搜索和当前分组仍留在上方。 */
-.home__head { position: sticky; top: 0; z-index: 1; display: grid; gap: var(--kima-space-3); padding-bottom: var(--kima-space-3); background: var(--bg); }
+.home__head { position: sticky; top: 0; z-index: 1; display: grid; gap: var(--kima-space-3); padding-bottom: var(--kima-space-3); background: var(--surface); --kima-field-height: var(--kima-control-height-xl); }
+.home__heading { justify-content: space-between; gap: var(--kima-space-2); }
+.home__heading > :last-child { flex: none; }
 .home__head h1 { margin: 0; font-size: 20px; font-weight: 550; overflow-wrap: anywhere; }
-.home__head { --kima-field-height: var(--kima-control-height-xl); }
 .home__group + .home__group { margin-top: var(--kima-space-4); }
 .home__row { display: flex; align-items: center; gap: 8px; padding-right: 8px; }
+/* 操作保持可见；鼠标进入行或键盘聚焦时再加深，标题仍是视觉重点。 */
+.home__row > button:not(.home__open) { color: var(--faint); }
+.home__row:is(:hover, :focus-within) > button:not(.home__open) { color: var(--muted); }
 /* 打开、改名、删除各有自己的按压范围，悬停操作按钮时不会点亮整行。 */
 .home__open { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; min-height: var(--kima-control-height-xl); padding: var(--kima-space-1) var(--kima-space-2); border: 0; border-radius: var(--kima-radius-md); background: transparent; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
 .home__open:hover { background: var(--hover); }
@@ -232,12 +247,16 @@ props.app.on('session.rename', () => load())
 .home__edit { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 8px; padding: 4px 8px; }
 .home__empty { margin-top: 48px; text-align: center; color: var(--faint); }
 @media (max-width: 700px) {
-  .home { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: var(--kima-space-3); padding-inline: var(--kima-space-3); }
+  .home__workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 0; padding-inline: var(--kima-space-3); }
   .home__sidebar, .home__column { padding-block: var(--kima-space-3); }
-  .home__sidebar { gap: var(--kima-space-3); }
+  .home__sidebar { border-inline-end: 0; border-block-end: 1px solid var(--line-soft); padding-inline-end: 0; }
+  .home__sidebar-title { display: none; }
   .home__groups { display: flex; overflow-x: auto; }
-  .home__groups p, .home__groups button { flex: none; }
-  .home__groups button { max-width: 100%; }
+  .home__groups button { flex: none; max-width: 100%; }
+  /* 时间移至标题下方，把窄屏的横向空间留给会话名称。 */
+  .home__open { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 var(--kima-space-2); }
+  .home__open > :first-child { grid-row: span 2; }
+  .home__time { grid-column: 2; }
   .home__copy { flex-direction: column; gap: 0; align-items: stretch; }
   .home__edit { grid-template-columns: minmax(0, 1fr); }
 }
