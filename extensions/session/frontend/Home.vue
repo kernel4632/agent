@@ -163,6 +163,7 @@ props.app.on('session.rename', () => load())
         </div>
         <Field v-model="query" type="search" placeholder="搜索会话" label="搜索会话" />
       </header>
+      <div class="home__sessions">
       <p v-if="error" class="home__empty" role="alert">{{ error }}</p>
       <p v-else-if="!loaded" class="home__empty" role="status">正在读取会话…</p>
       <section v-for="[date, list] in sections" :key="date" class="home__group">
@@ -190,6 +191,7 @@ props.app.on('session.rename', () => load())
         </template>
       </section>
       <p v-if="loaded && !error && !sections.length" class="home__empty">{{ query.trim() ? '没有找到会话' : '这里还没有会话，点「新会话」开始。' }}</p>
+      </div>
     </div>
     </div>
   </main>
@@ -199,7 +201,7 @@ props.app.on('session.rename', () => load())
 .home {
   height: 100%;
 }
-/* 外框由壳统一绘制；这里仅安排两列及各自的滚动。 */
+/* 外框由壳统一绘制；分组栏和会话列表各自滚动。 */
 .home__workspace {
   display: grid;
   grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
@@ -209,8 +211,9 @@ props.app.on('session.rename', () => load())
   margin-inline: auto;
   padding-inline: var(--workspace-padding);
 }
-.home__sidebar, .home__column { min-width: 0; min-height: 0; overflow-y: auto; padding-block: var(--workspace-padding); }
-.home__sidebar { display: flex; flex-direction: column; gap: var(--kima-space-3); padding-inline-end: var(--kima-space-3); }
+.home__sidebar, .home__column { min-width: 0; min-height: 0; }
+.home__sidebar { display: flex; flex-direction: column; gap: var(--kima-space-3); overflow-y: auto; padding-block: var(--workspace-padding); padding-inline-end: var(--kima-space-3); }
+.home__column { display: flex; flex-direction: column; padding-block-start: var(--workspace-padding); }
 .home__sidebar-title, .home__heading { display: flex; align-items: center; min-height: var(--workspace-heading); }
 .home__sidebar-title { margin: 0; padding-inline: var(--kima-space-2); font-size: 13px; font-weight: 500; color: var(--muted); }
 .home__groups { display: grid; gap: var(--kima-space-1); }
@@ -221,8 +224,9 @@ props.app.on('session.rename', () => load())
   background: transparent; color: var(--muted); font: inherit; text-align: start; cursor: pointer;
 }
 .home__groups button:hover, .home__groups button[aria-pressed="true"] { background: var(--soft); color: var(--text); }
-/* 长列表滚动时，搜索和当前分组仍留在上方。 */
-.home__head { position: sticky; top: 0; z-index: 1; display: grid; gap: var(--kima-space-3); padding-bottom: var(--kima-space-3); background: var(--workspace-background); }
+/* 页头在滚动区之外，列表里的按钮和高亮也只能在列表范围内绘制。 */
+.home__head { flex: none; display: grid; gap: var(--kima-space-3); padding-bottom: var(--kima-space-3); }
+.home__sessions { flex: 1; min-height: 0; overflow-y: auto; padding-block-end: var(--workspace-padding); }
 /* 搜索框靠浅底和圆角与列表区分，键盘焦点仍由 Kima 显示。 */
 .home__head :deep(.kima-text-field) {
   --kima-field-height: var(--workspace-heading);
