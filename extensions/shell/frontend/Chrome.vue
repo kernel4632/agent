@@ -34,7 +34,8 @@ const page = computed(() => state.pages.find(item => item.id === state.page && !
 <style scoped>
 .chrome {
   /* 各页共用这一套底色、内边距和页头高度，只决定自己的内容怎么排。 */
-  --workspace-background: var(--surface);
+  /* 暗色下输入框比页面深；工作区只轻微提亮，不借用输入框底色。 */
+  --workspace-background: color-mix(in srgb, var(--bg) 75%, var(--pane));
   --workspace-padding: var(--kima-space-6);
   --workspace-heading: var(--kima-control-height-xl);
   --workspace-title: 1.25rem;
@@ -50,6 +51,7 @@ const page = computed(() => state.pages.find(item => item.id === state.page && !
   margin: var(--kima-space-2);
   border-radius: var(--kima-radius-panel);
   background: var(--workspace-background);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
   overflow: clip;
 }
 .chrome__overlay { position: absolute; inset: 0; pointer-events: none; }

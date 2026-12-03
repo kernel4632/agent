@@ -95,7 +95,14 @@ watch(() => props.shell.category, () => scroller.value?.scrollTo?.(0, 0))
 </template>
 
 <style scoped>
-.set { height: 100%; container: set / inline-size; }
+.set {
+  height: 100%;
+  container: set / inline-size;
+  /* 设置里有成排的字段：收紧到旧版密度附近，焦点和悬停仍由 Kima 绘制。 */
+  --kima-field-height: var(--kima-control-height-2xl);
+  --kima-field-padding: var(--kima-space-4);
+  --kima-color-input-border: var(--line);
+}
 .set__grid { display: grid; grid-template-columns: minmax(0, 1fr); height: 100%; min-height: 0; }
 .set__home, .set__pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .set__grid.has-pane .set__home, .set__blank { display: none; }

@@ -26,7 +26,7 @@ export const css = `
 .ui-tile--warn { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
 .ui-chevron { display: grid; flex: none; color: var(--faint); }
 /* 打开详情和改变连接开关是独立动作，两个控件同排。 */
-.ui-card { display: flex; align-items: center; gap: 8px; }
+.ui-card { display: flex; align-items: center; gap: 8px; border-radius: var(--kima-radius-panel); background: var(--soft); }
 .ui-card--with-control { padding-inline-end: 8px; }
 .ui-card__open { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: 56px; padding: 4px 12px; border: 0; border-radius: var(--kima-radius-md); background: transparent; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
 .ui-card__open:hover { background: var(--hover); }

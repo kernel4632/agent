@@ -222,7 +222,14 @@ props.app.on('session.rename', () => load())
 }
 .home__groups button:hover, .home__groups button[aria-pressed="true"] { background: var(--soft); color: var(--text); }
 /* 长列表滚动时，搜索和当前分组仍留在上方。 */
-.home__head { position: sticky; top: 0; z-index: 1; display: grid; gap: var(--kima-space-3); padding-bottom: var(--kima-space-3); background: var(--workspace-background); --kima-field-height: var(--workspace-heading); }
+.home__head { position: sticky; top: 0; z-index: 1; display: grid; gap: var(--kima-space-3); padding-bottom: var(--kima-space-3); background: var(--workspace-background); }
+/* 沿用旧版搜索框的细边和圆角，尺寸仍跟标题行对齐。 */
+.home__head :deep(.kima-text-field) {
+  --kima-field-height: var(--workspace-heading);
+  --kima-field-padding: var(--kima-space-4);
+  --kima-radius-input: var(--kima-radius-full);
+  --kima-color-input-border: var(--line);
+}
 .home__heading { justify-content: space-between; gap: var(--kima-space-2); }
 .home__heading > :last-child { flex: none; }
 .home__head h1 { margin: 0; font-size: var(--workspace-title); font-weight: 550; overflow-wrap: anywhere; }

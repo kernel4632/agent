@@ -98,6 +98,9 @@ function compact() { contextOpen.value = false; Agent.compact() }
   /* 这是聊天底栏，不是设置表单：用 Kima 的紧凑控件高度和内边距。 */
   --kima-field-height: var(--kima-control-height-lg);
   --kima-field-padding: var(--kima-space-3);
+  /* 底栏选项用胶囊形的细描边，与上方输入框呼应。 */
+  --kima-radius-input: var(--kima-radius-full);
+  --kima-color-input-border: var(--line);
 }
 .stats__choices > * { width: auto; }
 .stats__effort { flex: none; }
