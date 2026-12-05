@@ -19,9 +19,9 @@ graph TD
     nhqebqq["<b>server</b><br/>create() wire()"]:::backend
     nbxek49["<b>Agents</b><br/>setup() all() open()<br/>done() running()<br/>snapshot() callbacks()<br/>send() +6"]:::backend
     nfkptut["<b>Bundle</b><br/>forget() pack()"]:::backend
-    n1gcjvhk["<b>Extension</b><br/>patch() scope()<br/>invoke() paths()<br/>inspect() revert()"]:::backend
+    n1gcjvhk["<b>Extension</b><br/>patch() scope()<br/>invoke() use() paths()<br/>inspect() revert()"]:::backend
     n1r47d4k["<b>Loader</b><br/>hook() roots() scan()<br/>list() entries()<br/>inspect() start()<br/>stop() +3"]:::backend
-    n6t2ykd["<b>Models</b><br/>list() resolve()"]:::backend
+    n6t2ykd["<b>Models</b><br/>list() resolve()<br/>compact()"]:::backend
     n4hgrwm["<b>Store</b><br/>config() configure()<br/>ensure() meta()<br/>touch() history()<br/>appendHistory()<br/>rewriteHistory() +2"]:::store
     nytphuv["<b>Stream</b><br/>subscribe() emit()<br/>add() tail()<br/>retryDeadline()<br/>clear()"]:::backend
     end
@@ -33,6 +33,7 @@ graph TD
     n3f77po["<b>App</b>"]:::webui
     end
     subgraph g3["extensions —— 内置九个（后端）"]
+    nwuxa8a["<b>guide/backend</b>"]:::ext
     nopqhf0["<b>mcp/backend</b>"]:::ext
     n10ycygf["<b>permission/backend</b>"]:::ext
     n6ceey8["<b>session/backend</b>"]:::ext
@@ -54,6 +55,8 @@ graph TD
     n1r47d4k --> n1gcjvhk
     n1r47d4k --> nfkptut
     n1r47d4k --> n4hgrwm
+    n6t2ykd --> n1n01kdc
+    nhqebqq --> n1n01kdc
     nhqebqq --> nbxek49
     nhqebqq --> nytphuv
     nhqebqq --> n4hgrwm
@@ -68,6 +71,7 @@ graph TD
     n1qcy0uz --> ne4psym
     n1qcy0uz --> naobem8
     n2s7pfr --> ne4psym
+    nwuxa8a -. patch Agents .-> nbxek49
     n10ycygf -. patch Agents .-> nbxek49
     ndhwbyt -. patch Agents .-> nbxek49
     n1pd8dgu -. patch Agents .-> nbxek49
@@ -82,6 +86,9 @@ graph TD
     nhqebqq ==> nytphuv
     nhqebqq ==> n1gcjvhk
     naobem8 == REST + SSE ==> nhqebqq
+    nwuxa8a -. after .-> n10ycygf
+    nwuxa8a -. after .-> ndhwbyt
+    nwuxa8a -. after .-> n19q3pg8
     nopqhf0 -. requires .-> n176bot2
     nopqhf0 -. after .-> n1bwj4wr
     n10ycygf -. requires .-> n176bot2
@@ -364,12 +371,13 @@ graph LR
 ```mermaid
 graph TD
     subgraph g0["宿主接口 —— 扩展从这里接入（ctx = Extension.scope）"]
-    n1gcjvhk["<b>Extension</b><br/>patch() scope()<br/>invoke() paths()<br/>inspect() revert()"]:::backend
+    n1gcjvhk["<b>Extension</b><br/>patch() scope()<br/>invoke() use() paths()<br/>inspect() revert()"]:::backend
     nbxek49["<b>Agents</b><br/>setup() all() open()<br/>done() running()<br/>snapshot() callbacks()<br/>send() +6"]:::backend
     n4hgrwm["<b>Store</b><br/>config() configure()<br/>ensure() meta()<br/>touch() history()<br/>appendHistory()<br/>rewriteHistory() +2"]:::store
     n1qcy0uz["<b>Extension</b><br/>Components()<br/>dispatch() register()<br/>load() run() Loaded()<br/>Panels() PlusMenu() +2"]:::web
     end
     subgraph g1["内置扩展（后端 backend.js；前端入口由 Loader 打包）"]
+    nwuxa8a["<b>guide/backend</b>"]:::ext
     nopqhf0["<b>mcp/backend</b>"]:::ext
     n10ycygf["<b>permission/backend</b>"]:::ext
     n6ceey8["<b>session/backend</b>"]:::ext
@@ -381,6 +389,7 @@ graph TD
     n1xk5nt7["<b>tools/backend</b>"]:::ext
     end
     nbxek49 --> n4hgrwm
+    nwuxa8a -. patch Agents .-> nbxek49
     n10ycygf -. patch Agents .-> nbxek49
     ndhwbyt -. patch Agents .-> nbxek49
     n1pd8dgu -. patch Agents .-> nbxek49
@@ -389,6 +398,9 @@ graph TD
     n19q3pg8 -. 登记工具 .-> nbxek49
     n1xk5nt7 -. 登记工具 .-> nbxek49
     n1pd8dgu -.-> n6ceey8
+    nwuxa8a -. after .-> n10ycygf
+    nwuxa8a -. after .-> ndhwbyt
+    nwuxa8a -. after .-> n19q3pg8
     nopqhf0 -. requires .-> n176bot2
     nopqhf0 -. after .-> n1bwj4wr
     n10ycygf -. requires .-> n176bot2

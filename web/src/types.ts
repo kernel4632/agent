@@ -124,6 +124,10 @@ export interface UiKit {
   Select: Component
   Segmented: Component
   Empty: Component
+  /** KimaTabs 直通：items 是 { value, label }，插槽 #tab / #panel 原样交给组件。 */
+  Tabs: Component
+  /** KimaDialog 直通：open 受控，标题等属性落在原生 dialog 上。 */
+  Dialog: Component
   /** KimaMorph 形变原语：两态共用同一棵节点树时，包住它们做显隐、高度、位置、宽度四通道过渡。 */
   Morph: Component
 }
