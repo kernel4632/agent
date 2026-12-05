@@ -115,12 +115,13 @@ watch(() => props.shell.category, () => scroller.value?.scrollTo?.(0, 0))
 }
 .set__grid { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100%; min-height: 0; }
 .set__home { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-/* 手机：两块叠同一格，选中分类后首页整块让位（与旧版一层层叠一致）。 */
-.set__grid .set__home { grid-area: 1 / 1; }
-.set__grid .set__morph { grid-area: 1 / 1; }
-/* 手机：选中分类后右侧盖在上面（与旧版一层层叠一致），返回时露出首页。 */
-.set__grid.has-pane .set__morph { z-index: 1; }
-.set__grid:not(.has-pane) .set__morph { visibility: hidden; pointer-events: none; }
+/* 手机：两块叠同一格，选中分类后首页在底下、右侧盖上来；返回时露出首页。 */
+@media (max-width: 879px) {
+  .set__grid .set__home { grid-area: 1 / 1; }
+  .set__grid .set__morph { grid-area: 1 / 1; }
+  .set__grid:not(.has-pane) .set__morph { visibility: hidden; pointer-events: none; }
+  .set__grid.has-pane .set__morph { z-index: 1; }
+}
 /* pane 是显隐通道成员：选中分类后从空白态原位展开（头 + 滚动区一起出现）。 */
 .set__pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; container: pane / inline-size; }
 .set__morph { display: block; min-width: 0; min-height: 0; }
@@ -132,9 +133,9 @@ watch(() => props.shell.category, () => scroller.value?.scrollTo?.(0, 0))
 .set__blank { display: grid; place-items: center; height: 100%; }
 @container set (min-width: 880px) {
   .set__grid { grid-template-columns: 360px minmax(0, 1fr); }
-  /* 宽屏是真双栏：两侧各归各格，右侧 Morph 不再叠在首页下面。 */
+  /* 宽屏是真双栏：两侧各归各格，空白态常驻右列。 */
   .set__grid .set__home { grid-area: 1 / 1 / auto / 2; }
-  .set__grid .set__morph { grid-area: 1 / 2 / auto / 3; visibility: visible; pointer-events: auto; }
+  .set__grid .set__morph { grid-area: 1 / 2 / auto / 3; }
   .set__grid.has-pane .set__home { display: flex; }
   .set__home { background: var(--bg); border-inline-end: 1px solid var(--line-soft); }
   .set__grid:not(.has-detail) .set__up { display: none; }
