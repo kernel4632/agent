@@ -1,14 +1,14 @@
 <!--
-设置整页，布局照旧前端 SettingsView（RikkaHub）：设置首页是分组的行（图标、标题、一行说明、箭头），点一行进分类页，
-分类页里还能再点进详情（某个供应商、某条 MCP 连接），每层顶上都有圆形返回钮和标题。
-宽屏（容器 ≥ 880px）左边常驻设置首页、右边是分类或详情；手机上一层一层叠，返回就退一层。
+设置页，照大重构前旧前端 SettingsView 的层栈结构：
+设置是覆盖整个工作区的一层，首页和分类页都是完整的页面（各带顶栏返回钮与大标题），
+点一行新页从右侧滑入盖住旧页，返回时滑出——所有内容限宽 800px 在整页里居中，没有左右分栏。
 地址：#/settings 首页，#/settings/<分类>，#/settings/<分类>/<详情>。分类来自 shell.pages（parent: 'settings'），
 后端登记了表单却没有专门页面的，自动成为「扩展设置」组里的一页，用 Form 渲染。
-分类和详情不再是 v-if 一帧换页：KimaMorph 把它们标成显隐通道，进出各补一段高度与淡入过渡。
+页面滑入滑出交给 KimaMorph 的位移通道（等价旧版 translateX 过渡），底下的页面保持原位和滚动位置。
 -->
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { ArrowLeft01Icon, Settings02Icon, SlidersHorizontalIcon } from '@hugeicons/core-free-icons'
+import { ArrowLeft01Icon, SlidersHorizontalIcon } from '@hugeicons/core-free-icons'
 import { kit } from './ui.js'
 import Form from './Form.vue'
 
@@ -43,8 +43,6 @@ const route = computed(() => {
     return { id, detail: rest.length ? decodeURIComponent(rest.join('/')) : '' }
 })
 const current = computed(() => sections.value.find(/** @param {Record<string, any>} item */ item => item.id === route.value.id) ?? null)
-// 空白占位只在还没选中分类时显示；选中后交给 Morph 过渡。
-const paneOpen = computed(() => Boolean(current.value))
 
 const nav = computed(() => ({
     open: /** @param {string} detail */ detail => props.shell.go(`#/settings/${route.value.id}/${encodeURIComponent(detail)}`),
@@ -56,7 +54,7 @@ function open(item) { props.shell.go(`#/settings/${item.id}`) }
 function up() { props.shell.go(route.value.detail ? `#/settings/${route.value.id}` : '#/settings') }
 function leave() { props.shell.go(props.shell.state.back || '#/') }
 
-// 换分类时把右侧滚回顶部，避免停在上一页的位置。
+// 换页时把新页滚回顶部，避免停在上一页的位置。
 /** @type {import('vue').Ref<HTMLElement | null>} */
 const scroller = ref(null)
 watch(() => props.shell.category, () => scroller.value?.scrollTo?.(0, 0))
@@ -64,42 +62,51 @@ watch(() => props.shell.category, () => scroller.value?.scrollTo?.(0, 0))
 
 <template>
   <div class="set">
-    <div class="set__grid" :class="{ 'has-pane': current, 'has-detail': route.detail }">
-      <aside class="set__home">
-        <header class="set__head">
-          <ui.Button icon-only label="返回应用" title="返回应用" @click="leave"><Icon :icon="ArrowLeft01Icon" :size="18" /></ui.Button>
-          <h1>设置</h1>
-        </header>
-        <div class="set__scroll">
-          <p class="ui-hint">修改会立即保存并生效。</p>
-          <ui.List v-for="[group, list] in groups" :key="group" :title="group">
+    <!-- 底层：设置首页。分组卡片流，整页限宽居中（旧版 settings-home）。 -->
+    <section class="set__page">
+      <header class="set__head">
+        <div class="set__head-inner">
+          <div class="set__actions">
+            <ui.Button icon-only label="返回应用" title="返回应用" @click="leave"><Icon :icon="ArrowLeft01Icon" :size="18" /></ui.Button>
+          </div>
+          <div class="set__heading">
+            <h1>设置</h1>
+          </div>
+          <p class="set__hint">所有修改会实时保存并生效。</p>
+        </div>
+      </header>
+      <div ref="scroller" class="set__scroll">
+        <section v-for="[group, list] in groups" :key="group" class="set__group">
+          <h2 class="set__group-label">{{ group }}</h2>
+          <div class="set__card">
             <ui.Row
               v-for="item in list" :key="item.id" link :icon="item.icon" :tone="item.tone"
-              :title="item.title" :description="item.description" :on="current?.id === item.id" @click="open(item)"
+              :title="item.title" :description="item.description" @click="open(item)"
             />
-          </ui.List>
-        </div>
-      </aside>
-
-      <!-- 右侧：空白态与分类页共用同一棵节点树，由 KimaMorph 补显隐与高度过渡。
-           空白态照旧版占满整个右列并居中（它不在 pane 的滚动结构里），选中分类后整块让位给 pane。 -->
-      <ui.Morph class="set__morph" :expanded="paneOpen">
-        <div class="set__blank" data-morph-when="collapsed" data-morph-hidden="fade">
-          <ui.Empty :icon="Settings02Icon" title="选择一项设置" text="左边是全部分类" />
-        </div>
-        <section class="set__pane" data-morph-when="expanded" data-morph-hidden="block">
-          <header class="set__head">
-            <ui.Button icon-only label="返回" title="返回" class="set__up" @click="up"><Icon :icon="ArrowLeft01Icon" :size="18" /></ui.Button>
-            <h1 :title="route.detail || current?.title">{{ route.detail || current?.title }}</h1>
-          </header>
-          <div ref="scroller" class="set__scroll">
-            <div class="set__inner">
-              <component :is="current?.component" v-if="current" :key="current.id" :app="app" :api="app.api" :ui="ui" :detail="route.detail" :nav="nav" :ids="current.ids" />
-            </div>
           </div>
         </section>
-      </ui.Morph>
-    </div>
+      </div>
+    </section>
+
+    <!-- 上层：分类页与详情。整个页面从右侧滑入盖住首页（旧版 translateX 过渡），
+         底下的页面保持原位和滚动位置；Morph 原语的显隐通道只有垂直位移，水平层栈仍用旧版同款过渡。 -->
+    <Transition name="set-slide">
+      <section v-if="current" class="set__page set__page--detail">
+        <header class="set__head">
+          <div class="set__head-inner">
+            <div class="set__actions">
+              <ui.Button icon-only label="返回" title="返回" @click="up"><Icon :icon="ArrowLeft01Icon" :size="18" /></ui.Button>
+            </div>
+            <div class="set__heading">
+              <h1 :title="route.detail || current.title">{{ route.detail || current.title }}</h1>
+            </div>
+          </div>
+        </header>
+        <div class="set__scroll">
+          <component :is="current.component" :key="current.id" :app="app" :api="app.api" :ui="ui" :detail="route.detail" :nav="nav" :ids="current.ids" />
+        </div>
+      </section>
+    </Transition>
   </div>
 </template>
 
@@ -113,33 +120,34 @@ watch(() => props.shell.category, () => scroller.value?.scrollTo?.(0, 0))
   --kima-color-input-border: transparent;
   --kima-color-input-bg: var(--soft);
 }
-.set__grid { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100%; min-height: 0; }
-.set__home { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-/* 手机：两块叠同一格，选中分类后首页在底下、右侧盖上来；返回时露出首页。 */
-@media (max-width: 879px) {
-  .set__grid .set__home { grid-area: 1 / 1; }
-  .set__grid .set__morph { grid-area: 1 / 1; }
-  .set__grid:not(.has-pane) .set__morph { visibility: hidden; pointer-events: none; }
-  .set__grid.has-pane .set__morph { z-index: 1; }
+/* 每页独立占满工作区；内容统一限宽 800px 在整页里居中——旧版 settings-width。 */
+.set__page { position: absolute; inset: 0; display: flex; flex-direction: column; min-height: 0; background: var(--bg); }
+.set__head { flex: none; padding: 12px 24px 0; }
+.set__head-inner { width: 100%; max-width: 800px; margin-inline: auto; }
+.set__actions { display: flex; min-height: 48px; align-items: center; }
+.set__heading { padding: 4px 4px 20px; }
+.set__heading h1 { margin: 0; font-size: 32px; font-weight: 400; line-height: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set__hint { margin: -14px 0 18px; padding: 0 4px; color: var(--muted); font-size: 13px; line-height: 20px; }
+.set__scroll { min-height: 0; flex: 1; overflow-y: auto; padding: 8px 24px 48px; overscroll-behavior: contain; }
+.set__scroll > * { width: 100%; max-width: 800px; margin-inline: auto; }
+/* 分类页盖在首页上，从右侧滑入（旧版 translateX 通道）。 */
+.set__page--detail { z-index: 2; }
+.set-slide-enter-active { transition: transform .22s ease-out; }
+.set-slide-leave-active { transition: transform .18s ease-in; }
+.set-slide-enter-from, .set-slide-leave-to { transform: translateX(100%); }
+@media (prefers-reduced-motion: reduce) {
+  .set-slide-enter-active, .set-slide-leave-active { transition-duration: .01ms; }
 }
-/* pane 是显隐通道成员：选中分类后从空白态原位展开（头 + 滚动区一起出现）。 */
-.set__pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; container: pane / inline-size; }
-.set__morph { display: block; min-width: 0; min-height: 0; }
-.set__head { display: flex; align-items: center; gap: 10px; flex: none; height: 60px; padding: 0 16px; }
-.set__head h1 { flex: 1; min-width: 0; margin: 0; font-size: 20px; font-weight: 500; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.set__scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 16px 64px; overscroll-behavior: contain; }
-.set__inner { width: 100%; max-width: 720px; margin: 0 auto; }
-/* 空白态照旧版：占满整个右列、Empty 居中；选中分类后整块收起。 */
-.set__blank { display: grid; place-items: center; height: 100%; }
-@container set (min-width: 880px) {
-  .set__grid { grid-template-columns: 360px minmax(0, 1fr); }
-  /* 宽屏是真双栏：两侧各归各格，空白态常驻右列。 */
-  .set__grid .set__home { grid-area: 1 / 1 / auto / 2; }
-  .set__grid .set__morph { grid-area: 1 / 2 / auto / 3; }
-  .set__grid.has-pane .set__home { display: flex; }
-  .set__home { background: var(--bg); border-inline-end: 1px solid var(--line-soft); }
-  .set__grid:not(.has-detail) .set__up { display: none; }
-  .set__pane .set__head { padding: 0 max(28px, calc((100% - 720px) / 2)); }
-  .set__pane .set__scroll { padding: 4px 28px 64px; }
+/* 首页分组卡片流：旧版 settings-group / settings-card 几何。 */
+.set__group { display: flex; flex-direction: column; gap: 12px; }
+.set__group + .set__group { margin-top: 24px; }
+.set__group-label { margin: 0; padding: 0 8px; color: var(--muted); font-size: 13px; font-weight: 600; line-height: 18px; letter-spacing: .02em; }
+.set__card { overflow: hidden; border-radius: 20px; background: var(--soft); }
+@media (max-width: 767px) {
+  .set__head { padding: 8px 20px 0; }
+  .set__actions { min-height: 44px; }
+  .set__heading { padding-bottom: 16px; }
+  .set__heading h1 { font-size: 28px; line-height: 36px; }
+  .set__scroll { padding: 8px 20px 32px; }
 }
 </style>
