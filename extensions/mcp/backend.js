@@ -13,6 +13,7 @@ import { createMCPClient } from '@ai-sdk/mcp'
 /** @typedef {import('@kernel4632/agent-core').Tool} Tool */
 
 const pool = new Map()      // 服务名 → { client, tools: Tool[], source: Entry }
+const failures = new Map()  // 服务名 → 最近一次连接失败的原因；连上或停用后清掉
 
 /** @param {Entry} server */
 async function build(server) {
@@ -57,6 +58,7 @@ export default ctx => {
         if (hit) await disconnect(server.name)          // 配置变了：断开重连，跟旧 core 的行为一致
         const built = await build(server)               // 连不上从这里抛出去
         pool.set(server.name, built)
+        failures.delete(server.name)                    // 这次连上了：之前记的失败原因作废
         return built.tools
     }
 
@@ -65,12 +67,21 @@ export default ctx => {
         const config = await Store.config()
         const wanted = new Map((/** @type {Entry[]} */ ((config.mcp ?? []))).filter(one => one.enabled !== false && one.url).map(one => [one.name, one]))
         for (const name of [...pool.keys()]) if (!wanted.has(name)) void disconnect(name)
+        // 停用或删掉的条目不再挂着旧失败原因，否则列表会一直报「连接失败」。
+        for (const name of [...failures.keys()]) {
+            const current = (/** @type {Entry[]} */ (config.mcp ?? [])).find(one => one.name === name)
+            if (!current || current.enabled === false || !current.url) failures.delete(name)
+        }
         /** @type {Tool[]} */
         const tools = []
         /** @type {string[]} */
         const errors = []
         for (const server of wanted.values()) {
-            try { tools.push(...await connect(server)) } catch (error) { errors.push(`${server.name}: ${error instanceof Error ? error.message : String(error)}`) }
+            try { tools.push(...await connect(server)) } catch (error) {
+                const text = error instanceof Error ? error.message : String(error)
+                failures.set(server.name, text)          // 记下来给设置页就地显示
+                errors.push(`${server.name}: ${text}`)
+            }
         }
         for (const current of Agents.all()) {
             const kept = current.agent.tools.filter(tool => !String(/** @type {any} */ (tool).path ?? '').startsWith('mcp:'))
@@ -87,7 +98,7 @@ export default ctx => {
         const list = /** @type {Entry[]} */ ((await Store.config()).mcp ?? [])
         /** @type {Record<string, { enabled: boolean, connected: boolean, error?: string }>} */
         const states = {}
-        for (const one of list) states[one.name] = { enabled: one.enabled !== false, connected: pool.has(one.name) }
+        for (const one of list) states[one.name] = { enabled: one.enabled !== false, connected: pool.has(one.name), ...(failures.has(one.name) ? { error: failures.get(one.name) } : {}) }
         return { list, states }
     })
 
@@ -95,7 +106,7 @@ export default ctx => {
         const list = /** @type {Entry[]} */ (Array.isArray(mcp) ? mcp : [])
         const config = await Store.config()
         await Store.configure({ ...config, mcp: list })
-        await refresh()
+        await refresh()                                 // 失败原因记在 failures 里，列表随后用 mcp.list 读到
         return list
     })
 

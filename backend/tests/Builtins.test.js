@@ -115,13 +115,22 @@ describe('内置扩展', () => {
         expect(results.length).toBeGreaterThan(0)
     })
 
-    test('技能扫描和待办读写走 op，不碰真模型', async () => {
+    test('技能扫描、阅读和待办读写走 op，不碰真模型', async () => {
         const { model } = script([{ text: 'ok' }])
         const dir = await boot(model)
         mkdirSync(join(dir, 'skills', 'demo'), { recursive: true })
-        writeFileSync(join(dir, 'skills', 'demo', 'SKILL.md'), '# 演示\n这是一个测试技能。\n')
+        writeFileSync(join(dir, 'skills', 'demo', 'SKILL.md'), '---\nname: demo\n---\n# 演示\n这是一个测试技能。\n')
         const skills = await Extension.invoke('skill.list', {})
-        expect(skills.some(item => item.name === 'demo')).toBe(true)
+        const demo = skills.find(item => item.name === 'demo')
+        expect(demo.title).toBe('演示')
+        expect(demo.description).toBe('这是一个测试技能。')
+        expect(demo.source).toBe('数据目录')
+        expect(demo.path).toBe(join(dir, 'skills', 'demo', 'SKILL.md'))
+        // 正文按需读取：列表没有 body，read 才带上；frontmatter 不算正文。
+        expect(demo.body).toBeUndefined()
+        const detail = await Extension.invoke('skill.read', { name: 'demo' })
+        expect(detail.body).toBe('# 演示\n这是一个测试技能。')
+        await expect(Extension.invoke('skill.read', { name: 'missing' })).rejects.toThrow('找不到技能 missing')
         const { id } = await Extension.invoke('session.create', { title: '新会话' })
         expect((await Extension.invoke('todo.list', { id })).items).toEqual([])
         const mcp = await Extension.invoke('mcp.save', { mcp: [{ name: 'x', url: 'https://example.com', enabled: false }] })
@@ -130,5 +139,18 @@ describe('内置扩展', () => {
         await expect(Extension.invoke('mcp.open', { id, name: 'missing' })).rejects.toThrow('没有这条连接')
         const closed = await Extension.invoke('mcp.close', { id, name: 'x' })
         expect(closed).toEqual({ connected: false })
+    })
+
+    test('起不来的 MCP 服务把失败原因留在 states 里，停用后清掉', async () => {
+        const { model } = script([{ text: 'ok' }])
+        await boot(model)
+        // 「not a url」在创建客户端时立刻报错，不发起任何网络请求，测试不依赖外部服务。
+        await Extension.invoke('mcp.save', { mcp: [{ name: 'bad', url: 'not a url', transport: 'http', enabled: true }] })
+        const failed = await Extension.invoke('mcp.list', {})
+        expect(failed.states.bad.enabled).toBe(true)
+        expect(failed.states.bad.connected).toBe(false)
+        expect(failed.states.bad.error).toContain('Invalid URL')
+        await Extension.invoke('mcp.close', { id: '', name: 'bad' })
+        expect((await Extension.invoke('mcp.list', {})).states.bad.error).toBeUndefined()
     })
 })
