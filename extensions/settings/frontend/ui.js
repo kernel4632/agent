@@ -1,5 +1,5 @@
 /*
-设置页的一套小控件，底层是宿主全局注册的 kima 组件（KimaListItem / KimaButton / KimaSwitch / KimaCheckbox / KimaTextField / KimaTextarea / KimaSelect / KimaRadioGroup / KimaIcon）。
+设置页的一套小控件，底层是宿主全局注册的 kima 组件（KimaListItem / KimaButton / KimaSwitch / KimaCheckbox / KimaTextField / KimaTextarea / KimaSelect / KimaRadioGroup / KimaTabs / KimaDialog / KimaIcon）。
 按字符串组件名渲染，运行时从宿主 app 解析——与扩展前端把 vue 外置同一架构，Bundle 不需要认识 kima。
 kit(Icon) 用组件表里的 Icon 生成一次；设置页把它作为 ui 传给每个分类组件：
     <ui.List title="连接"><ui.Row title="API Key" description="…"><ui.Field type="password" v-model="key" /></ui.Row></ui.List>
@@ -8,6 +8,8 @@ kit(Icon) 用组件表里的 Icon 生成一次；设置页把它作为 ui 传给
     <ui.Search v-model="query" placeholder="搜索供应商" label="搜索供应商" />
     <ui.Checkbox v-model="flag" label="模拟工具" />
     <ui.Textarea :model-value="note" :rows="4" label="备注" @update:model-value="save" />
+    <ui.Tabs v-model="tab" :items="[{ value: 'connect', label: '连接' }]"><template #panel="{ item }">…</template></ui.Tabs>
+    <ui.Dialog :open="open" title="添加供应商" @update:open="open = $event">…</ui.Dialog>
 外壳样式（分组卡片、行距、图标块、标签、空态、工具条）在 css 里，由 index.js 用 app.style 挂一次；控件的观感全部归 kima 的 style.css。
 */
 
@@ -197,8 +199,30 @@ export function kit(Icon) {
         setup: (props, { slots }) => () => h('div', { class: 'ui-empty' }, [props.icon && h(kima('KimaIcon'), { icon: props.icon, size: 32 }), h('strong', props.title), props.text && h('p', props.text), slots.default?.()]),
     })
 
+    // 标签页：KimaTabs 直通。items 是 { value, label }，插槽 #tab / #panel 原样交给 KimaTabs；
+    // 供应商详情用它分「连接 / 模型」两页（旧前端 ProviderEditor 的 Tabs 结构）。
+    const Tabs = defineComponent({
+        props: { modelValue: [String, Number], items: { type: Array, default: () => [] } },
+        emits: ['update:modelValue'],
+        setup: (props, { slots, emit }) => () => h(kima('KimaTabs'), {
+            modelValue: props.modelValue, items: props.items,
+            'onUpdate:modelValue': /** @param {unknown} value */ value => emit('update:modelValue', value),
+        }, slots),
+    })
+
+    // 弹层：KimaDialog 直通，open 受控。title / size / class 等属性落到原生 dialog（KimaDialog 从 attrs 里读标题）。
+    // 旧前端的底部弹层（添加供应商、添加模型）在调用方用 class 改对齐，见 Providers.vue 的 .provider-sheet。
+    const Dialog = defineComponent({
+        props: { open: Boolean },
+        emits: ['update:open'],
+        setup: (props, { slots, emit }) => () => h(kima('KimaDialog'), {
+            open: props.open,
+            'onUpdate:open': /** @param {boolean} value */ value => emit('update:open', value),
+        }, slots),
+    })
+
     // KimaMorph 形变原语直通：Page 用它给「空白态 ↔ 分类页」补显隐与高度过渡，其他分类页也能拿去做行内展开。
-    made = { Icon, List, Row, Card, Button, Switch, Checkbox, Field, Search, Textarea, Select, Segmented, Empty, Morph: kima('KimaMorph') }
+    made = /** @type {UiKit} */ ({ Icon, List, Row, Card, Button, Switch, Checkbox, Field, Search, Textarea, Select, Segmented, Empty, Tabs, Dialog, Morph: kima('KimaMorph') })
     return made
 }
 

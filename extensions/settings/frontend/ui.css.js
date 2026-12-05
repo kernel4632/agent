@@ -53,7 +53,7 @@ export const css = `
 .ui-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
 .ui-hint { margin: 0 0 16px; padding: 0 6px; font-size: 13px; line-height: 20px; color: var(--muted); }
 .ui-error { margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); font-size: 13px; }
-@container pane (max-width: 560px) {
+@container set (max-width: 560px) {
   .ui-row:has(.kima-text-field, .kima-select, .kima-radio-group) { flex-wrap: wrap; }
   /* 换行后 trailing 槽占满整行：kima trailing 是 flex:none，basis 100% 才能真的铺开。 */
   .ui-row:has(.kima-text-field, .kima-select, .kima-radio-group) .kima-list-item__trailing { flex-basis: 100%; }
