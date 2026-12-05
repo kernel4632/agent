@@ -138,7 +138,7 @@ watch(() => props.shell.category, () => scroller.value?.scrollTo?.(0, 0))
   .set__grid .set__home { grid-area: 1 / 1 / auto / 2; }
   .set__grid .set__morph { grid-area: 1 / 2 / auto / 3; visibility: visible; pointer-events: auto; }
   .set__grid.has-pane:not(.has-home) .set__home { display: flex; }
-  .set__home { background: var(--bg); }
+  .set__home { background: var(--bg); border-inline-end: 1px solid var(--line-soft); }
   .set__grid:not(.has-detail) .set__up { display: none; }
   .set__pane .set__head { padding: 0 max(28px, calc((100% - 720px) / 2)); }
   .set__pane .set__scroll { padding: 4px 28px 64px; }

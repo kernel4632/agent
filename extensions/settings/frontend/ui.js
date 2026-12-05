@@ -41,51 +41,50 @@ export function kit(Icon) {
         ]),
     })
 
-    // 导航行用 kima 的整行交互；表单行只有控件可点，用普通布局避免整行亮起。
-    // wide 用在 textarea / json：控件换到标签下方并占满整行。
+    // 一行设置：可带图标，link 时整行可点、末尾带箭头；默认插槽是右侧控件。
+    // 结构用 KimaListItem（leading 放图标块、label/supporting 放标题和说明、trailing 放控件）：
+    // 标题和说明走 kima 的原生槽，字号/行高/字重/省略全归库；行的 padding / 高度 / 列间距也归 kima。
+    // wide 用在 textarea / json 这类宽行控件上：trailing 换到标题下方并占满整行。
     const Row = defineComponent({
         props: { title: String, description: String, icon: [Object, Array], tone: String, wide: Boolean, link: Boolean, on: Boolean },
         emits: ['click'],
-        setup: (props, { slots, emit }) => () => props.link ? h(kima('KimaListItem'), {
-            class: ['ui-row--link', { 'is-on': props.on }],
+        setup: (props, { slots, emit }) => () => h(kima('KimaListItem'), {
+            class: ['ui-row', { 'ui-row--wide': props.wide, 'ui-row--link': props.link, 'is-on': props.on }],
             label: props.title,
             supporting: props.description,
-            onClick: () => emit('click'),
+            onClick: props.link ? () => emit('click') : undefined,
         }, {
-            leading: props.icon ? () => tile(props.icon, props.tone) : undefined,
-            default: slots.title,
+            leading: () => props.icon ? [tile(props.icon, props.tone)] : [],
+            default: () => slots.title?.() ?? [],
             trailing: () => [
                 slots.default && h('span', { class: 'ui-row__control' }, slots.default()),
-                chevron(),
+                props.link && chevron(),
             ],
-        }) : h('div', { class: ['ui-row', { 'ui-row--wide': props.wide }] }, [
-            props.icon && tile(props.icon, props.tone),
-            h('div', { class: 'ui-row__copy' }, [
-                slots.title?.() ?? (props.title && h('span', { class: 'ui-row__label' }, props.title)),
-                props.description && h('span', { class: 'ui-row__description' }, props.description),
-            ]),
-            slots.default && h('div', { class: 'ui-row__control' }, slots.default()),
-        ]),
+        }),
     })
 
     // 列表里的一张卡片（供应商、MCP 连接）：图标、名字、一行副标题、几个小标签，点开进详情。
     const Card = defineComponent({
         props: { title: String, subtitle: String, icon: [Object, Array], tone: String, tags: { type: Array, default: () => [] }, off: Boolean },
         emits: ['click'],
-        setup: (props, { slots, emit }) => () => h('div', {
-            class: ['ui-card', { 'is-off': props.off, 'ui-card--with-control': slots.default }],
-        }, [
-            h('button', { class: 'ui-card__open', type: 'button', onClick: () => emit('click') }, [
-                props.icon && tile(props.icon, props.tone || 'accent'),
-                h('span', { class: 'ui-card__copy' }, [
-                    h('strong', props.title),
-                    props.subtitle && h('small', props.subtitle),
-                    props.tags.length ? h('span', { class: 'ui-tags' }, /** @type {string[]} */ (props.tags).filter(Boolean).map(tag => h('span', tag))) : undefined,
-                ]),
-                chevron(),
+        setup: (props, { slots, emit }) => () => h(kima('KimaListItem'), {
+            class: ['ui-card', { 'is-off': props.off }],
+            role: 'button',
+            tabindex: 0,
+            onClick: () => emit('click'),
+            onKeydown: /** @param {KeyboardEvent} event */ event => event.key === 'Enter' && emit('click'),
+        }, {
+            leading: () => [props.icon ? tile(props.icon, props.tone || 'accent') : undefined],
+            default: () => h('span', { class: 'ui-card__copy' }, [
+                h('strong', props.title),
+                props.subtitle && h('small', props.subtitle),
+                props.tags.length ? h('span', { class: 'ui-tags' }, /** @type {string[]} */ (props.tags).filter(Boolean).map(tag => h('span', tag))) : undefined,
             ]),
-            slots.default?.(),
-        ]),
+            trailing: () => [
+                slots.default && h('span', { class: 'ui-row__control', onClick: event => event.stopPropagation() }, slots.default()),
+                chevron(),
+            ],
+        }),
     })
 
     // 按钮：KimaButton 的肤映射。variant：primary → filled（Grok 主按钮，文字色底）；
@@ -136,7 +135,6 @@ export function kit(Icon) {
                 emit('update:modelValue', next)
             }
             return () => h(kima('KimaTextField'), {
-                class: 'ui-control--fill',
                 modelValue: local.value, type: props.type, placeholder: props.placeholder, 'aria-label': props.label || props.placeholder,
                 autocomplete: props.type === 'password' ? 'off' : undefined, spellcheck: false,
                 'onUpdate:modelValue': /** @param {unknown} value */ value => { local.value = String(value ?? '') },
@@ -179,7 +177,6 @@ export function kit(Icon) {
         props: { modelValue: String, options: { type: Array, default: () => [] }, label: String },
         emits: ['update:modelValue'],
         setup: (props, { emit }) => () => h(kima('KimaSelect'), {
-            class: 'ui-control--fill',
             modelValue: props.modelValue ?? '', items: props.options, label: props.label,
             'onUpdate:modelValue': /** @param {string} value */ value => emit('update:modelValue', value),
         }),
@@ -190,7 +187,6 @@ export function kit(Icon) {
         props: { modelValue: String, options: { type: Array, default: () => [] }, label: String },
         emits: ['update:modelValue'],
         setup: (props, { emit }) => () => h(kima('KimaRadioGroup'), {
-            class: 'ui-control--wrap',
             modelValue: props.modelValue, options: props.options, label: props.label, orientation: 'horizontal',
             'onUpdate:modelValue': /** @param {string} value */ value => emit('update:modelValue', value),
         }),
@@ -201,6 +197,7 @@ export function kit(Icon) {
         setup: (props, { slots }) => () => h('div', { class: 'ui-empty' }, [props.icon && h(kima('KimaIcon'), { icon: props.icon, size: 32 }), h('strong', props.title), props.text && h('p', props.text), slots.default?.()]),
     })
 
+    // KimaMorph 形变原语直通：Page 用它给「空白态 ↔ 分类页」补显隐与高度过渡，其他分类页也能拿去做行内展开。
     made = { Icon, List, Row, Card, Button, Switch, Checkbox, Field, Search, Textarea, Select, Segmented, Empty, Morph: kima('KimaMorph') }
     return made
 }
