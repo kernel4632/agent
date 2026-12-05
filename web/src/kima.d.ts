@@ -6,6 +6,7 @@ kima 0.29.0 未随包发布类型；这里给 web 本体和类型检查一份最
 declare module '@kernel4632/kima' {
   import type { Component } from 'vue'
   export const componentNames: string[]
+  export const KimaMorph: Component
   export const KimaBadge: Component
   export const KimaBreadcrumb: Component
   export const KimaBreadcrumbItem: Component

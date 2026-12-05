@@ -201,7 +201,7 @@ export function kit(Icon) {
         setup: (props, { slots }) => () => h('div', { class: 'ui-empty' }, [props.icon && h(kima('KimaIcon'), { icon: props.icon, size: 32 }), h('strong', props.title), props.text && h('p', props.text), slots.default?.()]),
     })
 
-    made = { Icon, List, Row, Card, Button, Switch, Checkbox, Field, Search, Textarea, Select, Segmented, Empty }
+    made = { Icon, List, Row, Card, Button, Switch, Checkbox, Field, Search, Textarea, Select, Segmented, Empty, Morph: kima('KimaMorph') }
     return made
 }
 

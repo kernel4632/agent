@@ -80,7 +80,7 @@ const sections = computed(() => {
 })
 
 // 相对时间：今天内说「几分钟前 / 几小时前」，更早的写日期。
-/** @param {number} time @returns {string} */
+/** @param {number} [time] @returns {string} */
 function when(time) {
     if (!time) return ''
     const minutes = Math.floor((Date.now() - time) / 60000)
@@ -131,6 +131,12 @@ function editKey(event, item) {
     }
     if (event.key === 'Escape') editing.value = ''
 }
+/** @param {FocusEvent} event @param {SessionEntry} item */
+function leftEdit(event, item) {
+    const next = event.relatedTarget
+    if (next instanceof Element && next.closest('.home__edit')) return // 焦点还在表单里，继续编辑
+    void save(item)
+}
 /** @param {SessionEntry} item */
 async function remove(item) {
     if (!confirm(`删除「${item.title}」？`)) return
@@ -169,10 +175,10 @@ props.app.on('session.rename', () => load())
       <section v-for="[date, list] in sections" :key="date" class="home__group">
         <h2>{{ date }}</h2>
         <template v-for="item in list" :key="item.id">
-          <!-- 编辑时把整行还给表单，窄屏也不用和时间、操作按钮争宽度。 -->
+          <!-- 编辑时把整行还给表单，窄屏也不用和时间、操作按钮争宽度。焦点仍在表单内（如两个输入框互切）时不保存。 -->
           <form v-if="editing === item.id" ref="editor" class="home__edit" @submit.prevent="save(item)"
             @keydown="editKey($event, item)"
-            @focusout="$event.relatedTarget?.closest?.('.home__edit') || save(item)">
+            @focusout="leftEdit($event, item)">
             <Field v-model="draft" placeholder="标题" label="标题" />
             <Field v-model="groupDraft" placeholder="分组（可留空）" label="分组" />
           </form>

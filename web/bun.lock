@@ -7,7 +7,7 @@
       "dependencies": {
         "@hugeicons/core-free-icons": "^4.2.3",
         "@hugeicons/vue": "1.0.7",
-        "@kernel4632/kima": "^0.30.0",
+        "@kernel4632/kima": "^0.31.0",
         "highlight.js": "^11.11.1",
         "markstream-vue": "^2.0.24",
         "vue": "^3.5.0",
@@ -111,7 +111,7 @@
 
     "@kernel4632/agent-core": ["@kernel4632/agent-core@1.4.0", "", {}, "sha512-Obnbd/ylV0JL1KD7VbjPo4Ycmc4zzjNWi4nm8Qqgpu8aVXUPcAL/LiS9Ika3ohODotyIHgFK7z55D5bHQ8+TMQ=="],
 
-    "@kernel4632/kima": ["@kernel4632/kima@0.30.0", "", { "dependencies": { "@hugeicons/core-free-icons": "^4.3.5", "@hugeicons/vue": "^1.0.8", "motion-v": "^2.13.0", "reka-ui": "^2.11.0", "xss": "^1.0.16" }, "peerDependencies": { "vue": "^3.5.42" } }, "sha512-lvjP2X7qLdoSOraxbul7gLX0yM2eq/ee5swEiVq29Wllbs6eBrrWCX1Ge8NVMQb3s1EsypOTAtDypU64OzEIWQ=="],
+    "@kernel4632/kima": ["@kernel4632/kima@0.31.0", "", { "dependencies": { "@hugeicons/core-free-icons": "^4.3.5", "@hugeicons/vue": "^1.0.8", "motion-v": "^2.13.0", "reka-ui": "^2.11.0", "xss": "^1.0.16" }, "peerDependencies": { "vue": "^3.5.42" } }, "sha512-Zsvj9oYRsiiKITuwFcnCWkExqX22jmZUu26r7T/YvdhVwIArjq0e5xsHffG3Bis9y3i7ghMagTV2R91GcbRsnA=="],
 
     "@rollup/rollup-android-arm-eabi": ["@rollup/rollup-android-arm-eabi@4.68.7", "", { "os": "android", "cpu": "arm" }, "sha512-ZL7MgOeMUiBum1bjzzyBotE3DuHVz+UUxcDVlLL7gpdhDM4RpjG4bZOIly7ensIcXw9jhWl7HTIIQ9KsgjykGQ=="],
 

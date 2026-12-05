@@ -124,6 +124,8 @@ export interface UiKit {
   Select: Component
   Segmented: Component
   Empty: Component
+  /** KimaMorph 形变原语：两态共用同一棵节点树时，包住它们做显隐、高度、位置、宽度四通道过渡。 */
+  Morph: Component
 }
 
 // 设置分类组件的 props.nav：进详情、返回上一级。

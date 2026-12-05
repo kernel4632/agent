@@ -1,6 +1,6 @@
 <script setup>
 const props = defineProps({ step: { type: Object, required: true } })
-/** @param {import('agent-extension').ToolStep} step */
+/** @param {import('agent-extension').ToolStep | Record<string, any>} step */
 function text(step) {
     if (step.log) return step.log
     const output = step.output?.value ?? step.output
