@@ -55,7 +55,7 @@ function compact() { panel.value = null; Agent.compact() }
 <template>
   <div class="stats" @focusout="closePanel($event)">
     <!-- 左侧触发钮：模型名 + 强度徽章 + 展开箭头，旧版同款胶囊。 -->
-    <KimaButton variant="standard" class="stats__model" :class="{ 'is-open': panel === 'model' }"
+    <KimaButton variant="tonal" class="stats__model" :class="{ 'is-open': panel === 'model' }"
       :aria-expanded="panel === 'model'" title="模型与思考强度" @click="panel = panel === 'model' ? null : 'model'">
       <span class="stats__name" :title="model?.name ?? Agent.state.model">{{ model?.name ?? Agent.state.model }}</span>      <KimaBadge v-if="Agent.state.effort && model?.efforts" variant="neutral" title="思考强度">
         <template #leading><Icon :icon="Idea01Icon" :size="12" /></template>
@@ -69,7 +69,7 @@ function compact() { panel.value = null; Agent.compact() }
       <span title="输出 token"><Icon :icon="ArrowDown02Icon" :size="14" />{{ tokens(total.output) }}</span>
       <span title="缓存命中 token"><Icon :icon="Database01Icon" :size="14" />{{ tokens(total.cache) }}</span>
     </span>
-    <KimaButton variant="standard" class="stats__context" :class="{ 'is-open': panel === 'context' }"
+    <KimaButton variant="tonal" class="stats__context" :class="{ 'is-open': panel === 'context' }"
       :aria-expanded="panel === 'context'" title="上下文占用（点开可压缩）" @click="panel = panel === 'context' ? null : 'context'">
       <KimaProgress mode="circular" :value="context.percent ?? 0" aria-hidden="true" />
       <span>{{ context.percent === undefined ? '无' : `${Math.round(context.percent)}%` }}</span>
@@ -102,12 +102,24 @@ function compact() { panel.value = null; Agent.compact() }
 
 <style scoped>
 .stats { position: relative; display: flex; align-items: center; gap: 12px; margin-block-start: var(--kima-space-2); font-size: 13px; color: var(--faint); }
-/* 两个胶囊触发钮：几何走 kima 默认，这里只对齐旧版的字号与悬停文字色。 */
-.stats__model, .stats__context { flex: none; font: inherit; font-size: 13px; font-weight: inherit; color: var(--muted); }
-.stats__model:hover, .stats__context:hover, .stats__model.is-open, .stats__context.is-open { color: var(--text); }
+/* 两个胶囊触发钮：软底常亮（照旧版 var(--soft-strong) 圆角胶囊），几何走 kima，文字色对齐旧版。 */
+.stats__model, .stats__context {
+  flex: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: inherit;
+  --kima-color-primary: var(--soft-strong);
+  --kima-color-primary-hover: var(--soft-hover);
+  --kima-color-primary-active: var(--soft-hover);
+  --kima-color-on-primary: var(--text);
+  --kima-button-height-s: 28px;
+  --kima-button-min-width: 0;
+  --kima-radius-lg: 14px;
+}
+.stats__model:hover, .stats__context:hover, .stats__model.is-open, .stats__context.is-open { --kima-color-primary: var(--soft-hover); }
 .stats__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* 用量放不下时整项换到被裁掉的第二行，宁可少显示一项，也不把数字截一半（旧版规则）。 */
-.stats__usage { display: flex; flex: 1; flex-wrap: wrap; justify-content: flex-end; gap: 0 10px; height: 20px; min-width: 0; margin-left: auto; overflow: hidden; white-space: nowrap; color: var(--faint); font-variant-numeric: tabular-nums; }
+/* 用量数字紧贴在模型钮右侧（旧版排版），颜色对齐旧版的 79,79,78。 */
+.stats__usage { display: flex; flex: none; flex-wrap: wrap; gap: 0 10px; height: 20px; min-width: 0; margin-left: 12px; overflow: hidden; white-space: nowrap; color: var(--faint); font-variant-numeric: tabular-nums; }
 .stats__usage > span { display: inline-flex; align-items: center; gap: 3px; }
 /* 面板层：绝对定位在底栏上方，Morph 负责展开时的高度与显隐补间。 */
 .stats__panels { position: absolute; bottom: calc(100% + 6px); left: 0; right: 0; z-index: 5; pointer-events: none; }
