@@ -8,13 +8,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import Icon from './Icon.vue'
-import { KimaCollapsible, KimaProgress } from '@kernel4632/kima'
-import {
-  AiBrain01Icon, Alert02Icon, ArchiveIcon, ArrowDown02Icon, ArrowUp02Icon,
-  Clock01Icon, Database01Icon, FlashIcon,
-} from '@hugeicons/core-free-icons'
+import { KimaCollapsible } from '@kernel4632/kima'
+import { AiBrain01Icon, Alert02Icon, ArchiveIcon, ArrowDown02Icon, ArrowUp02Icon, Clock01Icon, Database01Icon, FlashIcon } from '@hugeicons/core-free-icons'
 import type { Step } from '../history'
 import { duration, tokens } from '../format'
+import { FactLine, Spin, type Fact } from '../bits'
 
 const props = defineProps<{ step: Extract<Step, { kind: 'request' }> }>()
 const now = ref(Date.now())
@@ -33,8 +31,8 @@ const tone = computed(() => props.step.live ? 'live' : props.step.retry ? 'retry
 const compact = computed(() => props.step.compact || props.step.live?.compact)          // 压缩请求的图标和文案不同
 const model = computed(() => props.step.live?.model ?? props.step.request?.model ?? '')
 
-// 行上的事实：图标 + 数值 + 悬停含义；进行中显示首字和已用时间，结束后显示完整指标。
-const facts = computed(() => {
+// 行上的事实：进行中显示首字和已用时间，结束后显示完整指标。
+const facts = computed((): Fact[] => {
   const { live, request } = props.step
   if (live) return [
     { icon: FlashIcon, value: live.first ? duration(live.first) : '…', meaning: '首字' },
@@ -56,13 +54,13 @@ const problem = computed(() => props.step.retry
 </script>
 
 <template>
-      <KimaCollapsible
-        class="request" :class="`is-${tone}`" :open="open" :disabled="!errors.length"
-        @update:open="open = $event"
-      >
+  <KimaCollapsible
+    class="request" :class="`is-${tone}`" :open="open" :disabled="!errors.length"
+    @update:open="open = $event"
+  >
     <template #trigger>
       <span class="request__state" :title="compact ? '压缩请求' : '模型请求'">
-        <KimaProgress v-if="tone === 'live'" class="spin" mode="circular" indeterminate :label="model || '请求模型'" />
+        <Spin v-if="tone === 'live'" :label="model || '请求模型'" />
         <Icon v-else-if="errors.length" :icon="Alert02Icon" :size="16" />
         <Icon v-else :icon="compact ? ArchiveIcon : AiBrain01Icon" :size="16" />
       </span>
@@ -74,9 +72,7 @@ const problem = computed(() => props.step.retry
         <span class="request__model">
           {{ model }}<template v-if="step.live && step.live.attempt > 1"> · 第 {{ step.live.attempt }} 次</template>
         </span>
-        <span v-for="item in facts" :key="item.meaning" class="request__fact" :title="item.meaning">
-          <Icon :icon="item.icon" :size="14" />{{ item.value }}
-        </span>
+        <FactLine :facts="facts" />
       </template>
     </template>
     <pre class="request__error">{{ errors.map(error => error.content).join('\n') }}</pre>
@@ -84,10 +80,9 @@ const problem = computed(() => props.step.retry
 </template>
 
 <style scoped>
-/* 排版走 flex；折叠皮肤归 kima 卡片默认；等宽数字让指标不跳动。 */
+/* 排版只留本组件独有的；事实行与转圈走 theme.css 的全局类。 */
 .request {
   font-size: 13px;
-  font-variant-numeric: tabular-nums;
   color: var(--faint);
 }
 
@@ -103,13 +98,6 @@ const problem = computed(() => props.step.retry
 }
 
 .is-live .request__model { color: var(--text); }
-
-.request__fact {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex: none;
-}
 
 .request__problem {
   flex: none;

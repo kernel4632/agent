@@ -13,7 +13,7 @@ import { ArrowRight01Icon, CancelCircleIcon, Clock01Icon, Idea01Icon, Wrench01Ic
 import { Components } from '../Extension'
 import { preferences } from '../preferences'
 import { duration } from '../format'
-import { useFold } from '../bits'
+import { FactLine, useFold, type Fact } from '../bits'
 import type { Step } from '../history'
 
 const props = defineProps<{ steps: Step[]; live: boolean }>()
@@ -25,15 +25,11 @@ const { open, flip } = useFold(() => (preferences.autoExpandTools && props.live)
 const single = computed(() => props.steps.length === 1 && props.steps[0]!.kind === 'request')   // 只有一条请求就不折叠
 
 // 概括行的事实：用时、思考段数、工具调用数、失败数。
-const facts = computed(() => [
-  {
-    icon: Clock01Icon,
-    value: duration(props.steps.reduce((sum, step) => sum + (step.kind === 'request' ? step.request?.duration ?? 0 : 0), 0)),
-    meaning: '请求耗时',
-  },
+const facts = computed((): Fact[] => [
+  { icon: Clock01Icon, value: duration(props.steps.reduce((sum, step) => sum + (step.kind === 'request' ? step.request?.duration ?? 0 : 0), 0)), meaning: '请求耗时' },
   ...(count('thinking') ? [{ icon: Idea01Icon, value: String(count('thinking')), meaning: '思考段数' }] : []),
   ...(count('tool') ? [{ icon: Wrench01Icon, value: String(count('tool')), meaning: '工具调用' }] : []),
-  ...(failed.value ? [{ icon: CancelCircleIcon, value: String(failed.value), meaning: '失败的工具' }] : []),
+  ...(failed.value ? [{ icon: CancelCircleIcon, value: String(failed.value), meaning: '失败的工具', mark: 'failed' }] : []),
 ])
 // 进行中：一句话说正在做什么（这是事实：取最后一个仍在进行的步骤）。
 const doing = computed(() => {
@@ -47,17 +43,12 @@ const doing = computed(() => {
 </script>
 
 <template>
-  <div v-if="single" class="process">
-    <component :is="Components.RequestStatus" :step="steps[0]" />
-  </div>
+  <!-- 单请求不折叠：直接就是那条请求行，不加壳。 -->
+  <component :is="Components.RequestStatus" v-if="single" :step="steps[0]" />
   <KimaCollapsible v-else class="process" :class="{ 'is-open': open }" :open="open" @update:open="flip">
     <template #trigger>
       <span v-if="live" class="shimmer">{{ doing }}</span>
-      <template v-else>
-        <span v-for="item in facts" :key="item.meaning" class="process__fact" :class="{ 'is-failed': item.meaning === '失败的工具' }">
-          <Icon :icon="item.icon" :size="16" />{{ item.value }}
-        </span>
-      </template>
+      <FactLine v-else :facts="facts" />
       <Icon class="process__chevron" :icon="ArrowRight01Icon" :size="14" />
     </template>
     <div class="process__body">
@@ -71,20 +62,11 @@ const doing = computed(() => {
 </template>
 
 <style scoped>
-/* 排版走 flex；折叠皮肤归 kima 卡片默认。 */
+/* 排版只留本组件独有的；事实行走 theme.css 的全局类。 */
 .process {
   font-size: 14px;
-  font-variant-numeric: tabular-nums;
   color: var(--faint);
 }
-
-.process__fact {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.process__fact.is-failed { color: var(--danger); }
 
 .process__chevron {
   margin-left: -6px;

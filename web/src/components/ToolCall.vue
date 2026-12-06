@@ -9,14 +9,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import Icon from './Icon.vue'
-import { KimaCollapsible, KimaProgress } from '@kernel4632/kima'
+import { KimaCollapsible } from '@kernel4632/kima'
 import {
   ArrowRight01Icon, BlockedIcon, CancelCircleIcon, Clock01Icon,
   MinusSignCircleIcon, PencilEdit01Icon, Tick02Icon,
 } from '@hugeicons/core-free-icons'
 import { ToolViews } from '../Extension'
 import { preferences } from '../preferences'
-import { useFold } from '../bits'
+import { Spin, useFold } from '../bits'
 import type { Step } from '../history'
 
 const props = defineProps<{ step: Extract<Step, { kind: 'tool' }> }>()
@@ -65,10 +65,7 @@ const vBottom = { updated: (element: HTMLElement) => { element.scrollTop = eleme
   <KimaCollapsible class="tool" :class="`is-${step.state}`" :open="open" @update:open="flip">
     <template #trigger>
       <span class="tool__state" :title="meanings[step.state]">
-      <KimaProgress
-        v-if="step.state === 'running'" class="tool__spin" mode="circular"
-        indeterminate :label="meanings[step.state]"
-      />
+        <Spin v-if="step.state === 'running'" :label="meanings[step.state]" />
         <Icon v-else :icon="icons[step.state as 'done']" :size="16" />
       </span>
       <span class="tool__name">{{ step.name }}</span>

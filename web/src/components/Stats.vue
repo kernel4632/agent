@@ -9,11 +9,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { RequestRecord } from '@kernel4632/agent-core'
-import Icon from './Icon.vue'
 import { KimaButton, KimaPopover, KimaProgress, KimaRadioGroup } from '@kernel4632/kima'
 import { ArrowDown02Icon, ArrowUp02Icon, Database01Icon, Idea01Icon } from '@hugeicons/core-free-icons'
+import Icon from './Icon.vue'
 import { Agent } from '../Agent'
 import { tokens } from '../format'
+import { FactLine } from '../bits'
 
 const efforts: Record<string, string> = { minimal: '最低', low: '低', medium: '中', high: '高', xhigh: '极高' }   // 档位 id → 显示名
 const model = computed(() => Agent.state.models.find(item => item.id === Agent.state.model))                      // 当前模型的卡片
@@ -81,9 +82,11 @@ const context = computed(() => {
 
     <!-- 累计用量：纯展示，不弹任何东西。 -->
     <span class="stats__usage">
-      <span title="输入 token"><Icon :icon="ArrowUp02Icon" :size="14" />{{ tokens(total.input) }}</span>
-      <span title="输出 token"><Icon :icon="ArrowDown02Icon" :size="14" />{{ tokens(total.output) }}</span>
-      <span title="缓存命中 token"><Icon :icon="Database01Icon" :size="14" />{{ tokens(total.cache) }}</span>
+      <FactLine :facts="[
+        { icon: ArrowUp02Icon, value: tokens(total.input), meaning: '输入 token' },
+        { icon: ArrowDown02Icon, value: tokens(total.output), meaning: '输出 token' },
+        { icon: Database01Icon, value: tokens(total.cache), meaning: '缓存命中 token' },
+      ]" />
     </span>
 
     <!-- 上下文占用：弹层里放占用详情和压缩钮。 -->
@@ -100,7 +103,7 @@ const context = computed(() => {
 </template>
 
 <style scoped>
-/* 排版只有这些；胶囊触发、弹层、单选皮肤全走 kima，颜色全在 theme.css。 */
+/* 排版只留本组件独有的；事实行走 theme.css 的全局类。 */
 .stats {
   display: flex;
   align-items: center;
@@ -109,18 +112,12 @@ const context = computed(() => {
   color: var(--faint);
 }
 
+/* 用量数字行：FactLine 的容器，往右贴。 */
 .stats__usage {
   display: flex;
   flex: none;
   flex-wrap: wrap;
-  gap: 0 10px;
   margin-left: auto;
-}
-
-.stats__usage > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
 }
 
 .stats__row {

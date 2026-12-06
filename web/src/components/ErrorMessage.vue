@@ -14,6 +14,8 @@ import type { ErrorMessage } from '@kernel4632/agent-core'
 import { Agent } from '../Agent'
 
 const props = defineProps<{ errors: ErrorMessage[]; text?: string; stopped?: boolean; last?: boolean }>()
+// 双根组件（行 + 明细两段）：History 的 v-bind="item" 带来的 kind 等字段不落到 DOM，显式关掉。
+defineOptions({ inheritAttrs: false })
 const open = ref(false)
 // 标题：停止说「已停止」；失败带上自动重试次数
 const title = computed(() => props.stopped
@@ -27,22 +29,20 @@ const details = computed(() => props.errors.length
 </script>
 
 <template>
-  <div class="error" :class="{ 'is-stopped': stopped }">
-    <div class="error__line">
-      <Icon :icon="stopped ? StopCircleIcon : Alert02Icon" :size="16" />
-      <span class="error__title">{{ title }}</span>
-      <KimaButton v-if="reason" class="error__reason" variant="text" :title="reason" :aria-expanded="open" @click="open = !open">
-        <span class="error__reason-text">{{ reason }}</span>
-      </KimaButton>
-      <KimaButton
-        v-if="last && !Agent.state.running" class="error__continue" variant="filled"
-        title="不带新输入，从这里接着跑" @click="Agent.continue()"
-      >
-        <Icon :icon="PlayIcon" :size="14" />继续
-      </KimaButton>
-    </div>
-    <pre v-if="open" class="error__detail">{{ details }}</pre>
+  <div class="error__line" :class="{ 'is-stopped': stopped }">
+    <Icon :icon="stopped ? StopCircleIcon : Alert02Icon" :size="16" />
+    <span class="error__title">{{ title }}</span>
+    <KimaButton v-if="reason" class="error__reason" variant="text" :title="reason" :aria-expanded="open" @click="open = !open">
+      <span class="error__reason-text">{{ reason }}</span>
+    </KimaButton>
+    <KimaButton
+      v-if="last && !Agent.state.running" class="error__continue" variant="filled"
+      title="不带新输入，从这里接着跑" @click="Agent.continue()"
+    >
+      <Icon :icon="PlayIcon" :size="14" />继续
+    </KimaButton>
   </div>
+  <pre v-if="open" class="error__detail">{{ details }}</pre>
 </template>
 
 <style scoped>
@@ -59,7 +59,7 @@ const details = computed(() => props.errors.length
   font-size: 14px;
 }
 
-.is-stopped .error__line {
+.error__line.is-stopped {
   background: var(--soft);
   color: var(--muted);
 }

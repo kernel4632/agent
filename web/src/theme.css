@@ -182,3 +182,28 @@ kima 没有暗色档时走它的明色默认（accent 蓝），深浅两套通�
 @keyframes pulse {
   50% { opacity: .3; }
 }
+
+/* 聊天流的事实行（bits.ts 的 FactLine）：图标 + 数值 + 悬停含义，多处共用。 */
+.facts {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fact {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+/* 事实行的语义色：容器继承为主，标记了 failed 的染危险色。 */
+.fact--failed { color: var(--danger); }
+
+/* 转圈（bits.ts 的 Spin）：尺寸与颜色统一在这里，各组件不再覆写。 */
+.spin {
+  --kima-progress-color: var(--text);
+  --kima-progress-circular-thickness: 2px;
+}
+
