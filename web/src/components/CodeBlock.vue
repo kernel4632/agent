@@ -1,8 +1,8 @@
 <!--
-代码块：顶栏左边语言名、右边复制图标，正文用 highlight.js 上色（颜色全来自 App.vue 的 --md-* 变量，明暗各一套）。
+代码块：顶栏左边语言名、右边复制图标，正文用 highlight.js 上色（颜色全来自 theme.css 的 --md-* 变量，明暗各一套）。
 流式时代码还没写完也照样高亮，每次只是重算这一块；横向滚动，不撑宽对话。
 放在组件表里，扩展可以整个换掉（比如把 mermaid 画成图）。
-复制钮换成 KimaButton（icon-only）：几何、圆角、悬停水色全走库默认，只把颜色接到本页顶栏。
+复制钮是 KimaButton（icon-only）：几何、圆角、悬停水色全走库默认。
 调用示例：<component :is="Components.CodeBlock" code="bun test" language="bash" />
 -->
 <script setup lang="ts">
@@ -20,7 +20,7 @@ const html = computed(() => hljs.highlight(props.code, { language: hljs.getLangu
 async function copy() {
   await navigator.clipboard.writeText(props.code)
   copied.value = true
-  setTimeout(() => { copied.value = false }, 1500)
+  setTimeout(() => { copied.value = false }, 1500)   // 一秒半后恢复复制图标
 }
 </script>
 
@@ -37,9 +37,9 @@ async function copy() {
 </template>
 
 <style scoped>
+/* 外框与顶栏走 flex；配色只用 theme.css 的 --md-* 令牌，不在组件里另设色板。 */
 .code { margin: 0 0 16px; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
 .code__head { display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 6px 0 16px; color: var(--faint); font: 12px var(--mono); }
-/* 复制钮：颜色跟随顶栏；40 高的 icon-only 默认几何正好放进 40 高的顶栏。 */
 .code__copy { color: inherit; }
 .code pre { margin: 0; padding: 0 16px 14px; overflow-x: auto; font: 13px/1.65 var(--mono); tab-size: 2; }
 .code :deep(.hljs-comment), .code :deep(.hljs-quote) { color: var(--md-comment); font-style: italic; }

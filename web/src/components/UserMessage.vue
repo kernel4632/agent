@@ -11,12 +11,12 @@ import { PencilEdit01Icon } from '@hugeicons/core-free-icons'
 import { Agent } from '../Agent'
 
 const props = defineProps<{ message: Message }>()
-const editing = ref(false)
-const draft = ref('')
+const editing = ref(false)           // 是否处于编辑态
+const draft = ref('')                // 编辑中的正文
 const field = ref()
 const parts = computed(() => typeof props.message.content === 'string' ? [{ type: 'text', text: props.message.content }] : props.message.content as any[])
-const text = computed(() => parts.value.filter(part => part.type === 'text').map(part => part.text).join('\n'))
-const files = computed(() => parts.value.filter(part => part.type === 'image' || part.type === 'file'))
+const text = computed(() => parts.value.filter(part => part.type === 'text').map(part => part.text).join('\n'))     // 正文（各文字块拼起来）
+const files = computed(() => parts.value.filter(part => part.type === 'image' || part.type === 'file'))            // 附件
 
 async function edit() {
   draft.value = text.value
@@ -27,18 +27,20 @@ async function edit() {
 function resend() {
   if (!draft.value.trim()) return
   editing.value = false
-  Agent.resend(props.message.id, draft.value.trim())
+  Agent.resend(props.message.id, draft.value.trim())      // 从这条重发：之后的历史被截掉
 }
 </script>
 
 <template>
-  <div class="user" :class="{ 'is-editing': editing }">
+  <div class="user">
+    <!-- 附件在文字上方：图片缩略，文件名条。 -->
     <div v-if="files.length" class="user__files">
       <template v-for="(file, index) in files" :key="index">
         <img v-if="file.type === 'image'" class="user__image" :src="String(file.image)" alt="" />
         <span v-else class="user__file">{{ file.filename ?? '文件' }}</span>
       </template>
     </div>
+    <!-- 编辑态：表单替代气泡，改完从这条重发。 -->
     <form v-if="editing" class="user__edit" @submit.prevent="resend">
       <KimaTextarea ref="field" v-model="draft" class="user__field" :rows="3" aria-label="编辑消息"
         @keydown.enter.exact.prevent="resend" @keydown.esc="editing = false" />
@@ -57,21 +59,16 @@ function resend() {
 </template>
 
 <style scoped>
+/* 排版走 flex：气泡靠右，其余跟随其后。 */
 .user { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .user__bubble { max-width: min(85%, 600px); padding: 10px 16px; border-radius: 24px; background: var(--bubble); color: var(--text); font-size: 16px; line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
 .user__files { display: flex; max-width: 100%; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .user__image { width: 120px; height: 120px; object-fit: cover; border-radius: 16px; border: 1px solid var(--line); }
 .user__file { min-width: 0; overflow-wrap: anywhere; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; color: var(--muted); }
-/* 只改文字颜色档，几何全走 kima icon-only 默认（40 圆钮，触达区比原 32 更大）。 */
 .user__tool { color: var(--ghost); }
 .user:hover .user__tool:enabled { color: var(--faint); }
 .user__tool:disabled { visibility: hidden; }
-/* 编辑表单：气泡形状由表单自己持有，KimaTextarea 只当裸输入用（皮肤收掉）。 */
+/* 编辑表单铺满整行，KimaTextarea 裸用当输入。 */
 .user__edit { width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 24px; background: var(--surface); }
-.user__field :deep(.kima-textarea__surface) { border: 0; background: none; box-shadow: none; min-height: 0; }
-.user__field :deep(.kima-textarea__input) { min-height: 0; padding: 0; font-size: 16px; line-height: 1.7; }
-.user__field :deep(.kima-textarea__footer) { display: none; }
 .user__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
-/* kima 按钮默认 650 字重 / 15px：字重字号收回到本页的小号档，几何走默认。 */
-.user__actions .kima-button { font-size: 13px; font-weight: inherit; }
 </style>
