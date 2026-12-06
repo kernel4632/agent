@@ -196,7 +196,7 @@ extensions/<name>/         manifest.json、backend.js、可选 frontend/
 `manifest.json`：
 
 ```json
-{ "name": "todo", "version": "0.1.0", "base": 1, "requires": ["shell"], "after": ["tools"], "description": "…" }
+{ "name": "todo", "version": "0.1.0", "base": 1, "after": ["tools"], "description": "…" }
 ```
 
 - `base` 是扩展协议版本，目前是 1，对不上就不启动。
@@ -206,12 +206,11 @@ extensions/<name>/         manifest.json、backend.js、可选 frontend/
 - 类型：JS 写扩展也全程有编辑器推导——前端 `/** @param {import('agent-extension').App} app */`（形状在 `web/src/types.ts`），后端 `/** @param {import('agent-backend').Ctx} ctx */`（形状在 `backend/extension.d.ts`）；两份声明与实现同步维护，检查命令在第八节。
 - 调试前端组件不用等后端打包：vite dev 下把地址开成 `?ext=<名字>,<名字>`，列出的扩展直接从源码加载（HMR、Volar 全可用）；后端照常跑，只是这些扩展的前端不走打包产物。
 
-内置十四个：
+内置十三个：
 
 | 扩展 | 后端 | 前端 | 负责 |
 | --- | --- | --- | --- |
-| `shell` | 无 | Chrome / Bar / Chat | 唯一界面壳：顶栏标签、对话顶栏、整页容器 |
-| `session` | 会话列表、增删改名 op | Home | 主页会话列表；打开的会话进顶栏标签 |
+| `session` | 会话列表、增删改名 op | Home | 会话列表（顶部栏的壳已删除，前端因没有壳而安静跳过） |
 | `settings` | 无 | Page / Providers / Form | 整页设置：供应商、默认模型、扩展开关；Form 进组件表供其他扩展复用 |
 | `appearance` | 登记设置表、补 config.appearance 默认值 | 无（复用 settings 的 Form） | 主题、强调色、圆角、密度、动效、增强焦点 |
 | `conversation` | 登记设置表、补 autoExpandTools 默认值 | 无（复用 settings 的 Form） | 工具过程是否自动展开收起 |
@@ -227,7 +226,7 @@ extensions/<name>/         manifest.json、backend.js、可选 frontend/
 
 界面偏好全部存在 config.appearance：`appearance` 扩展负责描述字段，宿主 `web/src/preferences.ts` 把它们映射成 `<html data-appearance-*>` 属性和 CSS 变量，保存后随 API.op 的返回值即时重放；对话扩展的 `autoExpandTools` 也在这里，Process / ToolCall 读镜像决定初始展开。不用 localStorage，配置导出时一起带走。
 
-业务代码用 `ctx.patch` / `ctx.tool` / `ctx.op` 和 `app.shell` / `app.settings` / `app.toolViews`。
+业务代码用 `ctx.patch` / `ctx.tool` / `ctx.op` 和 `app.shell?` / `app.settings` / `app.toolViews`（壳已删除，`app.shell` 恒 undefined，扩展一律可选链）。
 
 ## 八、验证
 

@@ -6,7 +6,7 @@
     /** @param {import('agent-extension').App} app *\
     export default app => { ... }
 
-形状必须与 Extension.ts 的 scope() / api.ts / extensions/shell/frontend/api.js 逐一对齐，改实现时同步这里。
+形状必须与 Extension.ts 的 scope() / api.ts 逐一对齐，改实现时同步这里。
 */
 
 import type { Component } from 'vue'
@@ -18,7 +18,7 @@ export interface SettingForm { id: string; title: string; description?: string; 
 // 图标数据（@hugeicons/core-free-icons 的导出是对象或 readonly 元组数组），交给 Components.Icon 渲染。
 export type IconData = Record<string, unknown> | readonly unknown[]
 
-// 壳上的槽位（见 extensions/shell/frontend/api.js）。
+// 壳上的槽位（ShellApi 的形状定义在此；壳扩展已删除，这些类型留给将来重装壳时用）。
 export interface ShellTab { id: string; title: string }
 export interface ShellPage {
   id: string
@@ -90,8 +90,8 @@ export interface ShellApi {
   listen(): () => void
 }
 
-// 宿主共享表：main.ts 造好 Agent / API / History / Components；shell 扩展挂 shell。
-// 没有壳时 shell 为 undefined，扩展要用可选链。
+// 宿主共享表：main.ts 造好 Agent / API / History / Components。
+// 壳扩展已删除，shell 留给将来重装壳时用；没有壳时它是 undefined，扩展要用可选链。
 export interface Shared {
   Agent: typeof Agent
   API: typeof API

@@ -293,8 +293,7 @@ const CHAINS = [
     {
         title: 'W③ 连接生命周期',
         nodes: [
-            { id: 'main', label: 'main.ts（装配）', file: 'web/src/main.ts', desc: true },
-            { id: 'shell', label: 'shell 扩展接管路由', file: 'web', desc: true },
+            { id: 'main', label: 'main.ts（装配，兜底连 main）', file: 'web/src/main.ts', desc: true },
             { id: 'connect', label: 'Agent.connect(id)', file: 'web/src/Agent.ts' },
             { id: 'api', label: 'api.connect（GET SSE）', file: 'web/src/api.ts' },
             { id: 'down', label: '连接断开？', file: 'web/src/api.ts', check: true },
@@ -302,8 +301,7 @@ const CHAINS = [
             { id: 'resnap', label: '重新 snapshot<br/>补帧不丢不重', file: 'web/src/Agent.ts', desc: true },
         ],
         edges: [
-            { from: 'main', to: 'shell' },
-            { from: 'shell', to: 'connect' },
+            { from: 'main', to: 'connect' },
             { from: 'connect', to: 'api' },
             { from: 'api', to: 'down' },
             { from: 'down', to: 'wait', label: '是' },

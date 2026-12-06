@@ -44,9 +44,9 @@ async function restart(item) {
 
 /** @param {ExtEntry} item */
 const off = item => item.error === '已关闭'
-// 壳和设置页在这里锁住，要关请改 config.json（旧版 ExtensionList 同样的保护）。
+// 设置页自身在这里锁住，要关请改 config.json（旧版 ExtensionList 同样的保护）。
 /** @param {ExtEntry} item */
-const locked = item => item.name === 'shell' || item.name === 'settings'
+const locked = item => item.name === 'settings'
 /** @param {ExtEntry} item */
 const state = item => off(item) ? '已关闭' : item.error ? item.error : '运行中'
 /** @param {ExtEntry} item */

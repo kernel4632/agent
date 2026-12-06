@@ -9,8 +9,8 @@ Agent 循环和历史写入只来自 npm 上的 [`@kernel4632/agent-core`](https
 | 部分 | 版本 | 说明 |
 | --- | --- | --- |
 | `backend/` | 0.5.0 | Bun.serve，把 agent-core 事件原样推给前端，并加载扩展 |
-| `web/` | 0.9.3 | Vue 3 对话页，经 `/api` 连到后端；界面壳由 shell 扩展提供 |
-| `extensions/` | 内置 9 个 | 顶部栏、会话、设置、基础工具、权限审批、技能、任务清单、MCP 管理、自动标题 |
+| `web/` | 0.9.3 | Vue 3 对话页，经 `/api` 连到后端 |
+| `extensions/` | 内置 9 个 | 会话、设置、基础工具、权限审批、技能、任务清单、MCP 管理、自动标题 |
 
 桌面端还没写。
 
@@ -40,7 +40,7 @@ cd backend && bun install && bun start    # 127.0.0.1:3000
 cd web && bun install && bun dev          # 127.0.0.1:5180，把 /api 代理到后端
 ```
 
-打开 http://127.0.0.1:5180 ，默认是会话列表（`#/`）。点一条或打开 `#/s/<id>` 会在顶栏加上标签；设置在 `#/settings`。加号菜单只负责上传文件。演示模式（不连后端、也没有扩展界面）：http://127.0.0.1:5180/?demo
+打开 http://127.0.0.1:5180 ，默认是裸对话页。演示模式（不连后端、也没有扩展界面）：http://127.0.0.1:5180/?demo
 
 数据目录是 `AGENT_HOME`，默认 `~/.agent`：
 
@@ -73,7 +73,6 @@ cd web && bun install && bun dev          # 127.0.0.1:5180，把 /api 代理到�
 
 写法和第三方相同，默认开启，可在设置里关闭或替换。不做 git、工作区边界、项目规则和斜杠命令。
 
-- **顶部栏（shell）**：唯一的界面壳。顶栏是已打开的会话标签，对话区另有一条标题栏，设置是同一顶栏下的整页
 - **会话**：列表在主页（搜索、分组、新建、删除）；打开的会话进顶栏标签（地址 `#/s/<id>`），关标签不删会话
 - **设置**：RikkaHub 式整页——分组首页、分类页、详情（`#/settings/<分类>/<详情>`），宽屏左右并排、手机逐层进入；供应商、MCP、权限都是结构化编辑，不写 JSON
 - **上下文**：设置页里调自动压缩阈值 `compactThreshold`，以及压缩后保留的原文 `context { head, beforeSummary, budget }`
@@ -96,7 +95,7 @@ cd web && bun run check && bun test && bun run build   # 类型检查 + 前端�
 - 前端：`web/src/types.ts`（`import('agent-extension')`），入口写 `/** @param {import('agent-extension').App} app */`
 - 后端：`backend/extension.d.ts`（`import('agent-backend')`），入口写 `/** @param {import('agent-backend').Ctx} ctx */`
 
-写扩展前端时不用后端打包，直接把页面开成 `?ext=<名字>,<名字>`（vite dev 模式）：列出的扩展从源码加载，有 HMR 和完整 Volar 推导；后端照常跑，只是扩展前端不走打包产物。地址如 `http://127.0.0.1:5180/?ext=shell,session`。
+写扩展前端时不用后端打包，直接把页面开成 `?ext=<名字>,<名字>`（vite dev 模式）：列出的扩展从源码加载，有 HMR 和完整 Volar 推导；后端照常跑，只是扩展前端不走打包产物。地址如 `http://127.0.0.1:5180/?ext=settings,session`。
 
 一次真实模型请求（需本机密钥，会消耗额度）：
 

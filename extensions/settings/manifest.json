@@ -2,8 +2,5 @@
   "name": "settings",
   "version": "0.8.1",
   "base": 1,
-  "requires": [
-    "shell"
-  ],
   "description": "整页设置：分组首页 + 分类页 + 详情（RikkaHub 布局），供应商、MCP、权限都用结构化编辑"
 }

@@ -1,8 +1,6 @@
 {
   "name": "skill",
   "version": "0.5.1",
-  "base": 1,
-  "requires": ["shell"],
-  "after": ["settings"],
+  "base": 1,  "after": ["settings"],
   "description": "扫描技能目录，在设置页里管理，并用工具按需读取全文"
 }

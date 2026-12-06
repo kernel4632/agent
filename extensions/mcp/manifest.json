@@ -2,9 +2,6 @@
   "name": "mcp",
   "version": "0.5.1",
   "base": 1,
-  "requires": [
-    "shell"
-  ],
   "after": [
     "settings"
   ],

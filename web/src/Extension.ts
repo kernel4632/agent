@@ -3,7 +3,7 @@
 
 - 组件表 Components：本体启动时登记；扩展换掉某一项或在外面包一层，多个扩展按加载顺序叠，后加载的在外层。
 - ToolViews：按工具名替换 ToolCall 的内容区（diff、shell 实时输出等）。
-- app.shell：由 shell 扩展挂上，提供 tabs / header / pages / bar / overlay。没有壳时为 undefined。
+- app.shell：壳扩展提供的 tabs / header / pages / bar / overlay 接口。壳扩展已删除，始终 undefined，扩展要用可选链。
 - 图标：扩展 import '@hugeicons/core-free-icons' 的图标数据，用组件表里的 Components.Icon 渲染。
 - patch：包任意导出对象上的方法（Agent.send、History.group……），每层外面有兜底，扩展抛错就跳过这一层。
 每个扩展做过的改动都记在它名下，拔出时整体撤掉，再从原方法重新叠。
@@ -13,7 +13,7 @@
       app.patch(app.shared.History, 'group', original => state => original(state).filter(...))
       app.components.wrap('ToolCall', Original => defineComponent(...))
       app.toolViews.add('shell', ShellView)
-      app.shell.pages.add({ id: 'home', component: Home })
+      app.shared.shell?.pages.add({ id: 'home', component: Home })   // 壳存在才登记页面
     }
 */
 

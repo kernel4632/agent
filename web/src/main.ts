@@ -49,7 +49,7 @@ await installPreferences()
 if (demo) Agent.connect('main')
 if (dev) await loadDevExtensions(dev, shared)        // 开发模式：从源码加载列出的扩展（HMR + Volar）；生产构建里这条分支被树摇掉
 else await Extension.load(shared)
-if (!demo && !shared.shell) Agent.connect('main')       // 没有壳扩展时没人替页面连会话，这里兜底连 main，底栏才有状态可显示
+if (!demo && !shared.shell) Agent.connect('main')       // 没有壳扩展时没人替页面连会话，这里兜底连 main，底栏才有状态可显示（壳已删，恒走这里）
 // kima 组件全部登记成全局组件，扩展前端用 resolveDynamicComponent 按名字取用。
 // 这与 vue 外置同一架构——扩展自己不用 import kima，Bundle 也不需要认识它。
 const app = createApp({ render: () => h(Components.App) })

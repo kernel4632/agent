@@ -44,7 +44,6 @@ graph TD
     n1x0r3ju["<b>prompt/backend</b>"]:::ext
     n6ceey8["<b>session/backend</b>"]:::ext
     n1bwj4wr["<b>settings/backend</b>"]:::ext
-    n176bot2["<b>shell/backend</b>"]:::ext
     ndhwbyt["<b>skill/backend</b><br/>scan()"]:::ext
     n1pd8dgu["<b>title/backend</b>"]:::ext
     n19q3pg8["<b>todo/backend</b>"]:::ext
@@ -103,29 +102,18 @@ graph TD
     nhqebqq ==> nytphuv
     nhqebqq ==> n1gcjvhk
     naobem8 == REST + SSE ==> nhqebqq
-    ng2m20q -. requires .-> n176bot2
     ng2m20q -. after .-> n1bwj4wr
-    n1ui9b3r -. requires .-> n176bot2
     n1ui9b3r -. after .-> n1bwj4wr
-    nx3xzjv -. requires .-> n176bot2
     nx3xzjv -. after .-> n1bwj4wr
-    nbht6lw -. requires .-> n176bot2
     nbht6lw -. after .-> n1bwj4wr
     nwuxa8a -. after .-> n10ycygf
     nwuxa8a -. after .-> ndhwbyt
     nwuxa8a -. after .-> n19q3pg8
-    nopqhf0 -. requires .-> n176bot2
     nopqhf0 -. after .-> n1bwj4wr
-    n10ycygf -. requires .-> n176bot2
     n10ycygf -. after .-> n1bwj4wr
-    n1x0r3ju -. requires .-> n176bot2
     n1x0r3ju -. after .-> n1bwj4wr
-    n6ceey8 -. requires .-> n176bot2
-    n1bwj4wr -. requires .-> n176bot2
-    ndhwbyt -. requires .-> n176bot2
     ndhwbyt -. after .-> n1bwj4wr
     n1pd8dgu -. after .-> n6ceey8
-    n19q3pg8 -. requires .-> n176bot2
     n19q3pg8 -. after .-> n1bwj4wr
     n1xk5nt7 -. after .-> n1bwj4wr
     n2s7pfr == 装配 5 个组件表项 ==> n1qcy0uz
@@ -335,8 +323,7 @@ graph LR
         c1_view["按 kind 分发<br/<br/>>UserMessage<br/>· Process ·<br/>AssistantMessage<br/>· ErrorMessage<br/<br/>>「继续」钮<br/>→ Agent.continue"]:::fweb
     end
     subgraph c2["W③ 连接生命周期"]
-        c2_main["main.ts<br/>装配"]:::fserver
-        c2_shell["shell 扩展接管路由"]:::fweb
+        c2_main["main.ts<br/>装配，兜底连 main"]:::fserver
         c2_connect["Agent.connect(id)"]:::fagents
         c2_api["api.connect<br/>GET SSE"]:::fweb
         c2_down{"连接断开？"}:::fcheck
@@ -367,8 +354,7 @@ graph LR
     c1_state ==> c1_group
     c1_group --> c1_dispatch
     c1_dispatch --> c1_view
-    c2_main --> c2_shell
-    c2_shell --> c2_connect
+    c2_main --> c2_connect
     c2_connect --> c2_api
     c2_api --> c2_down
     c2_down -- 是 --> c2_wait
@@ -414,7 +400,6 @@ graph TD
     n1x0r3ju["<b>prompt/backend</b>"]:::ext
     n6ceey8["<b>session/backend</b>"]:::ext
     n1bwj4wr["<b>settings/backend</b>"]:::ext
-    n176bot2["<b>shell/backend</b>"]:::ext
     ndhwbyt["<b>skill/backend</b><br/>scan()"]:::ext
     n1pd8dgu["<b>title/backend</b>"]:::ext
     n19q3pg8["<b>todo/backend</b>"]:::ext
@@ -439,29 +424,18 @@ graph TD
     nbht6lw -.-> n1bwj4wr
     n1x0r3ju -.-> n1bwj4wr
     n1pd8dgu -.-> n6ceey8
-    ng2m20q -. requires .-> n176bot2
     ng2m20q -. after .-> n1bwj4wr
-    n1ui9b3r -. requires .-> n176bot2
     n1ui9b3r -. after .-> n1bwj4wr
-    nx3xzjv -. requires .-> n176bot2
     nx3xzjv -. after .-> n1bwj4wr
-    nbht6lw -. requires .-> n176bot2
     nbht6lw -. after .-> n1bwj4wr
     nwuxa8a -. after .-> n10ycygf
     nwuxa8a -. after .-> ndhwbyt
     nwuxa8a -. after .-> n19q3pg8
-    nopqhf0 -. requires .-> n176bot2
     nopqhf0 -. after .-> n1bwj4wr
-    n10ycygf -. requires .-> n176bot2
     n10ycygf -. after .-> n1bwj4wr
-    n1x0r3ju -. requires .-> n176bot2
     n1x0r3ju -. after .-> n1bwj4wr
-    n6ceey8 -. requires .-> n176bot2
-    n1bwj4wr -. requires .-> n176bot2
-    ndhwbyt -. requires .-> n176bot2
     ndhwbyt -. after .-> n1bwj4wr
     n1pd8dgu -. after .-> n6ceey8
-    n19q3pg8 -. requires .-> n176bot2
     n19q3pg8 -. after .-> n1bwj4wr
     n1xk5nt7 -. after .-> n1bwj4wr
     classDef agent-core fill:#eef1f5,stroke:#9aa7b8,color:#5a6572
