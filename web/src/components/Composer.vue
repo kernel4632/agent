@@ -24,19 +24,17 @@ const action = computed(() => {
   const last = Agent.state.history.at(-1)
   return Agent.state.stopped || last?.role === 'error' ? 'continue' as const : 'idle' as const
 })
-// 换行或折行 → 展开；清空 → 收起；展开后不回算，否则变宽又判成一行。
 function auto({ expanded }: { expanded: boolean }) {
   const element = textarea.value
   if (!element || composing.value) return null
   if (expanded) return element.value === '' && !files.value.length ? false : null
   return element.value.includes('\n') || element.scrollHeight > 40 || files.value.length > 0 ? true : null
 }
-// 清空时保留高度补间（正文少掉的行平滑收起）；打字途中撤掉，宽度一变就放弃补间。
+// 清空时保留高度补间（正文少掉的行平滑收起），打字途中撤掉；附件增删后补测一拍，让展开态重算。
 watch(draft, value => {
   textarea.value?.closest('.composer__editor')?.toggleAttribute('data-morph-reflow', value === '' && !files.value.length)
   if (!composing.value) morph.value?.measure()
 }, { flush: 'sync' })
-// 附件增减后补测一拍：条数变了高度就变，展开态要跟着重算。
 watch(files, () => nextTick(() => morph.value?.measure()), { deep: true })
 function add(list: FileList | File[] | null | undefined) {
   files.value.push(...Array.from(list ?? []))
@@ -73,7 +71,7 @@ function enter(event: KeyboardEvent) {
     </div>
     <div class="composer__actions">
       <KimaMenu class="composer__plus" :items="menuItems" icon-only label="上传文件" placement="top-start" @select="picker?.click()">
-        <template #trigger><Icon :icon="Upload04Icon" :size="18" /></template>
+        <template #trigger><span aria-hidden="true">+</span></template>
       </KimaMenu>
       <KimaButton class="composer__send" icon-only :disabled="action === 'idle'" :label="states[action][0]" @click="submit">
         <Icon :icon="states[action][1]" :size="18" />
@@ -134,6 +132,8 @@ function enter(event: KeyboardEvent) {
   min-height: 0;
   border-radius: var(--kima-radius-full);
   background: var(--kima-color-layer-3);
+  font-size: var(--kima-font-size-title-medium);
+  line-height: 1;
   pointer-events: auto;
 }
 .composer__send {
