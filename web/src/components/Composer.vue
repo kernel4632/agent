@@ -221,25 +221,27 @@ const labels: Record<string, string> = { stop: '停止', send: '发送', continu
 </template>
 
 <style scoped>
-/* === 结构与两态布局：官方 composer.vue 逐字移植（SCSS 摊平），类名去掉 morph-demo 外壳 ===
- * 官方把 KimaMorph 根节点当输入岛（border + 底色在根上）；拖拽高亮是本项目业务。 */
+/* === 输入岛与两态布局：官方 composer.vue 逐字移植（SCSS 摊平，类名去掉 morph-demo 外壳）。
+ * 官方把 KimaMorph 根节点当输入岛：边框、底色、字体全走 kima 的输入令牌，聚焦是边框加深不是底色变化。
+ * 本项目业务只有三处：is-dragging 拖拽边框高亮、附件条、发送钮尺寸。 === */
 .composer__island {
   --composer-gap: var(--kima-space-2);
-  --composer-padding: 12px;
-  --composer-line: 24px;
-  --composer-row: 40px;
+  --composer-padding: var(--kima-space-3);
+  --composer-line: var(--kima-line-height-compact);
+  --composer-row: var(--kima-control-height-xl);
   --composer-spring: var(--kima-spring-spatial-m3-close);
-
-  max-width: 100%;
-  min-width: 0;
-  padding: var(--composer-padding);
-  border-radius: 29px;
-  background: var(--soft);
   --kima-morph-spring: var(--composer-spring);
+
+  padding: var(--composer-padding);
+  border: var(--kima-outline-width) solid var(--kima-color-input-border);
+  border-radius: var(--kima-radius-island);
+  background: var(--kima-color-layer-2);
+  color: var(--kima-color-on-surface);
+  font-family: var(--kima-font-family);
 }
 
-.composer__island:focus-within { background: var(--soft-strong); }
-.composer__island.is-dragging { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.composer__island:focus-within { border-color: var(--kima-color-input-border-focus); }
+.composer__island.is-dragging { border-color: var(--accent); }   /* 本项目业务：文件拖到框上时边框亮强调色 */
 
 /* 根节点就是输入岛：内衬里留出操作行的位置，展开时底部让位。
  * 高度 = 正文实际高度（增长瞬时跟随）+ 底部内衬补间；宽度与模式位移共用同一颗弹簧。
@@ -248,7 +250,7 @@ const labels: Record<string, string> = { stop: '停止', send: '发送', continu
 .composer__island[data-morph-ready] {
   transition:
     padding-block-end var(--kima-morph-spring),
-    background-color .15s ease-out;
+    border-color var(--kima-duration-effects) var(--kima-curve-standard);
 }
 
 .composer__island[data-morph-expanded='true'] {
@@ -300,7 +302,8 @@ const labels: Record<string, string> = { stop: '停止', send: '发送', continu
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 15px;
+  font-size: var(--kima-font-size-chrome);
+  font-weight: var(--kima-font-weight-regular);
   line-height: var(--composer-line);
   field-sizing: content;
   resize: none;
@@ -308,7 +311,7 @@ const labels: Record<string, string> = { stop: '停止', send: '发送', continu
 }
 
 .composer__input::placeholder {
-  color: var(--faint);
+  color: var(--kima-color-on-surface-variant);
   opacity: 1;
 }
 
