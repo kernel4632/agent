@@ -66,7 +66,8 @@ function sort(entries) {
     const degree = new Map()                     // 入度：还差几个上游没排完
     const unlocks = new Map()                    // 上游名 -> 它解锁的下游名列表
     for (const item of entries) if (!bad.has(item.name)) { degree.set(item.name, 0); unlocks.set(item.name, []) }
-    const link = (from, to) => { unlocks.get(to).push(from); degree.set(from, degree.get(from) + 1) }
+    // 建一条「down 等 up」的边：up 排完才轮到 down。
+    const link = (down, up) => { unlocks.get(up).push(down); degree.set(down, degree.get(down) + 1) }
     for (const item of entries) {
         if (bad.has(item.name)) continue
         for (const name of item.manifest.requires ?? []) if (degree.has(name)) link(item.name, name)

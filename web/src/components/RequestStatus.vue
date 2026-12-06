@@ -12,6 +12,7 @@ import Icon from './Icon.vue'
 import { KimaCollapsible, KimaProgress } from '@kernel4632/kima'
 import { AiBrain01Icon, Alert02Icon, ArchiveIcon, ArrowDown02Icon, ArrowUp02Icon, Clock01Icon, Database01Icon, FlashIcon } from '@hugeicons/core-free-icons'
 import type { Step } from '../history'
+import { duration, tokens } from '../format'
 
 const props = defineProps<{ step: Extract<Step, { kind: 'request' }> }>()
 const now = ref(Date.now())
@@ -25,8 +26,7 @@ watch(() => Boolean(props.step.live || props.step.retry), active => {
 }, { immediate: true })
 onBeforeUnmount(() => clearInterval(timer))
 
-const seconds = (ms: number) => ms < 1000 ? `${Math.round(ms)}ms` : `${(ms / 1000).toFixed(1)}s`
-const tokens = (value?: number) => value === undefined ? '无' : value >= 1000 ? `${(value / 1000).toFixed(1).replace(/\.0$/, '')}k` : String(value)
+const seconds = duration
 const errors = computed(() => props.step.errors ?? [])
 const tone = computed(() => props.step.live ? 'live' : props.step.retry ? 'retry' : errors.value.length ? 'failed' : 'done')
 const compact = computed(() => props.step.compact || props.step.live?.compact)

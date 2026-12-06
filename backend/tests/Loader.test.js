@@ -15,7 +15,7 @@ const servers = []
 function folder(root, name, manifest, files = {}) {
     const dir = join(root, name)
     mkdirSync(dir, { recursive: true })
-    writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ name, version: '1.0.0', base: 1, ...manifest }))
+    writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ name, version: '1.0.0', ...manifest }))
     for (const [path, source] of Object.entries(files)) {
         mkdirSync(join(dir, path, '..'), { recursive: true })
         writeFileSync(join(dir, path), source)

@@ -74,6 +74,10 @@ function vuePlugin() {
     }
 }
 
+// 把打包产物里的 import 语句改写成对网页全局 Vue 的解构。三种 import 写法各对应一条替换：
+// 命名导入（含 as 别名）→ const { A, B: C } = __agentVue__；
+// 命名空间导入        → const local = __agentVue__；
+// 默认导入            → const local = __agentVue__.default ?? __agentVue__（vue 的 ESM 有 default，兜底 CommonJS 打包形态）。
 function rewrite(code) {
     const destructure = (names, from) => `const { ${names.split(',').map(part => part.trim()).filter(Boolean).map(part => part.replace(/^(\w+)\s+as\s+(\w+)$/, '$1: $2')).join(', ')} } = ${from};`
     return code

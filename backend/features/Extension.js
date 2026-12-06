@@ -19,6 +19,10 @@ function mark(owner, error) {
     errors.set(owner, String(error))
 }
 
+// 按层重新叠出 target[key]。三种情况，从最外层往里叠：
+// wrap 出来的不是函数（如组件） → 直接替换，不包兜底（组件抛错本来就该显示出来）；
+// 是函数但调用是同步的         → try/catch 包住，抛错记在层主名下并落到下一层（兜底）；
+// 返回的是 Promise             → 拒绝同样记名、同样落到下一层。这样一层扩展坏了，下面照常工作。
 function restack(target, key) {
     const chain = chains.get(target).get(key)
     target[key] = chain.layers.reduce((below, layer) => {
@@ -53,7 +57,7 @@ export const Extension = {
         const table = chains.get(target) ?? new Map()
         chains.set(target, table)
         if (!table.has(key)) table.set(key, { original: target[key], layers: [] })
-        const layer = { owner, wrap }
+        const layer = { owner, wrap }       // 这一层是谁包的、怎么包
         table.get(key).layers.push(layer)
         restack(target, key)
         return track(owner, () => {

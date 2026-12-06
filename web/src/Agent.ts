@@ -135,7 +135,7 @@ export const Agent = {
   async configure(patch: { model?: string; effort?: string }) {
     Object.assign(state, patch)
     const efforts = state.models.find(model => model.id === state.model)?.efforts
-    if (!efforts?.includes(state.effort ?? '')) state.effort = efforts?.[Math.floor(efforts.length / 2)]
+    if (!efforts?.includes(state.effort ?? '')) state.effort = efforts?.[Math.floor(efforts.length / 2)]   // 原强度不在新模型的档位里：落回中间档，不猜高低
     await API.configure({ model: state.model, effort: state.effort })
   },
   connect(id = 'main') {

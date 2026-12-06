@@ -17,7 +17,7 @@ import { API } from './api'
 import { Components, Extension } from './Extension'
 import { installPreferences } from './preferences'
 import { loadDevExtensions } from './dev-extensions'
-import History, { History as Grouping } from './components/History.vue'
+import History, { History as Grouping } from './components/History.vue'   // Grouping：History.group 纯函数，扩展经 shared.History patch 它
 import UserMessage from './components/UserMessage.vue'
 import AssistantMessage from './components/AssistantMessage.vue'
 import CodeBlock from './components/CodeBlock.vue'
@@ -39,13 +39,13 @@ const demo = params.has('demo')
 const dev = params.get('ext')?.split(',').map(name => name.trim()).filter(Boolean)
 const shared: Record<string, unknown> = { Agent, API, History: Grouping, Components }
 if (demo) await import('./demo')
-Agent.push = Extension.dispatch
+Agent.push = Extension.dispatch                          // 后端扩展推送（ctx.push）经 Agent.push 转给各扩展登记的 app.on 监听
 // 读一次界面偏好（主题、圆角、密度、动效、强调色、工具过程展开）；演示模式没有后端，安静地用默认值。
 await installPreferences()
 if (demo) Agent.connect('main')
 if (dev) await loadDevExtensions(dev, shared)        // 开发模式：从源码加载列出的扩展（HMR + Volar）；生产构建里这条分支被树摇掉
 else await Extension.load(shared)
-if (!demo && !shared.shell) Agent.connect('main')
+if (!demo && !shared.shell) Agent.connect('main')       // 没有壳扩展时没人替页面连会话，这里兜底连 main，底栏才有状态可显示
 // kima 组件全部登记成全局组件，扩展前端用 resolveDynamicComponent 按名字取用。
 // 这与 vue 外置同一架构——扩展自己不用 import kima，Bundle 也不需要认识它。
 const app = createApp({ render: () => h(Components.App) })

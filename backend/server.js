@@ -2,6 +2,11 @@
 路由表 + 启动：每条路由一行对应一个业务方法。用 Bun.serve 自带路由，不再引入 HTTP 框架。
 推送通道是 GET SSE：连上先发 snapshot，再推 core / run / 扩展事件。send、compact、stop、configure 只走 POST。
 扩展前端按名字打包后从这里发出去。
+
+调用示例：
+    import { create, wire } from './server.js'
+    wire()                                  // 挂扩展钩子（幂等，重复挂无害；测试和 main 都会调）
+    const server = create({ port: 0 })      // 起服务，返回 Bun.Server
 */
 
 import { Agent } from '@kernel4632/agent-core'
@@ -18,12 +23,21 @@ function json(data, status = 200) {
     return Response.json(data, { status })
 }
 
+// 统一接错：指令抛的错带 status（用户能自己改的，如 400/404/409）就照发原因；
+// 没带的是程序自己的故障，按 500 发。有它在，路由里不再写 try/catch。
 function fail(error) {
     return json({ error: error.message ?? String(error) }, error.status ?? 500)
 }
 
+// 读请求体。没有体（空请求）当 {}；带了体但不是合法 JSON 是用户填错了，明确报 400。
 async function read(request) {
-    try { return await request.json() } catch { return {} }
+    const text = await request.text().catch(() => '')
+    if (!text) return {}
+    try { return JSON.parse(text) } catch {
+        const error = new Error('请求体不是合法 JSON')
+        error.status = 400
+        throw error
+    }
 }
 
 function frame(name, data) {
@@ -49,8 +63,13 @@ async function frontend(name) {
     return new Response(body, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache' } })
 }
 
+// POST 路由共用的一副骨架：接错、包 JSON。每条路由只写自己的业务那一行；send/compact 传 202。
+async function action(handler, status = 200) {
+    try { return json(await handler(), status) } catch (error) { return fail(error) }
+}
+
 export function wire() {
-    Agents.setup({ tools: () => Extension.paths(), mcp: () => Extension.use('mcp')?.tools() ?? [] })
+    Agents.setup({ tools: () => Extension.paths(), mcp: () => Extension.use('mcp')?.tools() ?? [] })   // 幂等：每次 wire 覆盖同一份注入，重复挂无害
     Loader.hook({
         targets: { Agents, Stream, Store, Models, Extension, Loader },
         push: (id, event, data) => Stream.emit(id, event, data),
@@ -72,14 +91,14 @@ export function create(options = {}) {
         idleTimeout: 255,                    // Bun 的单位是秒，255 是上限
         routes: {
             '/api/agent/:id/stream': request => stream(request.params.id, request).catch(fail),
-            '/api/agent/:id/send': { POST: async request => { try { await Agents.send(request.params.id, await read(request)); return json({ ok: true }, 202) } catch (error) { return fail(error) } } },
-            '/api/agent/:id/compact': { POST: async request => { try { await Agents.compact(request.params.id); return json({ ok: true }, 202) } catch (error) { return fail(error) } } },
-            '/api/agent/:id/stop': { POST: async request => { try { return json(await Agents.stop(request.params.id)) } catch (error) { return fail(error) } } },
-            '/api/agent/:id/configure': { POST: async request => { try { return json(await Agents.configure(request.params.id, await read(request))) } catch (error) { return fail(error) } } },
+            '/api/agent/:id/send': { POST: request => action(async () => { await Agents.send(request.params.id, await read(request)); return { ok: true } }, 202) },
+            '/api/agent/:id/compact': { POST: request => action(async () => { await Agents.compact(request.params.id); return { ok: true } }, 202) },
+            '/api/agent/:id/stop': { POST: request => action(() => Agents.stop(request.params.id)) },
+            '/api/agent/:id/configure': { POST: request => action(() => Agents.configure(request.params.id, read(request))) },
             '/api/extensions': () => json(Loader.entries()),
             '/api/extensions/inspect': () => json(Loader.inspect()),
             '/api/extensions/:name/frontend.js': request => frontend(request.params.name).catch(fail),
-            '/api/op/:name': { POST: async request => { try { return json(await Extension.invoke(request.params.name, await read(request))) } catch (error) { return fail(error) } } },
+            '/api/op/:name': { POST: request => action(() => Extension.invoke(request.params.name, read(request))) },
         },
     })
 }

@@ -32,7 +32,8 @@ const chains = new Map<object, Map<string, { original: any; layers: Layer[] }>>(
 const undo = new Map<string, (() => void)[]>()
 const listeners = new Map<string, Set<(data: unknown) => void>>()
 
-// 按层重新叠出 target[key]：函数每层外面加兜底，组件直接替换。
+// 按层重新叠出 target[key]：函数每层外面加兜底（同步抛错或 Promise 拒绝都记在层主名下、落到下一层），
+// 组件（非函数）直接替换。与后端 features/Extension.js 的 restack 同构，两边的注释保持一致。
 function stack(target: any, key: string) {
   const chain = chains.get(target)!.get(key)!
   target[key] = chain.layers.reduce((below, layer) => {

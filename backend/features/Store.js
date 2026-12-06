@@ -73,7 +73,7 @@ export const Store = {
     },
 
     // 合并写入 meta.json，并更新 updatedAt。
-    // 和历史写入同一条队列，两次 touch 不会互相覆盖对方的字段。
+    // meta 自己一条队列（meta:<id>），与历史写入互不干扰；两次 touch 串行，不会互相覆盖对方的字段。
     touch(id, patch) {
         return enqueue(`meta:${id}`, async () => {
             await Store.ensure(id)

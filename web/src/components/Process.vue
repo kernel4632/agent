@@ -13,6 +13,7 @@ import { KimaCollapsible } from '@kernel4632/kima'
 import { ArrowRight01Icon, CancelCircleIcon, Clock01Icon, Idea01Icon, Wrench01Icon } from '@hugeicons/core-free-icons'
 import { Components } from '../Extension'
 import { preferences } from '../preferences'
+import { duration } from '../format'
 import type { Step } from '../history'
 
 const props = defineProps<{ steps: Step[]; live: boolean }>()
@@ -31,10 +32,7 @@ const doing = computed(() => {
   return { writing: `正在写 ${step.name} 调用`, waiting: `准备运行 ${step.name}`, running: `正在运行 ${step.name}` }[step.state as 'writing']
 })
 // 结束后：这段过程里所有请求的耗时之和。
-const time = computed(() => {
-  const ms = props.steps.reduce((sum, step) => sum + (step.kind === 'request' ? step.request?.duration ?? 0 : 0), 0)
-  return ms < 60000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.floor(ms / 60000)}m${Math.round(ms % 60000 / 1000)}s`
-})
+const time = computed(() => duration(props.steps.reduce((sum, step) => sum + (step.kind === 'request' ? step.request?.duration ?? 0 : 0), 0)))
 </script>
 
 <template>

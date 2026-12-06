@@ -11,6 +11,7 @@ import Icon from './Icon.vue'
 import { KimaButton, KimaBadge, KimaMorph, KimaProgress } from '@kernel4632/kima'
 import { ArrowDown01Icon, ArrowDown02Icon, ArrowUp02Icon, Database01Icon, Idea01Icon, Tick02Icon } from '@hugeicons/core-free-icons'
 import { Agent } from '../Agent'
+import { duration, tokens } from '../format'
 
 // 旧版是二选一的面板状态：'model' | 'context' | null，互斥由它保证。
 const panel = ref<'model' | 'context' | null>(null)
@@ -26,7 +27,6 @@ const models = computed(() => {
     return !item.off || item.id === Agent.state.model
   })
 })
-const tokens = (value?: number) => value === undefined ? '无' : value >= 1e6 ? `${(value / 1e6).toFixed(1).replace(/\.0$/, '')}M` : value >= 1000 ? `${(value / 1000).toFixed(1).replace(/\.0$/, '')}k` : String(value)
 
 const requests = computed(() => Agent.state.history.flatMap(message => 'request' in message && message.role !== 'error' && message.request ? [message.request as RequestRecord] : []))
 const total = computed(() => {
@@ -61,7 +61,8 @@ function compact() { panel.value = null; Agent.compact() }
     <!-- 左侧触发钮：模型名 + 强度徽章 + 展开箭头，旧版同款胶囊。 -->
     <KimaButton variant="tonal" class="stats__model" :class="{ 'is-open': panel === 'model' }"
       :aria-expanded="panel === 'model'" title="模型与思考强度" @click="panel = panel === 'model' ? null : 'model'">
-      <span class="stats__name" :title="model?.name ?? Agent.state.model">{{ model?.name ?? Agent.state.model }}</span>      <KimaBadge v-if="Agent.state.effort && model?.efforts" variant="neutral" title="思考强度">
+      <span class="stats__name" :title="model?.name ?? Agent.state.model">{{ model?.name ?? Agent.state.model }}</span>
+      <KimaBadge v-if="Agent.state.effort && model?.efforts" variant="neutral" title="思考强度">
         <template #leading><Icon :icon="Idea01Icon" :size="12" /></template>
         {{ efforts[Agent.state.effort] ?? Agent.state.effort }}
       </KimaBadge>
@@ -80,7 +81,8 @@ function compact() { panel.value = null; Agent.compact() }
     </KimaButton>
 
     <!-- 两个面板共用一棵节点树：Morph 的显隐通道让它们从底栏上方丝滑展开。 -->
-    <KimaMorph class="stats__panels" :expanded="panel !== null" :data-morph-active="panel ?? undefined" label="底栏面板">      <div class="stats__panel stats__panel--left" :inert="panel !== 'model' || undefined" data-morph-when="expanded" data-morph-hidden="block" role="menu">
+    <KimaMorph class="stats__panels" :expanded="panel !== null" :data-morph-active="panel ?? undefined" label="底栏面板">
+      <div class="stats__panel stats__panel--left" :inert="panel !== 'model' || undefined" data-morph-when="expanded" data-morph-hidden="block" role="menu">
         <KimaButton v-for="item in models" :key="item.id" variant="standard" class="stats__option"
           role="menuitemradio" :aria-checked="item.id === Agent.state.model" @click="choose(item.id)">
           <span>{{ item.name }}</span>

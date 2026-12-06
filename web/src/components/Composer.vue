@@ -133,7 +133,7 @@ function submit() {
 function enter(event: KeyboardEvent) {
   if (event.isComposing || event.shiftKey) return // 输入法选字或 Shift+Enter 换行，不发送
   event.preventDefault()
-  if (action.value !== 'stop') submit()
+  if (action.value !== 'stop') submit()           // Enter 只管发送和继续；停止留给鼠标点，防误触
 }
 
 // --- 页面打开与关闭 ---

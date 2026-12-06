@@ -44,9 +44,11 @@ export type Push = (name: string, data: any) => void
 let current = ''
 const base = (id: string, path: string) => `/api/agent/${id}${path}`
 
+// 请求失败时把后端 { error } 里的原因原样抛出——界面要显示「未配置模型」这种人说的话，
+// 不是 "send 400" 这种只有程序听得懂的话。响应不是 JSON 时退回路径 + 状态码。
 async function post<T>(path: string, body: unknown = {}): Promise<T> {
   const response = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
-  if (!response.ok) throw new Error(`${path} ${response.status}`)
+  if (!response.ok) throw new Error((await response.json().catch(() => null) as { error?: string } | null)?.error ?? `${path} ${response.status}`)
   return response.json() as Promise<T>
 }
 

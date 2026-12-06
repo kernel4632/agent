@@ -8,12 +8,12 @@
 import { Extension, Loaded } from './Extension'
 
 export async function loadDevExtensions(dev: string[], shared: Record<string, unknown>) {
-    if (import.meta.env.PROD) return
-    // import.meta.glob：vite 静态扫出每个内置扩展的前端入口，键是相对于本文件的路径。
-    const sources = import.meta.glob<{ default: (app: any) => unknown }>('../../extensions/*/frontend/index.js')
-    for (const name of dev) {
-        const source = sources[`../../extensions/${name}/frontend/index.js`]
-        if (source) await Extension.run(name, shared, source)
-        else Loaded.push({ name, patched: [], error: `没有 ${name} 的前端入口（开发模式只认内置扩展）` })
-    }
+  if (import.meta.env.PROD) return
+  // import.meta.glob：vite 静态扫出每个内置扩展的前端入口，键是相对于本文件的路径。
+  const sources = import.meta.glob<{ default: (app: any) => unknown }>('../../extensions/*/frontend/index.js')
+  for (const name of dev) {
+    const source = sources[`../../extensions/${name}/frontend/index.js`]
+    if (source) await Extension.run(name, shared, source)
+    else Loaded.push({ name, patched: [], error: `没有 ${name} 的前端入口（开发模式只认内置扩展）` })
+  }
 }
