@@ -1,6 +1,9 @@
 <!--
 对话页：上面是可滚动的消息，下方是随内容增高的输入区；扩展可在 App 外加顶栏。
 滚动跟随到底；用户往上翻就脱离，再发送时恢复。全局配色和字体也在这里。
+界面偏好（config.appearance）由 web/src/preferences.ts 映射成 <html data-appearance-*> 属性和内联变量：
+data-appearance-scheme 决定深浅色（不再只跟系统走），-radius 覆盖 kima 的圆角 token，
+-density 调消息间距，-motion 缩短过渡，-focus 加粗键盘焦点。默认值对应各属性缺席时的原样。
 调用示例：<component :is="Components.App" />
 -->
 <script setup lang="ts">
@@ -90,10 +93,33 @@ onBeforeUnmount(() => resize?.disconnect())
   --md-link: #0b6fdc; --md-code: #1d8048; --md-quote: #d9b26a;
   --md-keyword: #a626a4; --md-function: #2f62c8; --md-string: #3a8433; --md-number: #b35c00;
   --md-type: #9a6700; --md-variable: #c43b48; --md-operator: #0f7f8c; --md-comment: #8c8a85;
+  /* 消息流和界面的间距；密度偏好只改这一个变量，History 的 gap 读它。 */
+  --density-gap: 20px;
+  /* 卡片和面板的圆角；圆角偏好把它换成 12px / 20px / 26px。 */
+  --card-radius: 20px;
   color-scheme: light;
 }
+/* 偏好选深色时，不再看系统；属性由 preferences.ts 写。 */
+:root[data-appearance-scheme='dark'] {
+  /* kima 的深浅色靠这一对开关变量切换（var(开关, 值) 的拼接写法）；
+     系统是浅色时手动选深色，必须把它们一起翻过来，否则 kima 的文字仍是深色、在深底上看不清。 */
+  --lightningcss-light: ; --lightningcss-dark: initial;
+  --bg: #1e1d1d; --surface: #191919; --pane: #282726; --bubble: #282726;
+  --soft: rgba(255, 255, 255, .06); --soft-strong: rgba(255, 255, 255, .08); --soft-hover: rgba(255, 255, 255, .12); --hover: rgba(255, 255, 255, .06);
+  --line: #383836; --line-soft: rgba(255, 255, 255, .06); --line-strong: #5f5e59;
+  --text: #e6e5e3; --muted: rgba(230, 229, 227, .65); --faint: rgba(229, 229, 227, .47); --ghost: rgba(232, 232, 225, .13);
+  --primary: #e6e5e3; --on-primary: #1e1d1d; --on-accent: #1e1d1d; --accent-hover: #399bff;
+  --warn: #ff9800; --success: #00c972;
+  --md-heading: #f2a65a; --md-strong: #f2a65a; --md-em: #e3c47f; --md-list: #c98a4a;
+  --md-link: #5aa9ff; --md-code: #7fd39b; --md-quote: #8a6d3b;
+  --md-keyword: #c792ea; --md-function: #82aaff; --md-string: #a8d68a; --md-number: #f2a65a;
+  --md-type: #e5c07b; --md-variable: #f07c87; --md-operator: #67c6d0; --md-comment: #7d7b77;
+  color-scheme: dark;
+}
+/* 没有偏好时跟随系统（preferences.ts 启动时会先写 light / dark，这里讨好手动改配置和演示模式）。 */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-appearance-scheme]) {
+    --lightningcss-light: ; --lightningcss-dark: initial;
     --bg: #1e1d1d; --surface: #191919; --pane: #282726; --bubble: #282726;
     --soft: rgba(255, 255, 255, .06); --soft-strong: rgba(255, 255, 255, .08); --soft-hover: rgba(255, 255, 255, .12); --hover: rgba(255, 255, 255, .06);
     --line: #383836; --line-soft: rgba(255, 255, 255, .06); --line-strong: #5f5e59;
@@ -107,10 +133,36 @@ onBeforeUnmount(() => resize?.disconnect())
     color-scheme: dark;
   }
 }
+/* 圆角偏好：直接换 kima 的圆角 token，面板、卡片、输入框和控件跟着变。 */
+:root[data-appearance-radius='compact'] {
+  --card-radius: 12px;
+  --kima-radius-control: 4px; --kima-radius-md: 4px; --kima-radius-m: 4px; --kima-radius-lg: 6px; --kima-radius-l: 6px;
+  --kima-radius-panel: 8px; --kima-radius-card: 8px; --kima-radius-alert: 8px; --kima-radius-overlay: 10px; --kima-radius-island: 12px;
+}
+:root[data-appearance-radius='round'] {
+  --card-radius: 26px;
+  --kima-radius-control: 16px; --kima-radius-md: 12px; --kima-radius-m: 12px; --kima-radius-lg: 18px; --kima-radius-l: 18px;
+  --kima-radius-panel: 24px; --kima-radius-card: 26px; --kima-radius-alert: 20px; --kima-radius-overlay: 28px; --kima-radius-island: 28px;
+}
+/* 密度偏好只改消息流和输入区的间距。 */
+:root[data-appearance-density='compact'] { --density-gap: 12px; }
+:root[data-appearance-density='comfortable'] { --density-gap: 28px; }
+/* 动效偏好：去掉装饰性过渡和动画，保留 kima 自己的状态反馈下限。 */
+:root[data-appearance-motion='reduced'] *, :root[data-appearance-motion='reduced'] *::before, :root[data-appearance-motion='reduced'] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+/* 偏好选浅色时同理：系统是深色也要把 kima 的开关翻回浅色档。 */
+:root[data-appearance-scheme='light'] {
+  --lightningcss-light: initial; --lightningcss-dark: ;
+}
 * { box-sizing: border-box; }
 html, body, #app { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif; font-size: 15px; -webkit-font-smoothing: antialiased; }
 button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* 增强键盘焦点：轮廓加粗、离元素更远，颜色始终用强调色。 */
+:root[data-appearance-focus='strong'] :focus-visible { outline: 3px solid var(--accent) !important; outline-offset: 3px !important; }
 /* 触摸和鼠标同一套设计：视觉要小的按钮加 .hit，透明外扩 6px，把可点区域补到 ≥40px，外观不变。
    宿主自己的圆钮已换 kima（自带 state layer），这条留给扩展的小圆钮用。 */
 .hit { position: relative; }

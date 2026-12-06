@@ -1,0 +1,12 @@
+{
+  "name": "conversation",
+  "version": "0.1.0",
+  "base": 1,
+  "requires": [
+    "shell"
+  ],
+  "after": [
+    "settings"
+  ],
+  "description": "对话阅读偏好：工具过程是否随执行自动展开、结束后自动收起，存在 config.appearance.autoExpandTools"
+}

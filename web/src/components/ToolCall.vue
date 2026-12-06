@@ -1,6 +1,7 @@
 <!--
 一次工具调用：模型一开始写调用就出现并展开，参数边写边长；放行后运行，实时输出在框里往下滚；
 结束后收成一行（状态图标、名字、参数摘要），点开再看参数、输出和结果。失败自动展开；用户手动操作优先。
+初始展开读界面偏好 appearance.autoExpandTools（preferences 镜像）：关掉后只有失败的那一步自动展开。
 内容区可被扩展按工具名替换：ToolViews[toolName] 收到同一个 step。
 折叠交给 KimaCollapsible（aria 展开 / 收起、收起后内容 inert），头部行是它的 trigger 插槽。
 调用示例：<component :is="Components.ToolCall" :step="step" />
@@ -11,12 +12,14 @@ import Icon from './Icon.vue'
 import { KimaCollapsible, KimaProgress } from '@kernel4632/kima'
 import { ArrowRight01Icon, BlockedIcon, CancelCircleIcon, Clock01Icon, MinusSignCircleIcon, PencilEdit01Icon, Tick02Icon } from '@hugeicons/core-free-icons'
 import { ToolViews } from '../Extension'
+import { preferences } from '../preferences'
 import type { Step } from '../history'
 
 const props = defineProps<{ step: Extract<Step, { kind: 'tool' }> }>()
 const manual = ref<boolean | null>(null)
 const live = computed(() => ['writing', 'waiting', 'running'].includes(props.step.state))
-const open = computed(() => manual.value ?? (live.value || props.step.state === 'failed'))
+// 自动：进行中和失败展开；关掉自动后只留失败那一种，其余等用户点开。
+const open = computed(() => manual.value ?? ((preferences.autoExpandTools && live.value) || props.step.state === 'failed'))
 const icons = { writing: PencilEdit01Icon, waiting: Clock01Icon, done: Tick02Icon, failed: CancelCircleIcon, denied: BlockedIcon, cancelled: MinusSignCircleIcon }
 const meanings = { writing: '模型正在写调用参数', waiting: '调用已写完，等待运行', running: '运行中', done: '完成', failed: '失败', denied: '已拒绝', cancelled: '已取消' }
 

@@ -127,11 +127,12 @@ function render(direction, entries, groups) {
 }
 
 // ---------- 图一：宏观（五个架构层各一个 subgraph；层内排列、层间连线）----------
+// 标题里的「内置 N 个」不写死数字：扩展增减时图不用跟着改。
 const macro = render('TD', ['external:vue', 'external:@hugeicons', 'external:markstream-vue', 'external:highlight.js'], [
     { title: 'agent-core（npm，唯一循环）', entries: ['external:@kernel4632/agent-core'] },
     { title: 'backend —— Bun.serve 宿主', entries: ['backend/server.js', 'backend/features/'] },
-    { title: 'web —— Vue3 宿主', entries: ['web/src/api.ts', 'web/src/Agent.ts', 'web/src/Extension.ts', 'web/src/main.ts', 'web/src/App.vue'] },
-    { title: 'extensions —— 内置九个（后端）', entries: ['ext-backends'] },
+    { title: 'web —— Vue3 宿主', entries: ['web/src/api.ts', 'web/src/Agent.ts', 'web/src/Extension.ts', 'web/src/preferences.ts', 'web/src/main.ts', 'web/src/App.vue'] },
+    { title: 'extensions —— 内置扩展（后端）', entries: ['ext-backends'] },
 ])
 
 // ---------- 图二：backend 九条 API 链路 ----------
@@ -192,7 +193,7 @@ ${webDoc}
 ## 四、extensions：宿主接口 ⇄ 内置扩展
 
 左组是扩展的全部接入点：后端 \`ctx = Extension.scope\`（patch 链 / 登记表），前端 \`app\`（\`web/src/Extension.ts\`）。
-右组九个扩展；**虚线 requires/after = manifest 拓扑**（后加载的可以依赖先加载的）、**patch = 扩展改写宿主方法**、
+右组是全部内置扩展；**虚线 requires/after = manifest 拓扑**（后加载的可以依赖先加载的）、**patch = 扩展改写宿主方法**、
 **登记工具/动作 = ctx.tool / ctx.op**。哪个扩展包住了哪个方法，看它发出的虚线指向谁。
 
 \`\`\`mermaid

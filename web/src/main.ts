@@ -1,9 +1,10 @@
 /*
-启动：登记组件表 → （演示模式换数据源）→ 连上推送通道 → 加载扩展 → 挂 App。
+启动：登记组件表 → （演示模式换数据源）→ 读界面偏好 → 连上推送通道 → 加载扩展 → 挂 App。
 组件只从组件表里取，所以登记必须在挂载前；扩展加载在登记之后，它们改的是登记好的表项。
 地址带 ?demo 时用本地回放代替后端（demo.ts），接真后端时删掉那一行即可。
 扩展前端把 Vue 留成外部引用，这里放到全局，打包后的脚本用 globalThis.__agentVue__ 取。
 Icon 也进组件表：扩展从 @hugeicons/core-free-icons 取图标数据，再用 app.shared.Components.Icon 画，线宽和对话页一致。
+界面偏好（config.appearance）在挂载前先取一次，避免先用默认主题再闪一下；数据流见 preferences.ts。
 */
 
 import * as Vue from 'vue'
@@ -14,6 +15,7 @@ import App from './App.vue'
 import { Agent } from './Agent'
 import { API } from './api'
 import { Components, Extension } from './Extension'
+import { installPreferences } from './preferences'
 import { loadDevExtensions } from './dev-extensions'
 import { loadDevExtensions as loadDevExtensionsProd } from './dev-extensions.prod'
 import History, { History as Grouping } from './components/History.vue'
@@ -39,6 +41,8 @@ const dev = params.get('ext')?.split(',').map(name => name.trim()).filter(Boolea
 const shared: Record<string, unknown> = { Agent, API, History: Grouping, Components }
 if (demo) await import('./demo')
 Agent.push = Extension.dispatch
+// 读一次界面偏好（主题、圆角、密度、动效、强调色、工具过程展开）；演示模式没有后端，安静地用默认值。
+await installPreferences()
 if (demo) Agent.connect('main')
 if (dev) {
   // 开发模式：从源码加载列出的扩展（HMR + Volar）；生产构建走空实现，扩展源码不进产物。

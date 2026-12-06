@@ -3,6 +3,7 @@
 里面有东西正在流式或运行时整段展开；全部结束后收成一行图标概括（用时、思考几段、几个工具）；
 有失败的工具就保持展开；用户手动点过以用户为准。只有一条请求时不折叠，直接显示那条 RequestStatus。
 折叠骨架交给 KimaCollapsible，收起 / 展开的动画（含流式内容长高的中途补间）也归它。
+初始展开读界面偏好 appearance.autoExpandTools（preferences 镜像）：关掉后全程收起，等你点开；没有配置时保持自动。
 调用示例：<component :is="Components.Process" :steps="steps" :live="true" />
 -->
 <script setup lang="ts">
@@ -11,13 +12,15 @@ import Icon from './Icon.vue'
 import { KimaCollapsible } from '@kernel4632/kima'
 import { ArrowRight01Icon, CancelCircleIcon, Clock01Icon, Idea01Icon, Wrench01Icon } from '@hugeicons/core-free-icons'
 import { Components } from '../Extension'
+import { preferences } from '../preferences'
 import type { Step } from '../history'
 
 const props = defineProps<{ steps: Step[]; live: boolean }>()
 const manual = ref<boolean | null>(null)
 const count = (kind: Step['kind'], state?: string) => props.steps.filter(step => step.kind === kind && (!state || (step.kind === 'tool' && step.state === state))).length
 const failed = computed(() => count('tool', 'failed'))
-const open = computed(() => manual.value ?? (props.live || failed.value > 0))
+// 自动：进行中或失败保持展开；关掉自动后初始收起，只有用户自己点开。
+const open = computed(() => manual.value ?? ((preferences.autoExpandTools && props.live) || failed.value > 0))
 const single = computed(() => props.steps.length === 1 && props.steps[0]!.kind === 'request')
 
 // 进行中：一句话说正在做什么（这是事实，不是猜测：取最后一个仍在进行的步骤）。

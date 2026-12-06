@@ -29,13 +29,19 @@ graph TD
     naobem8["<b>api</b><br/>connect()"]:::web
     n14sdej9["<b>Agent</b><br/>stop() configure()<br/>connect()"]:::web
     n1qcy0uz["<b>Extension</b><br/>Components()<br/>dispatch() register()<br/>load() run() Loaded()<br/>Panels() PlusMenu() +2"]:::web
+    n7chdsy["<b>preferences</b><br/>apply()<br/>installPreferences()<br/>preferences()"]:::web
     n2s7pfr["<b>main</b>"]:::web
     n3f77po["<b>App</b>"]:::webui
     end
-    subgraph g3["extensions —— 内置九个（后端）"]
+    subgraph g3["extensions —— 内置扩展（后端）"]
+    ng2m20q["<b>appearance/backend</b>"]:::ext
+    n1ui9b3r["<b>context/backend</b>"]:::ext
+    nx3xzjv["<b>conversation/backend</b>"]:::ext
+    nbht6lw["<b>data/backend</b>"]:::ext
     nwuxa8a["<b>guide/backend</b>"]:::ext
     nopqhf0["<b>mcp/backend</b>"]:::ext
     n10ycygf["<b>permission/backend</b>"]:::ext
+    n1x0r3ju["<b>prompt/backend</b>"]:::ext
     n6ceey8["<b>session/backend</b>"]:::ext
     n1bwj4wr["<b>settings/backend</b>"]:::ext
     n176bot2["<b>shell/backend</b>"]:::ext
@@ -71,14 +77,25 @@ graph TD
     n1qcy0uz --> ne4psym
     n1qcy0uz --> naobem8
     n2s7pfr --> ne4psym
+    n7chdsy --> ne4psym
+    n7chdsy --> naobem8
+    ng2m20q -. patch Store .-> n4hgrwm
+    n1ui9b3r -. patch Store .-> n4hgrwm
+    nx3xzjv -. patch Store .-> n4hgrwm
     nwuxa8a -. patch Agents .-> nbxek49
     n10ycygf -. patch Agents .-> nbxek49
+    n1x0r3ju -. patch Store .-> n4hgrwm
     ndhwbyt -. patch Agents .-> nbxek49
     n1pd8dgu -. patch Agents .-> nbxek49
     n19q3pg8 -. patch Agents .-> nbxek49
     ndhwbyt -. 登记工具 .-> nbxek49
     n19q3pg8 -. 登记工具 .-> nbxek49
     n1xk5nt7 -. 登记工具 .-> nbxek49
+    ng2m20q -.-> n1bwj4wr
+    n1ui9b3r -.-> n1bwj4wr
+    nx3xzjv -.-> n1bwj4wr
+    nbht6lw -.-> n1bwj4wr
+    n1x0r3ju -.-> n1bwj4wr
     n1pd8dgu -.-> n6ceey8
     nhqebqq -. 注入 tools .-> n1gcjvhk
     nhqebqq -. 注入 targets .-> n1r47d4k
@@ -86,6 +103,14 @@ graph TD
     nhqebqq ==> nytphuv
     nhqebqq ==> n1gcjvhk
     naobem8 == REST + SSE ==> nhqebqq
+    ng2m20q -. requires .-> n176bot2
+    ng2m20q -. after .-> n1bwj4wr
+    n1ui9b3r -. requires .-> n176bot2
+    n1ui9b3r -. after .-> n1bwj4wr
+    nx3xzjv -. requires .-> n176bot2
+    nx3xzjv -. after .-> n1bwj4wr
+    nbht6lw -. requires .-> n176bot2
+    nbht6lw -. after .-> n1bwj4wr
     nwuxa8a -. after .-> n10ycygf
     nwuxa8a -. after .-> ndhwbyt
     nwuxa8a -. after .-> n19q3pg8
@@ -93,6 +118,8 @@ graph TD
     nopqhf0 -. after .-> n1bwj4wr
     n10ycygf -. requires .-> n176bot2
     n10ycygf -. after .-> n1bwj4wr
+    n1x0r3ju -. requires .-> n176bot2
+    n1x0r3ju -. after .-> n1bwj4wr
     n6ceey8 -. requires .-> n176bot2
     n1bwj4wr -. requires .-> n176bot2
     ndhwbyt -. requires .-> n176bot2
@@ -101,7 +128,7 @@ graph TD
     n19q3pg8 -. requires .-> n176bot2
     n19q3pg8 -. after .-> n1bwj4wr
     n1xk5nt7 -. after .-> n1bwj4wr
-    n2s7pfr == 装配 4 个组件表项 ==> n1qcy0uz
+    n2s7pfr == 装配 5 个组件表项 ==> n1qcy0uz
     classDef agent-core fill:#eef1f5,stroke:#9aa7b8,color:#5a6572
     classDef backend fill:#e8f0fe,stroke:#7a9bd4,color:#2c4a7c
     classDef store fill:#d8e7fa,stroke:#5a86c4,color:#1d3c6e
@@ -365,7 +392,7 @@ graph LR
 ## 四、extensions：宿主接口 ⇄ 内置扩展
 
 左组是扩展的全部接入点：后端 `ctx = Extension.scope`（patch 链 / 登记表），前端 `app`（`web/src/Extension.ts`）。
-右组九个扩展；**虚线 requires/after = manifest 拓扑**（后加载的可以依赖先加载的）、**patch = 扩展改写宿主方法**、
+右组是全部内置扩展；**虚线 requires/after = manifest 拓扑**（后加载的可以依赖先加载的）、**patch = 扩展改写宿主方法**、
 **登记工具/动作 = ctx.tool / ctx.op**。哪个扩展包住了哪个方法，看它发出的虚线指向谁。
 
 ```mermaid
@@ -377,9 +404,14 @@ graph TD
     n1qcy0uz["<b>Extension</b><br/>Components()<br/>dispatch() register()<br/>load() run() Loaded()<br/>Panels() PlusMenu() +2"]:::web
     end
     subgraph g1["内置扩展（后端 backend.js；前端入口由 Loader 打包）"]
+    ng2m20q["<b>appearance/backend</b>"]:::ext
+    n1ui9b3r["<b>context/backend</b>"]:::ext
+    nx3xzjv["<b>conversation/backend</b>"]:::ext
+    nbht6lw["<b>data/backend</b>"]:::ext
     nwuxa8a["<b>guide/backend</b>"]:::ext
     nopqhf0["<b>mcp/backend</b>"]:::ext
     n10ycygf["<b>permission/backend</b>"]:::ext
+    n1x0r3ju["<b>prompt/backend</b>"]:::ext
     n6ceey8["<b>session/backend</b>"]:::ext
     n1bwj4wr["<b>settings/backend</b>"]:::ext
     n176bot2["<b>shell/backend</b>"]:::ext
@@ -389,15 +421,32 @@ graph TD
     n1xk5nt7["<b>tools/backend</b>"]:::ext
     end
     nbxek49 --> n4hgrwm
+    ng2m20q -. patch Store .-> n4hgrwm
+    n1ui9b3r -. patch Store .-> n4hgrwm
+    nx3xzjv -. patch Store .-> n4hgrwm
     nwuxa8a -. patch Agents .-> nbxek49
     n10ycygf -. patch Agents .-> nbxek49
+    n1x0r3ju -. patch Store .-> n4hgrwm
     ndhwbyt -. patch Agents .-> nbxek49
     n1pd8dgu -. patch Agents .-> nbxek49
     n19q3pg8 -. patch Agents .-> nbxek49
     ndhwbyt -. 登记工具 .-> nbxek49
     n19q3pg8 -. 登记工具 .-> nbxek49
     n1xk5nt7 -. 登记工具 .-> nbxek49
+    ng2m20q -.-> n1bwj4wr
+    n1ui9b3r -.-> n1bwj4wr
+    nx3xzjv -.-> n1bwj4wr
+    nbht6lw -.-> n1bwj4wr
+    n1x0r3ju -.-> n1bwj4wr
     n1pd8dgu -.-> n6ceey8
+    ng2m20q -. requires .-> n176bot2
+    ng2m20q -. after .-> n1bwj4wr
+    n1ui9b3r -. requires .-> n176bot2
+    n1ui9b3r -. after .-> n1bwj4wr
+    nx3xzjv -. requires .-> n176bot2
+    nx3xzjv -. after .-> n1bwj4wr
+    nbht6lw -. requires .-> n176bot2
+    nbht6lw -. after .-> n1bwj4wr
     nwuxa8a -. after .-> n10ycygf
     nwuxa8a -. after .-> ndhwbyt
     nwuxa8a -. after .-> n19q3pg8
@@ -405,6 +454,8 @@ graph TD
     nopqhf0 -. after .-> n1bwj4wr
     n10ycygf -. requires .-> n176bot2
     n10ycygf -. after .-> n1bwj4wr
+    n1x0r3ju -. requires .-> n176bot2
+    n1x0r3ju -. after .-> n1bwj4wr
     n6ceey8 -. requires .-> n176bot2
     n1bwj4wr -. requires .-> n176bot2
     ndhwbyt -. requires .-> n176bot2

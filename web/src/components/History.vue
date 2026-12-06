@@ -35,5 +35,5 @@ const lastError = computed(() => items.value.findLast(item => item.kind === 'err
 </template>
 
 <style scoped>
-.history { display: flex; flex-direction: column; gap: 20px; }
+.history { display: flex; flex-direction: column; gap: var(--density-gap, 20px); }
 </style>
