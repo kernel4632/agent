@@ -11,7 +11,21 @@ send / compact / stop / configure 都是普通 POST，不再从响应体读流�
 
 import type { Event, Input, Message } from '@kernel4632/agent-core'
 
-export interface Model { id: string; name: string; efforts?: string[]; context?: number }
+export interface Model {
+  id: string
+  name: string
+  efforts?: string[]
+  context?: number
+  /** 供应商被关掉（provider.enabled === false）：设置页仍显示，会话里不能用。 */
+  off?: boolean
+  family?: string
+  capabilities?: string[]
+  maxOutput?: number
+  temperature?: number
+  topP?: number
+  seed?: number
+  body?: Record<string, unknown>
+}
 
 export interface Snapshot {
   history: Message[]

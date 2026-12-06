@@ -21,6 +21,12 @@ export interface AppConfig {
     permission?: Record<string, unknown>
     extensions?: { disabled?: string[] }
     skills?: { disabled?: string[] }
+    /** 系统提示词，交给 core 1.4 的 config.system（prompt 扩展写入）。 */
+    system?: string
+    /** 用量达到这个比例时自动压缩，0.1–0.99，core 默认 0.8（context 扩展写入）。 */
+    compactThreshold?: number
+    /** 压缩后保留的原文：最前轮数 / 总结前最近轮数 / 两段合计占上下文的比例（context 扩展写入）。 */
+    context?: { head?: number, beforeSummary?: number, budget?: number, [key: string]: unknown }
     [key: string]: unknown
 }
 
@@ -79,7 +85,7 @@ export interface AgentsApi {
 
 /** Models：供应商/模型 → agent-core 连接参数（方法签名见 features/Models.js）。 */
 export interface ModelsApi {
-    list(config: AppConfig): Array<{ id: string, name: string, context?: number, efforts?: string[] }>
+    list(config: AppConfig): Array<{ id: string, name: string, context?: number, efforts?: string[], off?: boolean, family?: string, capabilities?: string[], maxOutput?: number, temperature?: number, topP?: number, seed?: number, body?: Record<string, unknown> }>
     resolve(config: AppConfig, id: string, effort?: string): Record<string, unknown>
     /** 把压缩模型的连接参数变成 core 1.4 要的 compact 函数（用它总结历史）。 */
     compact(resolved: Record<string, unknown>): (history: Array<Record<string, unknown>>, ctx: { signal?: AbortSignal }) => Promise<Array<Record<string, unknown>>>

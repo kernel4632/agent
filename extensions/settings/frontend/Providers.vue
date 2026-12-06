@@ -23,7 +23,7 @@ defineOptions({ inheritAttrs: false })
 const ui = props.ui
 const Icon = ui.Icon
 
-/** @typedef {{ name: string, baseURL?: string, apiKey?: string, protocol?: string, models?: Array<Record<string, any>> }} ProviderEntry */
+/** @typedef {{ name: string, baseURL?: string, apiKey?: string, protocol?: string, enabled?: boolean, stream?: boolean, models?: Array<Record<string, any>> }} ProviderEntry */
 /** @type {import('vue').Ref<Record<string, any> | null>} */
 const config = ref(null)
 /** @type {import('vue').Ref<ProviderEntry | null>} */
@@ -151,7 +151,8 @@ onMounted(load)
       <ui.Card
         v-for="item in filtered" :key="item.name" :icon="Globe02Icon" :title="item.name"
         :subtitle="item.baseURL || '还没填请求地址'"
-        :tags="[protocolLabel(item.protocol || 'chat'), `${item.models?.length ?? 0} 个模型`, item.apiKey ? '' : '缺少 API Key']"
+        :off="item.enabled === false"
+        :tags="[protocolLabel(item.protocol || 'chat'), `${item.models?.length ?? 0} 个模型`, item.enabled === false ? '已停用' : '', item.apiKey ? '' : '缺少 API Key']"
         @click="nav.open(item.name)"
       />
     </div>
@@ -193,11 +194,10 @@ onMounted(load)
 .provider-list__add { width: 56px; height: 56px; min-width: 56px; border-radius: 50%; padding: 0; }
 .provider-list__count { margin: 0; padding: 2px 4px; color: var(--muted); font-size: 12px; }
 .provider-list__cards { display: grid; gap: 8px; }
-/* 每张供应商卡片是独立软底圆角块（旧版 provider-row：104px 高、16px 内边距、20px 圆角、44px 图标块）。
- * ui.Card 的根是 KimaListItem，几何被 kima 的主题规则占着，这里从列表容器往下覆写。 */
-.provider-list__cards :deep(.ui-card) { min-height: 104px; padding: 16px; border-radius: 20px; background: var(--soft); }
+/* 每张供应商卡片是独立软底圆角块（旧版 provider-row：104px 高、16px 内边距、20px 圆角）。
+ * 图标块与设置首页统一 40px / 12px 圆角，不再单开 44px 一档。 */
+.provider-list__cards :deep(.ui-card) { min-height: 104px; padding: 16px; border-radius: var(--card-radius, 20px); background: var(--soft); }
 .provider-list__cards :deep(.ui-card:hover) { background: var(--soft-strong); }
-.provider-list__cards :deep(.ui-tile) { width: 44px; height: 44px; border-radius: 16px; }
 .provider-list__cards :deep(.ui-tags > span) { border-radius: 6px; font-size: 11px; }
 
 .provider-sheet__hint { margin: 0 0 16px; color: var(--muted); font-size: 14px; }

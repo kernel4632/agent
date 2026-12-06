@@ -57,7 +57,9 @@ export default ctx => {
     }
     ctx.op('settings.forms', async () => {
         const config = await ctx.Store.config()
-        const models = ctx.Models.list(config).map(item => ({ value: item.id, label: item.name }))
+        // 停用的供应商（Models.list 标 off）仍然列出来：正在用的模型不能从下拉里凭空消失；
+        // 名字后面加「已停用」，真选它发消息时 resolve 会报「供应商 X 已关闭」。
+        const models = ctx.Models.list(config).map(item => ({ value: item.id, label: item.off ? `${item.name}（已停用）` : item.name }))
         return forms.map(form => ({ ...form, fields: typeof form.fields === 'function' ? form.fields(config, models) : form.fields }))
     })
     ctx.op('settings.get', () => ctx.Store.config())

@@ -137,20 +137,37 @@ extensions/<name>/         manifest.json、backend.js、可选 frontend/
       "baseURL": "https://example.com/v1",
       "apiKey": "sk-...",
       "protocol": "chat",
-      "models": [{ "id": "glm-latest", "name": "GLM", "context": 128000 }]
+      "enabled": true,
+      "stream": true,
+      "models": [{
+        "id": "glm-latest", "name": "GLM", "context": 128000, "family": "zhipuai",
+        "capabilities": ["text", "tools", "image"],
+        "maxOutput": 8192, "temperature": 0.7, "topP": 0.9, "seed": 1,
+        "body": { "top_k": 40 },
+        "efforts": { "low": { "provider": { "temperature": 0 } } }
+      }]
     }
   ],
   "models": { "chat": "relay/glm-latest", "compact": "" },
   "mcp": [{ "name": "context7", "url": "https://mcp.context7.com/mcp", "transport": "http", "enabled": true }],
   "permission": { "*": "ask", "read_file": "allow" },
   "compactThreshold": 0.95,
+  "appearance": {
+    "theme": "system", "accent": "", "radius": "default", "density": "default",
+    "motion": "full", "focusRing": false, "autoExpandTools": true
+  },
   "extensions": { "disabled": [] },
   "skills": { "disabled": [] }
 }
 ```
 
 - 模型 id 对外统一是 `供应商名/模型 id`；某一档思考强度的参数原样合进 core 的 config，代码不认识任何一家供应商。
-- 模型条目可写 `"textTools": true`（界面里是模型卡片上的「模拟工具」开关）：给没有原生 tool_calls 解析的模型用，工具说明写进提示词、调用从回复文本解析；core 刻意不做自动降级，同一个模型开不开互不影响。
+- `provider.enabled === false` 表示停用：配置保留，`Models.resolve` 拒绝它；不写等于启用。`provider.stream === false` 关掉流式输出，不写等于开。
+- 模型条目的可选字段都来自设置页的模型卡片，由 `Models.resolve` 翻译成 core 的 config（见 `backend/features/Models.js` 文件头）：
+  - `capabilities`：`text` 始终可用；`image` / `audio` / `video` / `file` → `media`；`reasoning-replay` → `reasoning: 'send'`，只有 `reasoning` → `'strip'`；没有 `tools` → `textTools: true`（文字协议工具）。
+  - `maxOutput` → `maxTokens`；`temperature` / `topP` / `seed` / `family` 和 `body`（额外请求体）合进 core 的 `provider` 透传对象，优先级是供应商 `provider` < 模型卡片 < 思考强度档位，`body` 逐层合并。
+- 老配置没有 `capabilities` 时按「文本 + 原生工具」显示；显式写了 `textTools: true` 的模型打开编辑器后仍保持模拟工具。
+- 模型条目可写 `"textTools": true`：给没有原生 tool_calls 解析的模型用，工具说明写进提示词、调用从回复文本解析。界面上对应模型能力的「工具调用」不勾；core 刻意不做自动降级，同一个模型开不开互不影响。
 - `mcp` 只支持 `http` / `sse`；没有 `url` 的 stdio 条目新 core 接不了。
 - 权限规则按工具名匹配，值是 `allow` / `deny` / `ask`，也可以是一张"参数模式 → 动作"表。
 
@@ -189,19 +206,26 @@ extensions/<name>/         manifest.json、backend.js、可选 frontend/
 - 类型：JS 写扩展也全程有编辑器推导——前端 `/** @param {import('agent-extension').App} app */`（形状在 `web/src/types.ts`），后端 `/** @param {import('agent-backend').Ctx} ctx */`（形状在 `backend/extension.d.ts`）；两份声明与实现同步维护，检查命令在第八节。
 - 调试前端组件不用等后端打包：vite dev 下把地址开成 `?ext=<名字>,<名字>`，列出的扩展直接从源码加载（HMR、Volar 全可用）；后端照常跑，只是这些扩展的前端不走打包产物。
 
-内置九个：
+内置十四个：
 
 | 扩展 | 后端 | 前端 | 负责 |
 | --- | --- | --- | --- |
 | `shell` | 无 | Chrome / Bar / Chat | 唯一界面壳：顶栏标签、对话顶栏、整页容器 |
 | `session` | 会话列表、增删改名 op | Home | 主页会话列表；打开的会话进顶栏标签 |
-| `settings` | 无 | Page / Providers / Form | 整页设置：供应商、默认模型、扩展开关 |
+| `settings` | 无 | Page / Providers / Form | 整页设置：供应商、默认模型、扩展开关；Form 进组件表供其他扩展复用 |
+| `appearance` | 登记设置表、补 config.appearance 默认值 | 无（复用 settings 的 Form） | 主题、强调色、圆角、密度、动效、增强焦点 |
+| `conversation` | 登记设置表、补 autoExpandTools 默认值 | 无（复用 settings 的 Form） | 工具过程是否自动展开收起 |
+| `data` | data.meta / export / import | Panel | 配置存储位置、脱敏导出、整体导入 |
+| `context` | 登记设置表、收范围、同步活会话 | 无（复用 settings 的 Form） | 自动压缩阈值和压缩后保留的原文 |
+| `prompt` | 登记设置表、写 config.system、同步活会话 | 无（复用 settings 的 Form） | 系统提示词 |
 | `tools` | 登记 7 个工具 | ShellView / FileView | 读改写文件、列目录、命令、抓网页、finish |
 | `permission` | patch callbacks 加审批 | Ask / Rules | allow / deny / ask 规则和询问浮层 |
 | `skill` | 扫描技能目录、注入清单 | Panel | 技能开关和查看 |
 | `todo` | 工具 + todo.list / update | Panel | 任务清单，从对话顶栏打开 |
 | `mcp` | mcp.list / save / open / close | Panel | MCP 服务的增删和开关 |
 | `title` | patch callbacks 改标题 | 无 | 第一条用户消息截成标题 |
+
+界面偏好全部存在 config.appearance：`appearance` 扩展负责描述字段，宿主 `web/src/preferences.ts` 把它们映射成 `<html data-appearance-*>` 属性和 CSS 变量，保存后随 API.op 的返回值即时重放；对话扩展的 `autoExpandTools` 也在这里，Process / ToolCall 读镜像决定初始展开。不用 localStorage，配置导出时一起带走。
 
 业务代码用 `ctx.patch` / `ctx.tool` / `ctx.op` 和 `app.shell` / `app.settings` / `app.toolViews`。
 
