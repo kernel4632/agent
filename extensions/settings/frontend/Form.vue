@@ -15,7 +15,7 @@ const props = defineProps({
     ids: { type: Array, default: undefined },
 })
 const ui = props.ui
-/** @typedef {{ id: string, title: string, note?: string, fields?: Array<{ key: string, type?: string, label?: string, description?: string, options?: Array<{ value: string, label: string }> }> }} FormEntry */
+/** @typedef {{ id: string, title: string, note?: string, fields?: Array<{ key: string, type?: string, label?: string, description?: string, rows?: number, options?: Array<{ value: string, label: string }> }> }} FormEntry */
 /** @type {import('vue').Ref<Array<FormEntry>>} */
 const forms = ref([])
 const values = reactive({})
@@ -80,7 +80,7 @@ onMounted(load)
           <ui.Field v-else-if="field.type === 'number' || field.type === 'password'" :type="field.type" :model-value="take(field.key)" :label="field.label" @update:model-value="change(field.key, $event)" />
           <ui.Textarea
             v-else-if="field.type === 'textarea'"
-            :model-value="String(take(field.key) ?? '')" :rows="4" :label="field.label" @update:model-value="change(field.key, $event)"
+            :model-value="String(take(field.key) ?? '')" :rows="field.rows ?? 4" :label="field.label" @update:model-value="change(field.key, $event)"
           />
           <ui.Textarea
             v-else-if="field.type === 'json'" class="form__code"

@@ -1,0 +1,12 @@
+{
+  "name": "context",
+  "version": "0.1.0",
+  "base": 1,
+  "requires": [
+    "shell"
+  ],
+  "after": [
+    "settings"
+  ],
+  "description": "上下文设置：自动压缩阈值和压缩后保留的原文"
+}
