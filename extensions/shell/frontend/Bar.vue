@@ -4,6 +4,7 @@
 标签是软胶囊：点选、双击改名、× 从条上拿掉（会话本身还在列表里）。标签多了就横向滚动，+ 和两侧入口始终露在外面。
 改名框是胶囊里的原生小输入框：kima 文本框只有 57px 一档高度（--kima-field-height 无尺寸变体），56px 的顶栏连原高都放不下，
 而浏览器式标签胶囊条是 kima 无对应物的保留结构，改名框跟着胶囊走原生。
+设置页打开时整条栏不渲染（见 Chrome.vue）：设置是覆盖整页的一层，返回由设置页自己的返回钮负责，顶栏不再叠一个入口。
 -->
 <script setup>
 import { nextTick, ref, watch } from 'vue'
@@ -76,7 +77,7 @@ const on = item => (item.id === 'home' && state.page === 'home') || (item.id ===
     <Round
       v-for="item in state.extras" :key="item.id" soft :label="item.title || item.label"
       :title="item.title || item.label" @click="item.run?.()"
-    ><Icon v-if="item.icon" :icon="item.icon" :size="18" /><span v-else>{{ item.label }}</span></Round>
+    ><Icon v-if="item.icon" :icon="item.icon" :size="20" /><span v-else>{{ item.label }}</span></Round>
     <div v-if="state.end.length" class="bar__end">
       <Round
         v-for="item in state.end" :key="item.id" :on="on(item)" :label="item.title || item.label"

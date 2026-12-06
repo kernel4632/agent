@@ -1,6 +1,8 @@
 <!--
 壳的根：标签栏下只有一块工作区，切换会话列表、对话和设置时保留同一外框。
 权限询问等浮层画在内容区里，不挡住标签。
+设置页打开时整条标签栏收起（旧版设置是盖住聊天页与顶栏的整页层）：
+设置页自带返回钮，顶栏再画一个入口就是两个返回、两套层级。工作区因此撑满整屏，设置页覆盖的就是整个窗口。
 -->
 <script setup>
 import { computed } from 'vue'
@@ -15,11 +17,13 @@ const props = defineProps({
 })
 
 const page = computed(() => state.pages.find(item => item.id === state.page && !item.parent) ?? null)
+// 设置页是覆盖整屏的一层：顶栏让位，不在左上角再叠一个返回。
+const settings = computed(() => state.page === 'settings')
 </script>
 
 <template>
-  <div class="chrome">
-    <Bar :shell="shell" :app="app" />
+  <div class="chrome" :class="{ 'chrome--full': settings }">
+    <Bar v-if="!settings" :shell="shell" :app="app" />
     <div class="chrome__body">
       <Chat v-if="state.page === 'session'" :shell="shell" :original="original" :app="app" />
       <component v-else-if="page" :is="page.component" :app="app" :api="app.api" :shell="shell" />
@@ -53,6 +57,8 @@ const page = computed(() => state.pages.find(item => item.id === state.page && !
   background: var(--workspace-background);
   overflow: clip;
 }
+/* 设置层覆盖整屏：去掉工作区的内缩和圆角，视觉上就是覆盖顶栏的那一层（旧版 settings-stack inset 0）。 */
+.chrome--full .chrome__body { margin: 0; border-radius: 0; background: var(--bg); }
 .chrome__overlay { position: absolute; inset: 0; pointer-events: none; }
 .chrome__overlay > :deep(*) { pointer-events: auto; }
 @media (max-width: 700px) {

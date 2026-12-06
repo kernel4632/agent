@@ -62,8 +62,10 @@ watch(() => props.shell.category, () => scroller.value?.scrollTo?.(0, 0))
 
 <template>
   <div class="set">
-    <!-- 底层：设置首页。分组卡片流，整页限宽居中（旧版 settings-home）。 -->
-    <section class="set__page">
+    <!-- 底层：设置首页。分组卡片流，整页限宽居中（旧版 settings-home）。
+         分类页盖在上面时底层同时 inert + aria-hidden：外观上已被盖住，键盘和读屏不能还停在它的「返回应用」上
+         （旧版层栈也是只让最上层可交互）。 -->
+    <section class="set__page" :inert="Boolean(current)" :aria-hidden="current ? 'true' : undefined">
       <header class="set__head">
         <div class="set__head-inner">
           <div class="set__actions">
@@ -142,7 +144,7 @@ watch(() => props.shell.category, () => scroller.value?.scrollTo?.(0, 0))
 .set__group { display: flex; flex-direction: column; gap: 12px; }
 .set__group + .set__group { margin-top: 24px; }
 .set__group-label { margin: 0; padding: 0 8px; color: var(--muted); font-size: 13px; font-weight: 600; line-height: 18px; letter-spacing: .02em; }
-.set__card { overflow: hidden; border-radius: 20px; background: var(--soft); }
+.set__card { overflow: hidden; border-radius: var(--card-radius, 20px); background: var(--soft); }
 @media (max-width: 767px) {
   .set__head { padding: 8px 20px 0; }
   .set__actions { min-height: 44px; }
