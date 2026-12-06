@@ -20,7 +20,9 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { Agent } from '../Agent'
-import { KimaMorph } from '@kernel4632/kima'
+import Icon from './Icon.vue'
+import { KimaMenu, KimaMorph } from '@kernel4632/kima'
+import { ArrowUp02Icon, PlayIcon, StopIcon, Upload04Icon } from '@hugeicons/core-free-icons'
 
 const morph = ref()
 const textarea = ref<HTMLTextAreaElement>()
@@ -108,7 +110,10 @@ const action = computed(() => {
 })
 const labels: Record<string, string> = { stop: '停止', send: '发送', continue: '继续', idle: '发送' }
 
-function openPicker() { picker.value?.click() }
+// 上传菜单（行为与移植前一致）：点「+」先出现「上传文件」一项，再开系统文件选择器。
+const menu = ref(false)
+const menuItems = [{ value: 'composer:upload', label: '上传文件', icon: Upload04Icon }]
+function onMenu(value: string) { if (value === 'composer:upload') picker.value?.click() }
 
 function add(list: FileList | File[] | null | undefined) {
   for (const file of Array.from(list ?? [])) {
@@ -200,24 +205,30 @@ function enter(event: KeyboardEvent) {
 
       <div class="composer__actions" data-morph-part="row">
         <div class="composer__leading" data-morph-part="leading">
-          <button
-            type="button"
-            class="composer__round"
-            aria-label="上传文件"
-            title="上传文件"
-            @click="openPicker"
+          <KimaMenu
+            v-model:open="menu"
+            class="composer__plus"
+            :items="menuItems"
+            icon-only
+            label="上传文件"
+            placement="top-start"
+            @select="onMenu"
           >
-            <span aria-hidden="true">+</span>
-          </button>
+            <template #trigger><span aria-hidden="true">+</span></template>
+          </KimaMenu>
         </div>
         <div class="composer__ending" data-morph-part="actions">
           <button
             type="button"
             class="composer__send"
             :disabled="action === 'idle'"
+            :aria-label="labels[action]"
+            :title="labels[action]"
             @click="submit"
           >
-            <span>{{ labels[action] }}</span>
+            <Icon v-if="action === 'stop'" :icon="StopIcon" :size="16" />
+            <Icon v-else-if="action === 'continue'" :icon="PlayIcon" :size="17" />
+            <Icon v-else :icon="ArrowUp02Icon" :size="20" />
           </button>
         </div>
       </div>
@@ -356,9 +367,8 @@ function enter(event: KeyboardEvent) {
   pointer-events: auto;
 }
 
-/* 两个按钮：官方手写 <button> 与官方样式。
+/* 发送钮：官方手写 <button> 的交互。
  * 命中区按触摸标准外扩到 --kima-touch-target（48px），不动布局。 */
-.composer__round,
 .composer__send {
   appearance: none;
   border: 0;
@@ -366,13 +376,11 @@ function enter(event: KeyboardEvent) {
   cursor: pointer;
 }
 
-.composer__round:focus-visible,
 .composer__send:focus-visible {
   outline: var(--kima-focus-ring-width) solid var(--kima-color-focus-ring);
   outline-offset: var(--kima-focus-ring-offset);
 }
 
-.composer__round::before,
 .composer__send::before {
   content: '';
   position: absolute;
@@ -380,8 +388,50 @@ function enter(event: KeyboardEvent) {
   border-radius: var(--kima-radius-full);
 }
 
-/* 「+」：40px 正圆，layer-3 底色，字号 title-medium（20px）的加号。 */
-.composer__round {
+/* 两个按钮：官方手写 <button> 与官方样式。
+ * 命中区按触摸标准外扩到 --kima-touch-target（48px），不动布局。 */
+.composer__send {
+  appearance: none;
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.composer__send:focus-visible {
+  outline: var(--kima-focus-ring-width) solid var(--kima-color-focus-ring);
+  outline-offset: var(--kima-focus-ring-offset);
+}
+
+.composer__send::before {
+  content: '';
+  position: absolute;
+  inset: calc((var(--kima-touch-target) - var(--composer-row)) / -2);
+  border-radius: var(--kima-radius-full);
+}
+
+/* 「+」：KimaMenu 的触发器压成官方那个 40px 正圆——
+ * 宽度/高度/圆角/底色/字号全部对齐官方 .composer__round，只是行为换回上传菜单。 */
+.composer__plus {
+  --kima-touch-target: var(--composer-row);
+}
+
+.composer__plus :deep(.kima-menu__trigger) {
+  width: var(--composer-row);
+  min-width: var(--composer-row);
+  height: var(--composer-row);
+  min-height: 0;
+  padding: 0;
+  justify-content: center;
+  border-radius: var(--kima-radius-full);
+  background: var(--kima-color-layer-3);
+  color: var(--kima-color-on-surface-variant);
+  font-size: var(--kima-font-size-title-medium);
+  font-weight: var(--kima-font-weight-regular);
+  line-height: 1;
+}
+
+/* 发送：40px 正圆图标钮，三态换图标（↑ / ■ / ▶）。 */
+.composer__send {
   position: relative;
   display: grid;
   place-items: center;
@@ -389,59 +439,8 @@ function enter(event: KeyboardEvent) {
   height: var(--composer-row);
   padding: 0;
   border-radius: var(--kima-radius-full);
-  background: var(--kima-color-layer-3);
-  color: var(--kima-color-on-surface-variant);
-  font-size: var(--kima-font-size-title-medium);
-  font-weight: var(--kima-font-weight-regular);
-  line-height: 1;
-  transition:
-    transform var(--kima-press-release, 240ms) var(--kima-ease-spring),
-    background-color var(--kima-duration-effects) var(--kima-curve-standard),
-    color var(--kima-duration-effects) var(--kima-curve-standard);
-}
-
-.composer__round::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  border-radius: inherit;
-  background: currentColor;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--kima-duration-effects) var(--kima-curve-standard);
-}
-
-.composer__round > * {
-  position: relative;
-  z-index: 2;
-}
-
-.composer__round:hover:not(:disabled)::after { opacity: var(--kima-state-hover); }
-.composer__round:focus-visible::after { opacity: var(--kima-state-focus); }
-
-.composer__round:active:not(:disabled) {
-  transform: scale(var(--kima-press-scale));
-  transition:
-    transform 60ms var(--kima-curve-accelerate),
-    background-color var(--kima-duration-effects) var(--kima-curve-standard),
-    color var(--kima-duration-effects) var(--kima-curve-standard);
-}
-
-/* 发送：40px 高、最小宽 64px、16px 内边距的胶囊，primary 底；文字随三态变。 */
-.composer__send {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--kima-space-16);
-  height: var(--composer-row);
-  padding-inline: var(--kima-space-4);
-  border-radius: var(--kima-radius-full);
   background: var(--kima-color-primary);
   color: var(--kima-color-on-primary);
-  font-size: var(--kima-font-size-chrome);
-  font-weight: var(--kima-font-weight-medium);
   line-height: 1;
   transition:
     transform var(--kima-press-release, 240ms) var(--kima-ease-spring),
