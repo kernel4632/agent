@@ -66,7 +66,7 @@ const context = computed(() => {
     <!-- 模型与思考强度：弹层里两组单选，选完热更新到会话。 -->
     <KimaPopover label="模型与思考强度" content-label="模型与思考强度" placement="top-start">
       <template #trigger>
-        <span>{{ model?.name ?? Agent.state.model }}</span>
+        <span>{{ model?.name ?? (Agent.state.model || '选择模型') }}</span>
         <Icon v-if="Agent.state.effort && model?.efforts" :icon="Idea01Icon" :size="12" />
         <span v-if="Agent.state.effort && model?.efforts">{{ efforts[Agent.state.effort] ?? Agent.state.effort }}</span>
       </template>

@@ -17,6 +17,8 @@ import { FactLine, useFold, type Fact } from '../bits'
 import type { Step } from '../history'
 
 const props = defineProps<{ steps: Step[]; live: boolean }>()
+// 双根组件（单请求直通 / 折叠两段）：调用方传来的多余属性不落到 DOM，显式关掉。
+defineOptions({ inheritAttrs: false })
 const count = (kind: Step['kind'], state?: string) =>
   props.steps.filter(step => step.kind === kind && (!state || (step.kind === 'tool' && step.state === state))).length
 const failed = computed(() => count('tool', 'failed'))

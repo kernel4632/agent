@@ -4,7 +4,38 @@
 变量分工：--bg/--surface/--pane/--soft/--text/... 是本项目的画布令牌；
 --md-* 是 Markdown 与代码高亮的颜色；--kima-* 只在「kima 自己的公开令牌」上设默认，不覆写组件内部规则。
 kima 没有暗色档时走它的明色默认（accent 蓝），深浅两套通用——所以只在 :root 设一次。
+
+页面地基（box-sizing / body / 焦点环）也在这里：全局规则不能写进组件的 <style scoped>——
+scoped 会给选择器加 [data-v] 属性限定，body 和 html 永远带不上组件标记，规则会整条失效。
 */
+
+/* 盒模型统一：边框和内边距算进宽度，控件尺寸才不会普遍偏大。 */
+* { box-sizing: border-box; }
+
+html, body, #app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif;
+  font-size: 15px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 键盘焦点环：所有按钮和文本框统一用强调色描边。 */
+button:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 增强键盘焦点：轮廓加粗、离元素更远，颜色始终用强调色。 */
+:root[data-appearance-focus='strong'] :focus-visible {
+  outline: 3px solid var(--accent) !important;
+  outline-offset: 3px !important;
+}
 
 :root {
   /* 取自 grok.com 运行时的 --grok-* 设计变量（浅色量一次），名字改成本项目的用途 */

@@ -63,28 +63,7 @@ onBeforeUnmount(() => resize?.disconnect())
 </template>
 
 <style scoped>
-* { box-sizing: border-box; }
-html, body, #app { height: 100%; margin: 0; }
-
-body {
-  background: var(--bg);
-  color: var(--text);
-  font-family: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif;
-  font-size: 15px;
-  -webkit-font-smoothing: antialiased;
-}
-
-button:focus-visible, textarea:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-/* 增强键盘焦点：轮廓加粗、离元素更远，颜色始终用强调色。 */
-:root[data-appearance-focus='strong'] :focus-visible {
-  outline: 3px solid var(--accent) !important;
-  outline-offset: 3px !important;
-}
-
+/* 页面排版；全局地基（box-sizing / body / 焦点环 / 主题令牌）在 theme.css。 */
 .app {
   display: flex;
   flex-direction: column;
