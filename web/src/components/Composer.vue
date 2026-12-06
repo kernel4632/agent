@@ -36,6 +36,7 @@ watch(draft, value => {
   textarea.value?.closest('.composer__editor')?.toggleAttribute('data-morph-reflow', value === '' && !files.value.length)
   if (!composing.value) morph.value?.measure()
 }, { flush: 'sync' })
+// 附件增删后补测一拍：条数变了高度就变，展开态要跟着重算。
 watch(files, () => nextTick(() => morph.value?.measure()), { deep: true })
 function add(list: FileList | File[] | null | undefined) {
   files.value.push(...Array.from(list ?? []))
@@ -83,7 +84,6 @@ function enter(event: KeyboardEvent) {
 </template>
 <style scoped>
 .composer {
-  position: relative;
   padding: var(--kima-space-3);
   border: var(--kima-outline-width) solid var(--kima-color-input-border);
   border-radius: var(--kima-radius-island);
@@ -114,18 +114,16 @@ function enter(event: KeyboardEvent) {
   field-sizing: content;
   max-height: 200px;
 }
-/* 操作行：收起时压在正文首行，展开时落到正文下方。 */
+/* 操作行：跟着正文走，收起时用负边距压回首行，展开时 translate 落到正文下方。 */
 .composer__actions {
-  position: absolute;
-  inset-inline: var(--kima-space-3);
-  inset-block-start: var(--kima-space-3);
+  margin-block-start: calc(-1 * var(--kima-control-height-xl));
   display: flex;
   justify-content: space-between;
   pointer-events: none;
-  transition: inset-block-start var(--kima-spring-spatial-m3-close);
+  transition: translate var(--kima-spring-spatial-m3-close);
 }
 .composer[data-morph-expanded='true'] .composer__actions {
-  inset-block-start: calc(100% - var(--kima-space-3) - var(--kima-control-height-xl));
+  translate: 0 calc(var(--kima-control-height-xl) + var(--kima-space-2));
 }
 /* 「+」压成 40px 正圆；发送钮 40px 正圆 + 强调色。 */
 .composer__plus :deep(.kima-menu__trigger) {
