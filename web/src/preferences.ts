@@ -66,7 +66,6 @@ export function apply(config: Record<string, unknown> | undefined) {
   const appearance = (config?.appearance && typeof config.appearance === 'object' ? config.appearance : {}) as Appearance
   const theme = pick(appearance.theme, THEMES, 'system')
   current = { ...appearance, theme }
-  root.dataset.appearanceTheme = theme
   // 主题只有 system 需要看系统；其余两档直接把最终配色写进属性，App.vue 按它切变量。
   root.dataset.appearanceScheme = theme === 'system' ? (dark.matches ? 'dark' : 'light') : theme
   root.dataset.appearanceRadius = pick(appearance.radius, RADII, 'default')

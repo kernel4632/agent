@@ -17,7 +17,6 @@ import { API } from './api'
 import { Components, Extension } from './Extension'
 import { installPreferences } from './preferences'
 import { loadDevExtensions } from './dev-extensions'
-import { loadDevExtensions as loadDevExtensionsProd } from './dev-extensions.prod'
 import History, { History as Grouping } from './components/History.vue'
 import UserMessage from './components/UserMessage.vue'
 import AssistantMessage from './components/AssistantMessage.vue'
@@ -44,10 +43,8 @@ Agent.push = Extension.dispatch
 // 读一次界面偏好（主题、圆角、密度、动效、强调色、工具过程展开）；演示模式没有后端，安静地用默认值。
 await installPreferences()
 if (demo) Agent.connect('main')
-if (dev) {
-  // 开发模式：从源码加载列出的扩展（HMR + Volar）；生产构建走空实现，扩展源码不进产物。
-  await (import.meta.env.PROD ? loadDevExtensionsProd : loadDevExtensions)(dev, shared)
-} else await Extension.load(shared)
+if (dev) await loadDevExtensions(dev, shared)        // 开发模式：从源码加载列出的扩展（HMR + Volar）；生产构建里这条分支被树摇掉
+else await Extension.load(shared)
 if (!demo && !shared.shell) Agent.connect('main')
 // kima 组件全部登记成全局组件，扩展前端用 resolveDynamicComponent 按名字取用。
 // 这与 vue 外置同一架构——扩展自己不用 import kima，Bundle 也不需要认识它。

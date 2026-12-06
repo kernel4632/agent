@@ -150,6 +150,4 @@ export interface Ctx {
     use(other: string): Record<string, unknown> | undefined
     /** 登记拔出时的收尾（关 pending、清定时器）；revert 时逆序调用。 */
     onDispose(fn: () => void): void
-    /** 这个扩展登记的工具文件路径。 */
-    tools(): string[]
 }

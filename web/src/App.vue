@@ -99,10 +99,10 @@ onBeforeUnmount(() => resize?.disconnect())
   --card-radius: 20px;
   color-scheme: light;
 }
-/* 偏好选深色时，不再看系统；属性由 preferences.ts 写。 */
+/* 偏好选深色时，不再看系统；属性由 preferences.ts 写。
+   两个开关变量是 kima 的深浅色切换（var(开关, 值) 的拼接写法）：
+   系统是浅色时手动选深色，必须把它们一起翻过来，否则 kima 的文字仍是深色、在深底上看不清。 */
 :root[data-appearance-scheme='dark'] {
-  /* kima 的深浅色靠这一对开关变量切换（var(开关, 值) 的拼接写法）；
-     系统是浅色时手动选深色，必须把它们一起翻过来，否则 kima 的文字仍是深色、在深底上看不清。 */
   --lightningcss-light: ; --lightningcss-dark: initial;
   --bg: #1e1d1d; --surface: #191919; --pane: #282726; --bubble: #282726;
   --soft: rgba(255, 255, 255, .06); --soft-strong: rgba(255, 255, 255, .08); --soft-hover: rgba(255, 255, 255, .12); --hover: rgba(255, 255, 255, .06);
@@ -116,23 +116,8 @@ onBeforeUnmount(() => resize?.disconnect())
   --md-type: #e5c07b; --md-variable: #f07c87; --md-operator: #67c6d0; --md-comment: #7d7b77;
   color-scheme: dark;
 }
-/* 没有偏好时跟随系统（preferences.ts 启动时会先写 light / dark，这里讨好手动改配置和演示模式）。 */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-appearance-scheme]) {
-    --lightningcss-light: ; --lightningcss-dark: initial;
-    --bg: #1e1d1d; --surface: #191919; --pane: #282726; --bubble: #282726;
-    --soft: rgba(255, 255, 255, .06); --soft-strong: rgba(255, 255, 255, .08); --soft-hover: rgba(255, 255, 255, .12); --hover: rgba(255, 255, 255, .06);
-    --line: #383836; --line-soft: rgba(255, 255, 255, .06); --line-strong: #5f5e59;
-    --text: #e6e5e3; --muted: rgba(230, 229, 227, .65); --faint: rgba(229, 229, 227, .47); --ghost: rgba(232, 232, 225, .13);
-    --primary: #e6e5e3; --on-primary: #1e1d1d; --on-accent: #1e1d1d; --accent-hover: #399bff;
-    --warn: #ff9800; --success: #00c972;
-    --md-heading: #f2a65a; --md-strong: #f2a65a; --md-em: #e3c47f; --md-list: #c98a4a;
-    --md-link: #5aa9ff; --md-code: #7fd39b; --md-quote: #8a6d3b;
-    --md-keyword: #c792ea; --md-function: #82aaff; --md-string: #a8d68a; --md-number: #f2a65a;
-    --md-type: #e5c07b; --md-variable: #f07c87; --md-operator: #67c6d0; --md-comment: #7d7b77;
-    color-scheme: dark;
-  }
-}
+/* 跟随系统（theme: system）时 preferences.ts 在启动第一帧就把 scheme 属性写成系统值，
+   所以不需要 prefers-color-scheme 媒体查询——上面这组属性变量就是唯一的事实。 */
 /* 圆角偏好：直接换 kima 的圆角 token，面板、卡片、输入框和控件跟着变。 */
 :root[data-appearance-radius='compact'] {
   --card-radius: 12px;

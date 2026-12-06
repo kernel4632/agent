@@ -46,7 +46,6 @@ function track(owner, undo) {
 }
 
 export const Extension = {
-    errors,
 
     // 包任意导出对象上的方法。后加载的在外层；返回撤掉这一层的函数。
     patch(target, key, wrap, owner = 'app') {
@@ -68,23 +67,18 @@ export const Extension = {
     scope(name, hooks = {}) {
         errors.delete(name)
         undos.set(name, [])
-        const tools = []
         return {
             name,
             ...hooks.targets,
             patch: (target, key, wrap) => Extension.patch(target, key, wrap, name),
             tool(path) {
-                tools.push(path)
                 paths.push(path)
                 hooks.tool?.(path, name)
-                track(name, () => {
-                    const index = tools.indexOf(path)
-                    if (index >= 0) tools.splice(index, 1)
+                return track(name, () => {
                     const at = paths.indexOf(path)
                     if (at >= 0) paths.splice(at, 1)
                     hooks.untool?.(path, name)
                 })
-                return path
             },
             op(opName, handler) {
                 if (ops.has(opName)) throw new Error(`动作 ${opName} 已被登记`)
@@ -95,7 +89,6 @@ export const Extension = {
             expose(api) { exposed.set(name, api); track(name, () => exposed.delete(name)) },
             use(other) { return exposed.get(other) },
             onDispose(fn) { track(name, fn) },
-            tools: () => tools,
         }
     },
 

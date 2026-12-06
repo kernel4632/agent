@@ -30,22 +30,31 @@ function rest(config) {
     return shared
 }
 
+// 把 meta + config 装配成 open/configure 要的实例字段。模型没配好时 fault 写明原因，
+// 会话照常打开（界面和设置都能用），真正发请求时由 fault 拦住。
 function options(meta, config) {
     const modelId = meta.model || config.models?.chat
     const models = Models.list(config)
     const shared = { ...rest(config), contextRatio: meta.contextRatio, ratios: meta.ratios ?? {} }
+    let resolved
+    let fault = ''
     try {
-        const resolved = Models.resolve(config, modelId, meta.effort)
-        // 压缩模型配了就把「用它总结历史」的函数交给 core；没配走 core 默认（当前模型总结）。
-        const compactId = config.models?.compact
-        const compact = compactId ? Models.compact(Models.resolve(config, compactId)) : undefined
-        return { model: modelId, effort: meta.effort, models, fault: '', config: { ...shared, ...resolved, ...(compact ? { compact } : {}) } }
+        resolved = Models.resolve(config, modelId, meta.effort)
     } catch (error) {
-        // 没有配好模型时仍打开会话，好让界面和设置能用；真正发请求时再拦住。
-        return { model: modelId || '', effort: meta.effort, models, fault: error.message ?? String(error), config: { ...shared, model: modelId || 'unset', baseURL: 'http://127.0.0.1', apiKey: '', protocol: 'chat' } }
+        fault = error.message ?? String(error)
+        resolved = { model: modelId || 'unset', baseURL: '', apiKey: '', protocol: 'chat' }
     }
+    // 压缩模型是独立配置：解析失败不影响对话，只是没配（走 core 默认，用当前模型总结）。
+    let compact
+    try {
+        const compactId = config.models?.compact
+        if (compactId) compact = Models.compact(Models.resolve(config, compactId))
+    } catch { /* 压缩模型配坏了当没配 */ }
+    return { model: modelId || '', effort: meta.effort, models, fault, config: { ...shared, ...resolved, ...(compact ? { compact } : {}) } }
 }
 
+// 跑一件异步工作并广播 run 帧。job 只记进 jobs 表（done(id) 从表里等）；
+// 本函数的 Promise 在 job 注册完成即 resolve，不等工作结束——send/compact 要「任务开始即返回」。
 async function launch(id, work) {
     const { agent } = await Agents.open(id)
     const job = (async () => {
@@ -60,7 +69,7 @@ async function launch(id, work) {
         } finally { jobs.delete(id) }
     })()
     jobs.set(id, job)
-    job.catch(() => {})                                                 // 避免 stop 之后任务从 jobs 里摘掉时变成未处理拒绝
+    job.catch(() => {})                                                 // 已记进 jobs 的拒绝不再向上抛；调用方用 done(id) 等待
 }
 
 export const Agents = {
@@ -110,33 +119,25 @@ export const Agents = {
 
     async send(id, { input, cut } = {}) {
         idle(id)
-        const current = await Agents.open(id)
-        if (current.fault) {
-            const error = new Error(current.fault)
-            error.status = 400
-            throw error
-        }
-        reserved.add(id)
+        reserved.add(id)                        // 占住运行锁直到 launch 把 job 记进 jobs，防并发 send 双开
         try {
+            const current = await Agents.open(id)
+            if (current.fault) {
+                const error = new Error(current.fault)
+                error.status = 400
+                throw error
+            }
             if (cut) await Agents.cut(id, cut, true)
             await launch(id, agent => agent.send(input, Agents.callbacks(id)))
-            reserved.delete(id)
-        } catch (error) {
-            reserved.delete(id)
-            throw error
-        }
+        } finally { reserved.delete(id) }
     },
 
     async compact(id) {
         idle(id)
-        reserved.add(id)
+        reserved.add(id)                        // 同上：open 到 launch 之间的窄窗
         try {
             await launch(id, agent => agent.compact(Agents.callbacks(id)))
-            reserved.delete(id)
-        } catch (error) {
-            reserved.delete(id)
-            throw error
-        }
+        } finally { reserved.delete(id) }
     },
 
     async stop(id) {

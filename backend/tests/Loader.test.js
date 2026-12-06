@@ -53,6 +53,16 @@ describe('Loader', () => {
         expect(list.every(item => item.error === '循环依赖')).toBe(true)
     })
 
+    test('缺依赖沿依赖链向上传播：孙辈报缺少那个直接依赖，不误判成循环', async () => {
+        const root = mkdtempSync(join(tmpdir(), 'ext-'))
+        folder(root, 'grandchild', { requires: ['child'] }, { 'backend.js': 'export default () => {}' })
+        folder(root, 'child', { requires: ['missing'] }, { 'backend.js': 'export default () => {}' })
+        const list = await Loader.start({ roots: [root] })
+        const by = Object.fromEntries(list.map(item => [item.name, item]))
+        expect(by.child.error).toBe('缺少依赖 missing')
+        expect(by.grandchild.error).toBe('缺少依赖 child')
+    })
+
     test('启动失败只撤自己，其他扩展继续', async () => {
         const root = mkdtempSync(join(tmpdir(), 'ext-'))
         folder(root, 'ok', {}, { 'backend.js': 'export default ctx => { ctx.patch(ctx.Models, "list", original => (...args) => [...original(...args), { id: "ok" }]) }' })
@@ -67,14 +77,14 @@ describe('Loader', () => {
         expect(Models.list({ providers: [] }).some(item => item.id === 'ok')).toBe(false)
     })
 
-    test('关闭名单和协议版本不对的会跳过', async () => {
+    test('关闭名单会跳过；协议版本不检查，base 字段写什么都照常启动', async () => {
         const root = mkdtempSync(join(tmpdir(), 'ext-'))
         folder(root, 'off', {}, { 'backend.js': 'export default ctx => { ctx.expose({ ran: true }) }' })
         folder(root, 'old', { base: 99 }, { 'backend.js': 'export default ctx => { ctx.expose({ ran: true }) }' })
         const list = await Loader.start({ roots: [root], disabled: ['off'] })
         const by = Object.fromEntries(list.map(item => [item.name, item]))
         expect(by.off.error).toBe('已关闭')
-        expect(by.old.error).toContain('不匹配')
+        expect(by.old.error).toBeUndefined()
         expect(Extension.invoke('missing', {})).rejects.toThrow()
     })
 

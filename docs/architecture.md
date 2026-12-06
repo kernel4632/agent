@@ -28,7 +28,7 @@ graph TD
     subgraph g2["web —— Vue3 宿主"]
     naobem8["<b>api</b><br/>connect()"]:::web
     n14sdej9["<b>Agent</b><br/>stop() configure()<br/>connect()"]:::web
-    n1qcy0uz["<b>Extension</b><br/>Components()<br/>dispatch() register()<br/>load() run() Loaded()<br/>Panels() PlusMenu() +2"]:::web
+    n1qcy0uz["<b>Extension</b><br/>Components()<br/>dispatch() register()<br/>load() run() Loaded()<br/>ToolViews()"]:::web
     n7chdsy["<b>preferences</b><br/>apply()<br/>installPreferences()<br/>preferences()"]:::web
     n2s7pfr["<b>main</b>"]:::web
     n3f77po["<b>App</b>"]:::webui
@@ -401,7 +401,7 @@ graph TD
     n1gcjvhk["<b>Extension</b><br/>patch() scope()<br/>invoke() use() paths()<br/>inspect() revert()"]:::backend
     nbxek49["<b>Agents</b><br/>setup() all() open()<br/>done() running()<br/>snapshot() callbacks()<br/>send() +6"]:::backend
     n4hgrwm["<b>Store</b><br/>config() configure()<br/>ensure() meta()<br/>touch() history()<br/>appendHistory()<br/>rewriteHistory() +2"]:::store
-    n1qcy0uz["<b>Extension</b><br/>Components()<br/>dispatch() register()<br/>load() run() Loaded()<br/>Panels() PlusMenu() +2"]:::web
+    n1qcy0uz["<b>Extension</b><br/>Components()<br/>dispatch() register()<br/>load() run() Loaded()<br/>ToolViews()"]:::web
     end
     subgraph g1["内置扩展（后端 backend.js；前端入口由 Loader 打包）"]
     ng2m20q["<b>appearance/backend</b>"]:::ext

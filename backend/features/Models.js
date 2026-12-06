@@ -3,13 +3,12 @@
 模型 id 对外是 `供应商名/模型 id`。某一档思考强度写的参数原样合进 core 的 config，代码不认识任何一家供应商。
 压缩是例外：core 1.4 的 config.compact 是函数，这里把压缩模型的连接参数翻译成「用它给历史做总结」的函数。
 
-模型卡片（旧版 ModelConfigEditor 的字段）在这里翻译成 core 的 config：
+模型卡片（设置页模型编辑器的字段）在这里翻译成 core 的 config：
     capabilities 含 image/audio/video/file  → media: { image: true, ... }（只开提到的，都没提不传 media）
     capabilities 含 reasoning-replay         → reasoning: 'send'（把历史思考发回模型）
     capabilities 含 reasoning（无 replay）    → reasoning: 'strip'（思考只显示、不回传）
     capabilities 不含 tools                  → textTools: true（模型没有原生 tool_calls，改用文字协议）
     maxOutput / temperature / topP / seed / family / body → maxTokens 和 provider 透传对象
-老配置没有 capabilities / maxOutput 这些字段，resolve 的结果和以前一样。
 
 调用示例：
     Models.list(config)                        // 前端模型选择器用的列表
@@ -30,7 +29,7 @@ const GEN_KEYS = ['temperature', 'topP', 'seed', 'family']
 /** @param {Record<string, any>} model @returns {Record<string, boolean> | undefined} */
 function media(model) {
     const capabilities = model.capabilities
-    if (!Array.isArray(capabilities)) return undefined                                  // 老配置没标能力，不改变 core 的默认行为
+    if (!Array.isArray(capabilities)) return undefined                                  // 没标能力就不传：core 用自己的默认行为
     const switches = {}
     for (const item of MEDIA) if (capabilities.includes(item)) switches[item] = true   // 只打开明确勾上的
     return Object.keys(switches).length ? switches : undefined

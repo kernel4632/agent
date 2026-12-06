@@ -17,7 +17,6 @@ import { Agent } from '../Agent'
 import Icon from './Icon.vue'
 import { KimaButton, KimaMenu } from '@kernel4632/kima'
 import { Add01Icon, ArrowUp02Icon, Cancel01Icon, PlayIcon, StopIcon, Upload04Icon } from '@hugeicons/core-free-icons'
-import { PlusMenu } from '../Extension'
 
 // --- 草稿与界面状态 ---
 const draft = ref('') // 尚未发送的正文
@@ -43,10 +42,8 @@ const action = computed(() => {
   if (resumable.value) return 'continue' // 没有新内容时才继续上次任务
   return 'idle' // 什么也没有时禁用发送
 })
-const menuItems = computed(() => [
-  { value: 'composer:upload', label: '上传文件', icon: Upload04Icon },
-  ...PlusMenu.map(item => ({ value: item.id, label: item.label })), // 扩展登记的菜单项
-])
+// 加号菜单：只负责上传文件。会话、设置、任务等入口走各自扩展的壳层（app.shell），不塞进这里。
+const menuItems = [{ value: 'composer:upload', label: '上传文件', icon: Upload04Icon }]
 
 // --- 单行还是展开 ---
 // 只看浏览器排出的行高。不猜字符数，也不区分手动换行和自动折行。
@@ -106,7 +103,6 @@ watch(stacked, async (_expanded, _previous, onCleanup) => {
 // --- 加号菜单与附件 ---
 function onMenu(value: string) {
   if (value === 'composer:upload') picker.value?.click() // 打开系统文件选择器
-  else PlusMenu.find(item => item.id === value)?.run() // 执行扩展登记的操作
 }
 function add(list: FileList | File[] | null | undefined) {
   for (const file of Array.from(list ?? [])) files.value.push({ file, url: file.type.startsWith('image/') ? URL.createObjectURL(file) : undefined })

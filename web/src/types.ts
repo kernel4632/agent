@@ -12,10 +12,8 @@
 import type { Component } from 'vue'
 import type { API } from './api'
 import type { Agent } from './Agent'
-// 扩展往各登记表里放的条目。
-export interface PlusItem { id: string; label: string; run: () => void }
+// 后端登记、设置页渲染的表单描述（settings 扩展的 ctx.use('settings').add 通道，见 settings.forms op）。
 export interface SettingForm { id: string; title: string; description?: string; note?: string; fields?: unknown }
-export interface Panel { id: string; title: string; component: Component }
 
 // 图标数据（@hugeicons/core-free-icons 的导出是对象或 readonly 元组数组），交给 Components.Icon 渲染。
 export type IconData = Record<string, unknown> | readonly unknown[]
@@ -75,15 +73,13 @@ export interface ShellApi {
   listen(): () => void
 }
 
-// 宿主共享表：main.ts 造好 Agent / API / History / Components，Extension.load 补 Panels / Settings，
-// shell 扩展挂 shell。没有壳时 shell 为 undefined，扩展要用可选链。
+// 宿主共享表：main.ts 造好 Agent / API / History / Components；shell 扩展挂 shell。
+// 没有壳时 shell 为 undefined，扩展要用可选链。
 export interface Shared {
   Agent: typeof Agent
   API: typeof API
   History: { group(state: typeof Agent['state']): unknown[] }
   Components: Record<string, Component>
-  Panels?: Panel[]
-  Settings?: SettingForm[]
   shell?: ShellApi
 }
 
@@ -102,9 +98,6 @@ export interface App {
   components: { wrap(key: string, wrap: (Original: Component) => Component): () => void }
   toolViews: { add(toolName: string, view: Component): void }
   shell: ShellApi | undefined
-  plus: { add(item: PlusItem): void }
-  settings: { add(form: SettingForm): void }
-  panels: { add(panel: Panel): void }
   style(css: string): void
 }
 

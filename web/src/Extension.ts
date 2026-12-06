@@ -3,7 +3,6 @@
 
 - 组件表 Components：本体启动时登记；扩展换掉某一项或在外面包一层，多个扩展按加载顺序叠，后加载的在外层。
 - ToolViews：按工具名替换 ToolCall 的内容区（diff、shell 实时输出等）。
-- PlusMenu：加号菜单的追加项。原版加号只负责上传文件；设置、会话、任务等不要再往这里塞，改走 app.shell。
 - app.shell：由 shell 扩展挂上，提供 tabs / header / pages / bar / overlay。没有壳时为 undefined。
 - 图标：扩展 import '@hugeicons/core-free-icons' 的图标数据，用组件表里的 Components.Icon 渲染。
 - patch：包任意导出对象上的方法（Agent.send、History.group……），每层外面有兜底，扩展抛错就跳过这一层。
@@ -21,17 +20,11 @@
 import { markRaw, reactive, type Component } from 'vue'
 import { API } from './api'
 
-export interface PlusItem { id: string; label: string; run: () => void }
-export interface SettingForm { id: string; title: string; fields?: unknown }
-export interface Panel { id: string; title: string; component: Component }
 type Wrap = (original: any) => any
 interface Layer { owner: string; wrap: Wrap }
 
 export const Components = reactive({}) as Record<string, Component>
 export const ToolViews = reactive({}) as Record<string, Component>
-export const PlusMenu = reactive([]) as PlusItem[]
-export const Settings = reactive([]) as SettingForm[]
-export const Panels = reactive([]) as Panel[]
 // 扩展页用：每个扩展的状态，以及它包了哪些点。
 export const Loaded = reactive([]) as { name: string; patched: string[]; error?: string }[]
 
@@ -88,9 +81,6 @@ function scope(name: string, shared: Record<string, unknown>) {
     },
     toolViews: { add(toolName: string, view: Component) { ToolViews[toolName] = markRaw(view); own(() => delete ToolViews[toolName]) } },
     get shell() { return shared.shell as any },
-    plus: { add(item: PlusItem) { PlusMenu.push(item); own(() => PlusMenu.splice(PlusMenu.indexOf(item), 1)) } },
-    settings: { add(form: SettingForm) { Settings.push(form); own(() => { const index = Settings.indexOf(form); if (index >= 0) Settings.splice(index, 1) }) } },
-    panels: { add(panel: Panel) { const item = { ...panel, component: markRaw(panel.component) }; Panels.push(item); own(() => { const index = Panels.indexOf(item); if (index >= 0) Panels.splice(index, 1) }) } },
     style(css: string) { const element = Object.assign(document.createElement('style'), { textContent: css }); document.head.append(element); own(() => element.remove()) },
   }
 }
@@ -111,8 +101,6 @@ export const Extension = {
   register(table: Record<string, Component>) { for (const [key, value] of Object.entries(table)) Components[key] = markRaw(value) },
   // 按后端给的顺序加载；某个扩展启动失败就撤掉它已做的改动，继续加载下一个。
   async load(shared: Record<string, unknown>) {
-    shared.Panels = Panels
-    shared.Settings = Settings
     const entries = await API.extensions().catch(() => [])
     for (const entry of entries) await Extension.run(entry.name, shared, () => import(/* @vite-ignore */ entry.url))
   },

@@ -1,7 +1,8 @@
 /*
 扩展加载器：扫描项目 extensions/ 与 ~/.agents/extensions，按 requires 拓扑、再按 after 调整，
-逐个执行 backend.js。协议版本对不上、依赖缺失、循环依赖或启动失败的，记下原因并撤掉已做改动，不挡住开机。
+逐个执行 backend.js。依赖缺失、循环依赖或启动失败的，记下原因并撤掉已做改动，不挡住开机。
 被依赖的扩展停用时，依赖它的跟着停。前端入口按需打包。
+协议不做版本检查：本仓库的扩展跟基座同源发布，老协议扩展不存在。
 */
 
 import { readdir, readFile, stat } from 'node:fs/promises'
@@ -11,7 +12,6 @@ import { Extension } from './Extension.js'
 import { Bundle } from './Bundle.js'
 import { Store } from './Store.js'
 
-export const BASE = 1                                                     // 本基座的扩展协议版本
 const root = join(import.meta.dir, '../..')
 const loaded = new Map()                                                 // name -> { name, folder, manifest, error?, frontend? }
 
@@ -32,52 +32,58 @@ async function scan(dir) {
     return entries
 }
 
-function compatible(manifest) {
-    if (manifest.base === undefined) return true
-    const base = Number(manifest.base)
-    return Number.isFinite(base) && base === BASE
-}
-
-// requires 是硬边：缺了或上游没启动，自己也不启动。after 在对方也在集合里时是软边。同级按名字排。
+/*
+拓扑排序 + 依赖检查：
+- requires 是硬边：指向候选集外的名字、或指向一个已失败的扩展，自己跟着失败（失败沿依赖链向上传播，报「缺少依赖 <那个名字>」）。
+- after 是软边：对方不在候选集里就不算数，不挡启动。
+- 剩下的节点跑 Kahn 拓扑；排不出去的就是环成员，同级按名字序稳定输出。
+*/
 function sort(entries) {
     const byName = new Map(entries.map(item => [item.name, item]))
     const fail = []
-    const blocked = new Set()
-    const reason = (name, error) => { if (!blocked.has(name)) { blocked.add(name); fail.push({ ...byName.get(name), error }) } }
+    const bad = new Map()                        // name -> 失败原因；在被依赖图里向上传播
+    const dependents = new Map()                 // name -> requires 它的名字列表（传播失败用）
+    const mark = (name, error) => { if (bad.has(name)) return false; bad.set(name, error); return true }
+
+    // 先记 requires 反向边；指向候选集外的当场标坏。
     for (const item of entries) {
-        for (const name of item.manifest.requires ?? []) if (!byName.has(name)) reason(item.name, `缺少依赖 ${name}`)
-    }
-    let changed = true
-    while (changed) {
-        changed = false
-        for (const item of entries) {
-            if (blocked.has(item.name)) continue
-            for (const name of item.manifest.requires ?? []) if (blocked.has(name)) { reason(item.name, `缺少依赖 ${name}`); changed = true }
+        for (const name of item.manifest.requires ?? []) {
+            const list = dependents.get(name) ?? []
+            list.push(item.name)
+            dependents.set(name, list)
+            if (!byName.has(name)) mark(item.name, `缺少依赖 ${name}`)
         }
     }
-    const rest = entries.filter(item => !blocked.has(item.name))
-    const degree = new Map(rest.map(item => [item.name, 0]))
-    const edges = new Map(rest.map(item => [item.name, []]))
-    const add = (from, to) => {
-        if (!degree.has(to)) return
-        edges.get(to).push(from)
-        degree.set(from, degree.get(from) + 1)
+    // 坏节点的工作表传播：依赖坏节点的也坏，原因写它直接依赖的那个坏名字。
+    const pending = [...bad.keys()]
+    while (pending.length) {
+        const name = pending.shift()
+        for (const up of dependents.get(name) ?? []) if (mark(up, `缺少依赖 ${name}`)) pending.push(up)
     }
-    for (const item of rest) {
-        for (const name of item.manifest.requires ?? []) add(item.name, name)
-        for (const name of item.manifest.after ?? []) add(item.name, name)
+    for (const [name, error] of bad) fail.push({ ...byName.get(name), error })
+
+    // 活着的节点按 requires + after（对方也在集合里）建图跑 Kahn。
+    const degree = new Map()                     // 入度：还差几个上游没排完
+    const unlocks = new Map()                    // 上游名 -> 它解锁的下游名列表
+    for (const item of entries) if (!bad.has(item.name)) { degree.set(item.name, 0); unlocks.set(item.name, []) }
+    const link = (from, to) => { unlocks.get(to).push(from); degree.set(from, degree.get(from) + 1) }
+    for (const item of entries) {
+        if (bad.has(item.name)) continue
+        for (const name of item.manifest.requires ?? []) if (degree.has(name)) link(item.name, name)
+        for (const name of item.manifest.after ?? []) if (degree.has(name)) link(item.name, name)
     }
-    const ready = rest.map(item => item.name).filter(name => degree.get(name) === 0).sort()
+    const ready = [...degree].filter(([, count]) => count === 0).map(([name]) => name).sort()
     const ordered = []
     while (ready.length) {
         const name = ready.shift()
         ordered.push(byName.get(name))
-        for (const next of (edges.get(name) ?? []).sort()) {
+        for (const next of unlocks.get(name).sort()) {
             degree.set(next, degree.get(next) - 1)
             if (degree.get(next) === 0) ready.push(next), ready.sort()
         }
     }
-    for (const item of rest) if (!ordered.includes(item)) fail.push({ ...item, error: '循环依赖' })
+    // 入度还挂着的不是缺依赖（那是传播解决的），只可能是环。
+    for (const item of entries) if (!bad.has(item.name) && degree.get(item.name) > 0) fail.push({ ...item, error: '循环依赖' })
     return { ordered, fail }
 }
 
@@ -89,6 +95,8 @@ function hooks() {
 
 async function weave(entry) {
     if (await exists(join(entry.folder, 'backend.js'))) {
+        // 时间戳绕过 Bun 的 ESM import 缓存：toggle 开关会走 Loader.start 重新 weave 同一路径，
+        // 不加时间戳会拿到上一次的旧模块，扩展改动不生效。
         const module = await import(`${entry.folder}/backend.js?t=${Date.now()}`)
         const ctx = Extension.scope(entry.name, hooks())
         await module.default(ctx)
@@ -98,7 +106,6 @@ async function weave(entry) {
 }
 
 export const Loader = {
-    BASE,
     hook(next) { context = { ...context, ...next } },
     roots() { return [join(root, 'extensions'), join(homedir(), '.agents', 'extensions')] },
 
@@ -124,8 +131,7 @@ export const Loader = {
         const found = []
         const skipped = []
         for (const entry of await Loader.scan(options.roots ?? Loader.roots())) {
-            if (!compatible(entry.manifest)) skipped.push({ ...entry, error: `扩展协议 ${entry.manifest.base} 与基座 ${BASE} 不匹配` })
-            else if (disabled.has(entry.name)) skipped.push({ ...entry, error: '已关闭' })
+            if (disabled.has(entry.name)) skipped.push({ ...entry, error: '已关闭' })
             else found.push(entry)
         }
         const { ordered, fail } = sort(found)
