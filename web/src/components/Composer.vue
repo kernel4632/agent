@@ -8,7 +8,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { Agent } from '../Agent'
 import Icon from './Icon.vue'
 import { KimaButton, KimaMenu, KimaMorph } from '@kernel4632/kima'
-import { ArrowUp02Icon, PlayIcon, StopIcon, Upload04Icon } from '@hugeicons/core-free-icons'
+import { ArrowUp02Icon, PlayIcon, PlusIcon, StopIcon, Upload04Icon } from '@hugeicons/core-free-icons'
 const morph = ref()
 const textarea = ref<HTMLTextAreaElement>()
 const picker = ref<HTMLInputElement>()
@@ -24,13 +24,14 @@ const action = computed(() => {
   const last = Agent.state.history.at(-1)
   return Agent.state.stopped || last?.role === 'error' ? 'continue' as const : 'idle' as const
 })
+// 换行或折行 → 展开；清空 → 收起；展开后不回算，否则变宽又判成一行。
 function auto({ expanded }: { expanded: boolean }) {
   const element = textarea.value
   if (!element || composing.value) return null
   if (expanded) return element.value === '' && !files.value.length ? false : null
   return element.value.includes('\n') || element.scrollHeight > 40 || files.value.length > 0 ? true : null
 }
-// 清空时保留高度补间（正文少掉的行平滑收起），打字途中撤掉；附件增删后补测一拍，让展开态重算。
+// 清空时保留高度补间（正文少掉的行平滑收起），打字途中撤掉。
 watch(draft, value => {
   textarea.value?.closest('.composer__editor')?.toggleAttribute('data-morph-reflow', value === '' && !files.value.length)
   if (!composing.value) morph.value?.measure()
@@ -71,7 +72,7 @@ function enter(event: KeyboardEvent) {
     </div>
     <div class="composer__actions">
       <KimaMenu class="composer__plus" :items="menuItems" icon-only label="上传文件" placement="top-start" @select="picker?.click()">
-        <template #trigger><span aria-hidden="true">+</span></template>
+        <template #trigger><Icon :icon="PlusIcon" :size="18" /></template>
       </KimaMenu>
       <KimaButton class="composer__send" icon-only :disabled="action === 'idle'" :label="states[action][0]" @click="submit">
         <Icon :icon="states[action][1]" :size="18" />
@@ -132,8 +133,7 @@ function enter(event: KeyboardEvent) {
   min-height: 0;
   border-radius: var(--kima-radius-full);
   background: var(--kima-color-layer-3);
-  font-size: var(--kima-font-size-title-medium);
-  line-height: 1;
+  color: var(--kima-color-on-surface-variant);
   pointer-events: auto;
 }
 .composer__send {
