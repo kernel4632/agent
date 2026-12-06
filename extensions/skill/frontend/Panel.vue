@@ -145,7 +145,6 @@ onMounted(load)
     <ui.Search v-model="query" class="skill__search" placeholder="搜索技能" label="搜索技能" />
     <span v-if="items" class="skill__count">{{ skills.length }} 个技能，{{ enabledCount }} 个已启用</span>
   </div>
-
   <p v-if="!items" class="skill__loading">正在读取技能…</p>
   <ui.Empty
     v-else-if="!visible.length" :icon="BookOpen01Icon"
@@ -207,16 +206,16 @@ onMounted(load)
 </template>
 
 <style scoped>
-.skill__toolbar { align-items: center; }
-.skill__search { flex: 1; min-width: 0; }
-.skill__count { flex: none; color: var(--faint); font-size: 12.5px; white-space: nowrap; }
+/* 搜索框独占一行，计数换到下一行的右端（kit 的 .ui-toolbar 负责 wrap 与间距，这里只摆本页的两块）。 */
+.skill__search { flex: 1 1 100%; }
+.skill__count { order: 1; width: 100%; color: var(--faint); font-size: 12.5px; line-height: 18px; white-space: nowrap; text-align: right; }
 .skill__error { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .skill__error .ui-error { margin: 0; }
 
 .skill__loading {
   margin: 0;
   padding: 32px 20px;
-  border-radius: 20px;
+  border-radius: var(--card-radius, 20px);
   background: var(--soft);
   color: var(--faint);
   font-size: 13px;
@@ -241,18 +240,18 @@ onMounted(load)
 .skill__bulk-count { color: var(--muted); font-size: 13px; line-height: 20px; }
 .skill__bulk-spacer { flex: 1; }
 
-/* 卡片和行的几何照旧版 SettingsView：行高 80 上下、内边距 12/20、图标块 44。 */
-.skill__card { overflow: hidden; border-radius: 20px; background: var(--soft); }
+/* 卡片和行的几何照旧版 SettingsView：行高 80 上下、内边距 12/20；图标块与设置首页统一 40 / 12。 */
+.skill__card { overflow: hidden; border-radius: var(--card-radius, 20px); background: var(--soft); }
 .skill__row { display: flex; align-items: center; gap: 16px; padding: 14px 20px; }
 .skill__row + .skill__row { border-top: .5px solid var(--line); }
 
 .skill__icon {
   display: grid;
-  width: 44px;
-  height: 44px;
-  flex: 0 0 44px;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
   place-items: center;
-  border-radius: 14px;
+  border-radius: 12px;
   background: color-mix(in srgb, var(--accent) 14%, transparent);
   color: var(--accent);
 }

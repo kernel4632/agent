@@ -242,7 +242,7 @@ onMounted(() => {
 .mcp__list { display: flex; flex-direction: column; gap: 16px; }
 .mcp__head { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .mcp__lead { flex: 1; margin: 0; color: var(--muted); font-size: 14px; line-height: 22px; }
-.mcp__card { overflow: hidden; border-radius: 20px; background: var(--soft); }
+.mcp__card { overflow: hidden; border-radius: var(--card-radius, 20px); background: var(--soft); }
 .mcp__row + .mcp__row { border-top: .5px solid var(--line-soft); }
 /* 行内容走 KimaListItem 的 label / supporting 槽，失败时把 supporting 换成危险色（旧版 mcp-row__error）。 */
 .mcp__row.is-fail :deep(.kima-list-item__supporting) { color: var(--danger); }
@@ -263,7 +263,7 @@ onMounted(() => {
 .mcp__empty {
   margin: 0;
   padding: 40px 20px;
-  border-radius: 20px;
+  border-radius: var(--card-radius, 20px);
   background: var(--soft);
   color: var(--muted);
   text-align: center;
@@ -272,7 +272,7 @@ onMounted(() => {
 
 /* 详情：控件定宽和旧版 mcp-control 一致，窄屏铺满。 */
 .mcp__control { width: 300px; max-width: 100%; }
-.mcp__missing { display: grid; justify-items: start; gap: 16px; padding: 24px; border-radius: 20px; background: var(--soft); }
+.mcp__missing { display: grid; justify-items: start; gap: 16px; padding: 24px; border-radius: var(--card-radius, 20px); background: var(--soft); }
 .mcp__missing p { margin: 0; color: var(--muted); font-size: 14px; }
 
 /* 设置页在窄容器里（Page 定义的 set 容器）：控件换到标题下面并占满整行，

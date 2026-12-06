@@ -17,10 +17,14 @@ const panel = ref<'model' | 'context' | null>(null)
 const efforts: Record<string, string> = { minimal: '最低', low: '低', medium: '中', high: '高', xhigh: '极高' }
 const model = computed(() => Agent.state.models.find(item => item.id === Agent.state.model))
 // 面板候选按 id 去重：供应商配置里同一模型可能登记两次（实测快照里就出现两条同 id 的 rwkv-test），
-// 画两行一样的没意义，还会撞 v-for 的 key。
+// 画两行一样的没意义，还会撞 v-for 的 key。停用的供应商（off）不在候选里，但当前模型要留着，否则名字显示不出来。
 const models = computed(() => {
   const seen = new Set<string>()
-  return Agent.state.models.filter(item => seen.has(item.id) ? false : (seen.add(item.id), true))
+  return Agent.state.models.filter(item => {
+    if (seen.has(item.id)) return false
+    seen.add(item.id)
+    return !item.off || item.id === Agent.state.model
+  })
 })
 const tokens = (value?: number) => value === undefined ? '无' : value >= 1e6 ? `${(value / 1e6).toFixed(1).replace(/\.0$/, '')}M` : value >= 1000 ? `${(value / 1000).toFixed(1).replace(/\.0$/, '')}k` : String(value)
 

@@ -30,9 +30,11 @@ const kima = name => /** @type {import('vue').Component} */ (resolveDynamicCompo
 /** @param {Component} Icon @returns {UiKit} */
 export function kit(Icon) {
     if (made) return made
+    // 图标一律走宿主的 Icon（唯一渲染器，线宽按尺寸算）：不再直接用 KimaIcon 的默认 2，
+    // h() 里 kima('KimaIcon') 当组件用时拿不到宿主上下文，尺寸/线宽都不受控。
     /** @param {import('agent-extension').IconData} [icon] @param {string} [tone] */
-    const tile = (icon, tone) => h('span', { class: ['ui-tile', `ui-tile--${tone || 'plain'}`], 'aria-hidden': 'true' }, [h(kima('KimaIcon'), { icon, size: 20 })])
-    const chevron = () => h('span', { class: 'ui-chevron' }, [h(kima('KimaIcon'), { icon: ArrowRight01Icon, size: 16 })])
+    const tile = (icon, tone) => h('span', { class: ['ui-tile', `ui-tile--${tone || 'plain'}`], 'aria-hidden': 'true' }, [h(Icon, { icon, size: 20 })])
+    const chevron = () => h('span', { class: 'ui-chevron' }, [h(Icon, { icon: ArrowRight01Icon, size: 16 })])
 
     const List = defineComponent({
         props: { title: String, note: String },
@@ -196,7 +198,12 @@ export function kit(Icon) {
 
     const Empty = defineComponent({
         props: { icon: [Object, Array], title: String, text: String },
-        setup: (props, { slots }) => () => h('div', { class: 'ui-empty' }, [props.icon && h(kima('KimaIcon'), { icon: props.icon, size: 32 }), h('strong', props.title), props.text && h('p', props.text), slots.default?.()]),
+        // 空态图标和列表图标走同一个 KimaIcon（尺寸 / 颜色由 .ui-empty__icon 定），
+        // 以前用 kit 的 Icon 包一层，32px 空心细描边在深底上几乎看不见。
+        setup: (props, { slots }) => () => h('div', { class: 'ui-empty' }, [
+            props.icon && h('span', { class: 'ui-empty__icon' }, [h(kima('KimaIcon'), { icon: props.icon, size: 32 })]),
+            h('strong', props.title), props.text && h('p', props.text), slots.default?.(),
+        ]),
     })
 
     // 标签页：KimaTabs 直通。items 是 { value, label }，插槽 #tab / #panel 原样交给 KimaTabs；

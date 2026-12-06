@@ -102,12 +102,12 @@ onMounted(load)
 .extension-head p { margin: 0; color: var(--muted); font-size: 14px; line-height: 22px; }
 .extension-reload { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 10px 10px 16px; border-radius: 16px; background: color-mix(in srgb, var(--accent) 10%, transparent); font-size: 13px; }
 
-.extension-card { overflow: hidden; border-radius: 24px; background: var(--soft); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
+.extension-card { overflow: hidden; border-radius: var(--card-radius, 20px); background: var(--soft); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
 .extension-row { display: flex; align-items: center; gap: 16px; padding: 14px 20px; }
 .extension-row + .extension-row { border-top: .5px solid var(--line); }
 .extension-row__icon {
-  display: grid; width: 44px; height: 44px; flex: 0 0 44px; place-items: center;
-  border-radius: 14px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);
+  display: grid; width: 40px; height: 40px; flex: 0 0 40px; place-items: center;
+  border-radius: 12px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);
 }
 .extension-row.is-error .extension-row__icon { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
 .extension-row__copy { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; }
@@ -124,7 +124,7 @@ onMounted(load)
 .extension-tag.is-off { color: var(--faint); }
 .extension-tag.is-error { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
 
-.extension-empty { margin: 0; padding: 32px 20px; border-radius: 24px; background: var(--soft); color: var(--muted); text-align: center; font-size: 14px; line-height: 22px; }
+.extension-empty { margin: 0; padding: 32px 20px; border-radius: var(--card-radius, 20px); background: var(--soft); color: var(--muted); text-align: center; font-size: 14px; line-height: 22px; }
 
 @media (max-width: 767px) {
   .extension-row { align-items: flex-start; flex-wrap: wrap; padding: 14px 16px; }
