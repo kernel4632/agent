@@ -10,8 +10,7 @@
 自动规则由 auto 回调提供：换行数 > 1 或实际折行 → 展开；清空 → 收起。
 
 与官方唯一的差异（本项目业务，均不影响官方几何）：
-1. 两个按钮仍是官方的手写 <button> 与官方 CSS（40px 圆 / 40px 胶囊「发送」），
-   只把「+」的点击从插换行改成开文件选择器，「发送」的文字随三态变（发送 / 停止 / 继续）；
+1. 「+」是上传菜单（触发器压成官方那个 40px 正圆），「发送」是三态图标钮（↑ / ■ / ▶）；
 2. 附件条挂在输入岛顶部，走显隐通道；
 3. Enter 发送、Shift+Enter 换行（官方 Enter 换行）；
 4. 文件拖到输入岛时边框亮强调色。
@@ -22,27 +21,22 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { Agent } from '../Agent'
 import Icon from './Icon.vue'
 import { KimaMenu, KimaMorph } from '@kernel4632/kima'
-import { ArrowUp02Icon, PlayIcon, StopIcon, Upload04Icon } from '@hugeicons/core-free-icons'
+import { ArrowUp02Icon, Cancel01Icon, PlayIcon, StopIcon, Upload04Icon } from '@hugeicons/core-free-icons'
 
 const morph = ref()
 const textarea = ref<HTMLTextAreaElement>()
 const draft = ref('')
-let composing = false                  // 输入法选字中：不测量不判定，选完再补一次
+const composing = ref(false)                     // 输入法选字中：不测量不判定，选完再补一次
 
 // --- 本项目业务状态 ---
 const files = ref<{ file: File; url?: string }[]>([])   // 附件及图片预览地址
 const dragging = ref(false)            // 文件是否拖到了输入岛上方
 const picker = ref<HTMLInputElement>()                 // 隐藏的系统文件选择器
 
-function singleLineHeight(element: HTMLTextAreaElement) {
-  const view = element.ownerDocument!.defaultView!
-  const style = view.getComputedStyle(element)
-  const px = (value: string) => parseFloat(value) || 0
-  return (
-    (parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.5) +
-    px(style.paddingTop) +
-    px(style.paddingBottom)
-  )
+// 单行高度 = 行高 + 上下内衬，auto 用它判断「内容是不是已经折行了」。
+const singleLineHeight = (element: HTMLTextAreaElement) => {
+  const style = getComputedStyle(element)
+  return parseFloat(style.lineHeight) + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)
 }
 
 /* 业务规则留在宿主（官方原文）：换行超过一行或内容实际折行时展开，清空后收起。
@@ -50,7 +44,7 @@ function singleLineHeight(element: HTMLTextAreaElement) {
  * 本项目业务：有附件时强制展开。 */
 function autoExpand({ expanded }: { expanded: boolean }) {
   const element = textarea.value
-  if (!element || composing) return null
+  if (!element || composing.value) return null
   if (expanded) return element.value === '' && files.value.length === 0 ? false : null
   const multiline = element.value.includes('\n')
   const wrapped = element.scrollHeight > singleLineHeight(element) + 1
@@ -74,26 +68,8 @@ watch(
 
 /* 内容变化不一定改变尺寸（空行 → 字符），主动补一次测量让 auto 立刻判定。 */
 function measure() {
-  if (composing) return
+  if (composing.value) return
   morph.value?.measure()
-}
-
-function handleInput(event: Event) {
-  if ((event as InputEvent).isComposing) return
-  measure()
-}
-
-function handleCompositionStart() {
-  composing = true
-}
-
-function handleCompositionEnd() {
-  composing = false
-  nextTick(measure)
-}
-
-function focusInput() {
-  textarea.value?.focus()
 }
 
 // --- 以下为本项目业务 ---
@@ -111,9 +87,13 @@ const action = computed(() => {
 const labels: Record<string, string> = { stop: '停止', send: '发送', continue: '继续', idle: '发送' }
 
 // 上传菜单（行为与移植前一致）：点「+」先出现「上传文件」一项，再开系统文件选择器。
-const menu = ref(false)
 const menuItems = [{ value: 'composer:upload', label: '上传文件', icon: Upload04Icon }]
-function onMenu(value: string) { if (value === 'composer:upload') picker.value?.click() }
+function onMenu() { picker.value?.click() }
+
+// 占用的图片预览地址要逐个释放，否则一直留在内存里。
+function release() {
+  for (const item of files.value) if (item.url) URL.revokeObjectURL(item.url)
+}
 
 function add(list: FileList | File[] | null | undefined) {
   for (const file of Array.from(list ?? [])) {
@@ -142,7 +122,7 @@ function submit() {
   if (action.value !== 'send') return
   Agent.send(draft.value.trim(), files.value.map(item => item.file))
   draft.value = ''                                // 发送后清空草稿和附件
-  for (const item of files.value) if (item.url) URL.revokeObjectURL(item.url)
+  release()
   files.value = []
   nextTick(() => { measure(); textarea.value?.focus() })
 }
@@ -160,7 +140,7 @@ function enter(event: KeyboardEvent) {
     :class="{ 'is-dragging': dragging }"
     :auto="autoExpand"
     label="消息输入区"
-    @click="focusInput"
+    @click="textarea?.focus()"
     @dragover.prevent="dragging = true"
     @dragleave="dragging = false"
     @drop.prevent="drop"
@@ -170,7 +150,9 @@ function enter(event: KeyboardEvent) {
       <div v-for="(item, index) in files" :key="index" class="composer__file" :class="{ 'is-image': item.url }">
         <img v-if="item.url" :src="item.url" alt="" />
         <span v-else>{{ item.file.name }}</span>
-        <button type="button" class="composer__remove" aria-label="移除附件" title="移除" @click="remove(index)">×</button>
+        <button type="button" class="composer__remove" aria-label="移除附件" title="移除" @click="remove(index)">
+          <Icon :icon="Cancel01Icon" :size="14" />
+        </button>
       </div>
     </div>
 
@@ -194,11 +176,11 @@ function enter(event: KeyboardEvent) {
             rows="1"
             placeholder="有什么想做的？"
             aria-label="消息"
-            @input="handleInput"
+            @input="measure()"
             @keydown.enter="enter"
             @paste="paste"
-            @compositionstart="handleCompositionStart"
-            @compositionend="handleCompositionEnd"
+            @compositionstart="composing = true"
+            @compositionend="composing = false; nextTick(measure)"
           ></textarea>
         </div>
       </div>
@@ -206,7 +188,6 @@ function enter(event: KeyboardEvent) {
       <div class="composer__actions" data-morph-part="row">
         <div class="composer__leading" data-morph-part="leading">
           <KimaMenu
-            v-model:open="menu"
             class="composer__plus"
             :items="menuItems"
             icon-only
@@ -367,58 +348,13 @@ function enter(event: KeyboardEvent) {
   pointer-events: auto;
 }
 
-/* 发送钮：官方手写 <button> 的交互。
- * 命中区按触摸标准外扩到 --kima-touch-target（48px），不动布局。 */
-.composer__send {
-  appearance: none;
-  border: 0;
-  font-family: inherit;
-  cursor: pointer;
-}
-
-.composer__send:focus-visible {
-  outline: var(--kima-focus-ring-width) solid var(--kima-color-focus-ring);
-  outline-offset: var(--kima-focus-ring-offset);
-}
-
-.composer__send::before {
-  content: '';
-  position: absolute;
-  inset: calc((var(--kima-touch-target) - var(--composer-row)) / -2);
-  border-radius: var(--kima-radius-full);
-}
-
-/* 两个按钮：官方手写 <button> 与官方样式。
- * 命中区按触摸标准外扩到 --kima-touch-target（48px），不动布局。 */
-.composer__send {
-  appearance: none;
-  border: 0;
-  font-family: inherit;
-  cursor: pointer;
-}
-
-.composer__send:focus-visible {
-  outline: var(--kima-focus-ring-width) solid var(--kima-color-focus-ring);
-  outline-offset: var(--kima-focus-ring-offset);
-}
-
-.composer__send::before {
-  content: '';
-  position: absolute;
-  inset: calc((var(--kima-touch-target) - var(--composer-row)) / -2);
-  border-radius: var(--kima-radius-full);
-}
-
-/* 「+」：KimaMenu 的触发器压成官方那个 40px 正圆——
- * 宽度/高度/圆角/底色/字号全部对齐官方 .composer__round，只是行为换回上传菜单。 */
+/* 「+」：KimaMenu 的触发器压成官方那个 40px 正圆。
+ * 触达令牌换成一行高，trigger 的宽高自动跟着走；只需补圆角、底色、字号。 */
 .composer__plus {
   --kima-touch-target: var(--composer-row);
 }
 
 .composer__plus :deep(.kima-menu__trigger) {
-  width: var(--composer-row);
-  min-width: var(--composer-row);
-  height: var(--composer-row);
   min-height: 0;
   padding: 0;
   justify-content: center;
@@ -430,8 +366,14 @@ function enter(event: KeyboardEvent) {
   line-height: 1;
 }
 
-/* 发送：40px 正圆图标钮，三态换图标（↑ / ■ / ▶）。 */
+/* 发送钮：官方手写 <button> 的交互（state-layer / press / focus-ring / disabled 摊平）。
+ * 命中区按触摸标准外扩到 --kima-touch-target（48px），不动布局。
+ * 40px 正圆图标钮，三态换图标（↑ / ■ / ▶）。 */
 .composer__send {
+  appearance: none;
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
   position: relative;
   display: grid;
   place-items: center;
@@ -449,6 +391,20 @@ function enter(event: KeyboardEvent) {
     opacity var(--kima-duration-effects) var(--kima-curve-standard);
 }
 
+.composer__send:focus-visible {
+  outline: var(--kima-focus-ring-width) solid var(--kima-color-focus-ring);
+  outline-offset: var(--kima-focus-ring-offset);
+}
+
+/* 命中区外扩：视觉 40，触摸目标 48，不占布局。 */
+.composer__send::before {
+  content: '';
+  position: absolute;
+  inset: calc((var(--kima-touch-target) - var(--composer-row)) / -2);
+  border-radius: var(--kima-radius-full);
+}
+
+/* 状态层：悬停 / 聚焦的淡淡一层色，压在图标下面。 */
 .composer__send::after {
   content: '';
   position: absolute;
@@ -471,11 +427,7 @@ function enter(event: KeyboardEvent) {
 
 .composer__send:active:not(:disabled) {
   transform: scale(var(--kima-press-scale));
-  transition:
-    transform 60ms var(--kima-curve-accelerate),
-    background-color var(--kima-duration-effects) var(--kima-curve-standard),
-    color var(--kima-duration-effects) var(--kima-curve-standard),
-    opacity var(--kima-duration-effects) var(--kima-curve-standard);
+  transition: transform 60ms var(--kima-curve-accelerate);
 }
 
 .composer__send:disabled {
