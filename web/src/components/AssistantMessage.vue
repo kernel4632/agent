@@ -53,11 +53,32 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
 
 <style scoped>
 /* 正文的排版基线；块的间距用 markstream 自己的默认，不逐块接管。 */
-.assistant { color: var(--text); font-size: 16px; line-height: 1.75; overflow-wrap: anywhere; }
-.assistant :deep(.markstream-vue) { font-size: inherit; line-height: inherit; }
+.assistant {
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.assistant :deep(.markstream-vue) {
+  font-size: inherit;
+  line-height: inherit;
+}
+
 /* markstream 每块包两层 .node-slot > .node-content，首尾块的外边距要落到真正的元素上。 */
 .assistant :deep(.node-slot:first-child > .node-content > *) { margin-top: 0; }
 .assistant :deep(.node-slot:last-child > .node-content > *) { margin-bottom: 0; }
+
 /* 流式光标：正文或标题的末尾跟一个呼吸的小圆点。 */
-.is-live :deep(.node-slot:last-child > .node-content > :is(.paragraph-node, .heading-node))::after { content: ''; display: inline-block; width: 8px; height: 8px; margin-left: 4px; border-radius: 50%; background: var(--text); vertical-align: middle; animation: pulse 1s ease-in-out infinite; }
+.is-live :deep(.node-slot:last-child > .node-content > :is(.paragraph-node, .heading-node))::after {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 4px;
+  border-radius: 50%;
+  background: var(--text);
+  vertical-align: middle;
+  animation: pulse 1s ease-in-out infinite;
+}
 </style>

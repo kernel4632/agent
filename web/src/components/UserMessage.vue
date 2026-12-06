@@ -14,9 +14,13 @@ const props = defineProps<{ message: Message }>()
 const editing = ref(false)           // 是否处于编辑态
 const draft = ref('')                // 编辑中的正文
 const field = ref()
-const parts = computed(() => typeof props.message.content === 'string' ? [{ type: 'text', text: props.message.content }] : props.message.content as any[])
-const text = computed(() => parts.value.filter(part => part.type === 'text').map(part => part.text).join('\n'))     // 正文（各文字块拼起来）
-const files = computed(() => parts.value.filter(part => part.type === 'image' || part.type === 'file'))            // 附件
+// 消息内容统一成片段数组：纯字符串就是一条文字片段
+const parts = computed(() => typeof props.message.content === 'string'
+  ? [{ type: 'text', text: props.message.content }]
+  : props.message.content as any[])
+// 正文 = 各文字块拼起来；附件 = 图片和文件
+const text = computed(() => parts.value.filter(part => part.type === 'text').map(part => part.text).join('\n'))
+const files = computed(() => parts.value.filter(part => part.type === 'image' || part.type === 'file'))
 
 async function edit() {
   draft.value = text.value
@@ -51,7 +55,10 @@ function resend() {
     </form>
     <template v-else>
       <div v-if="text" class="user__bubble">{{ text }}</div>
-      <KimaButton class="user__tool" variant="standard" icon-only label="编辑" title="编辑后重新发送" :disabled="Agent.state.running" @click="edit">
+      <KimaButton
+        class="user__tool" variant="standard" icon-only label="编辑"
+        title="编辑后重新发送" :disabled="Agent.state.running" @click="edit"
+      >
         <Icon :icon="PencilEdit01Icon" :size="16" />
       </KimaButton>
     </template>
@@ -60,15 +67,69 @@ function resend() {
 
 <style scoped>
 /* 排版走 flex：气泡靠右，其余跟随其后。 */
-.user { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
-.user__bubble { max-width: min(85%, 600px); padding: 10px 16px; border-radius: 24px; background: var(--bubble); color: var(--text); font-size: 16px; line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
-.user__files { display: flex; max-width: 100%; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-.user__image { width: 120px; height: 120px; object-fit: cover; border-radius: 16px; border: 1px solid var(--line); }
-.user__file { min-width: 0; overflow-wrap: anywhere; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; color: var(--muted); }
+.user {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.user__bubble {
+  max-width: min(85%, 600px);
+  padding: 10px 16px;
+  border-radius: 24px;
+  background: var(--bubble);
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.user__files {
+  display: flex;
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.user__image {
+  width: 120px;
+  height: 120px;
+  object-fit: cover;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+}
+
+.user__file {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 13px;
+  color: var(--muted);
+}
+
 .user__tool { color: var(--ghost); }
 .user:hover .user__tool:enabled { color: var(--faint); }
 .user__tool:disabled { visibility: hidden; }
+
 /* 编辑表单铺满整行，KimaTextarea 裸用当输入。 */
-.user__edit { width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 24px; background: var(--surface); }
-.user__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.user__edit {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--surface);
+}
+
+.user__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
 </style>

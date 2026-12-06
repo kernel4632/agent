@@ -28,7 +28,10 @@ const lastError = computed(() => items.value.findLast(item => item.kind === 'err
       <component :is="Components.UserMessage" v-if="item.kind === 'user'" :message="item.message" />
       <component :is="Components.Process" v-else-if="item.kind === 'process'" :steps="item.steps" :live="item.live" />
       <component :is="Components.AssistantMessage" v-else-if="item.kind === 'assistant'" :text="item.text" :live="item.live" />
-      <component :is="Components.ErrorMessage" v-else-if="item.kind === 'error'" v-bind="item" :last="item.key === lastError && item === items.at(-1)" />
+      <component
+        :is="Components.ErrorMessage" v-else-if="item.kind === 'error'" v-bind="item"
+        :last="item.key === lastError && item === items.at(-1)"
+      />
       <component :is="Components.CompactMessage" v-else-if="item.kind === 'compact'" v-bind="item" />
     </template>
   </div>

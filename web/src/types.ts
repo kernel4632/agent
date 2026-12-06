@@ -32,8 +32,22 @@ export interface ShellPage {
   component: Component
   ids?: string[]
 }
-export interface ShellHeaderItem { id: string; icon?: IconData; label: string; title?: string; component?: Component; run?: () => void }
-export interface ShellBarItem { id: string; place: 'start' | 'tabs' | 'end'; icon?: IconData; label: string; title?: string; run?: () => void }
+export interface ShellHeaderItem {
+  id: string
+  icon?: IconData
+  label: string
+  title?: string
+  component?: Component
+  run?: () => void
+}
+export interface ShellBarItem {
+  id: string
+  place: 'start' | 'tabs' | 'end'
+  icon?: IconData
+  label: string
+  title?: string
+  run?: () => void
+}
 export interface ShellOverlay { id: string; component: Component }
 export interface ShellLookupItem { id: string; title?: string }
 
@@ -64,7 +78,10 @@ export interface ShellApi {
     open(id: string, title?: string): void
     close(id: string): void
     rename(id: string, title: string): void
-    restore(find?: (id: string) => Promise<ShellLookupItem | undefined | null> | ShellLookupItem | undefined | null): Promise<void>
+    /** 会话扩展给的查表函数：刷新后按它还原标签标题；返回空表示会话已删。 */
+    restore(find?: (id: string) =>
+      | Promise<ShellLookupItem | undefined | null>
+      | ShellLookupItem | undefined | null): Promise<void>
   }
   header: { list: ShellHeaderItem[]; add(item: ShellHeaderItem): () => void; toggle(id: string): void }
   pages: { list: ShellPage[]; add(item: ShellPage): () => void; open(id: string): void }

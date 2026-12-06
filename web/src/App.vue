@@ -65,12 +65,32 @@ onBeforeUnmount(() => resize?.disconnect())
 <style scoped>
 * { box-sizing: border-box; }
 html, body, #app { height: 100%; margin: 0; }
-body { background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif; font-size: 15px; -webkit-font-smoothing: antialiased; }
-button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* 增强键盘焦点：轮廓加粗、离元素更远，颜色始终用强调色。 */
-:root[data-appearance-focus='strong'] :focus-visible { outline: 3px solid var(--accent) !important; outline-offset: 3px !important; }
 
-.app { display: flex; flex-direction: column; height: 100dvh; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif;
+  font-size: 15px;
+  -webkit-font-smoothing: antialiased;
+}
+
+button:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 增强键盘焦点：轮廓加粗、离元素更远，颜色始终用强调色。 */
+:root[data-appearance-focus='strong'] :focus-visible {
+  outline: 3px solid var(--accent) !important;
+  outline-offset: 3px !important;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
 .app__flow {
   --message-fade: var(--kima-space-6, 1.5rem);
   flex: 1;
@@ -80,13 +100,37 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent);
   /* 消息经过底边时逐渐变透明，输入框不参与渐隐。 */
   mask-image: linear-gradient(to bottom, #000 calc(100% - var(--message-fade)), transparent);
 }
+
 /* 滚到底时用同样高的留白承接渐隐，让最后一行能完整读完。 */
-.app__flow > .app__column { padding-block-end: var(--message-fade); }
+.app__flow > .app__column {
+  padding-block-end: var(--message-fade);
+}
+
 /* 非浮动滚动条也要给两栏留一样的边，避免窄屏时消息与输入框错位。 */
 .app__flow, .app__dock { scrollbar-gutter: stable both-edges; }
-.app__column { width: 100%; max-width: 796px; margin: 0 auto; padding: 0 16px; }
-.app__empty { margin: 30vh 0 0; text-align: center; font-size: 28px; font-weight: 450; letter-spacing: -.01em; color: var(--text); }
-.app__dock { flex: none; padding: 24px 0 max(6px, env(safe-area-inset-bottom)); overflow: hidden; }
+
+.app__column {
+  width: 100%;
+  max-width: 796px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+.app__empty {
+  margin: 30vh 0 0;
+  text-align: center;
+  font-size: 28px;
+  font-weight: 450;
+  letter-spacing: -.01em;
+  color: var(--text);
+}
+
+.app__dock {
+  flex: none;
+  padding: 24px 0 max(6px, env(safe-area-inset-bottom));
+  overflow: hidden;
+}
+
 @media (max-width: 640px) {
   .app__flow { padding-top: 40px; }
   .app__column { padding: 0 12px; }

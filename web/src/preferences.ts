@@ -37,7 +37,9 @@ const RADII = ['compact', 'default', 'round']
 const DENSITIES = ['compact', 'default', 'comfortable']
 const MOTIONS = ['full', 'reduced']
 
-const pick = (value: unknown, allowed: string[], fallback: string) => typeof value === 'string' && allowed.includes(value) ? value : fallback
+// 从配置里挑一个合法档位；写坏了用默认值
+const pick = (value: unknown, allowed: string[], fallback: string) =>
+  typeof value === 'string' && allowed.includes(value) ? value : fallback
 
 const dark = matchMedia('(prefers-color-scheme: dark)')
 
@@ -46,7 +48,12 @@ function accent(value: unknown) {
   const text = typeof value === 'string' ? value.trim() : ''
   // 颜色值直接进 CSS 变量，先让浏览器确认它是合法颜色；不合法就回落到内置蓝。
   if (!text || !CSS.supports('color', text)) {
-    for (const name of ['--accent', '--accent-hover', '--kima-color-accent', '--kima-color-accent-hover', '--kima-color-accent-active']) root.style.removeProperty(name)
+    // 不是合法颜色：把强调色相关的变量全部清掉，回落到内置蓝
+    const accentVars = [
+      '--accent', '--accent-hover',
+      '--kima-color-accent', '--kima-color-accent-hover', '--kima-color-accent-active',
+    ]
+    for (const name of accentVars) root.style.removeProperty(name)
     return
   }
   root.style.setProperty('--accent', text)
@@ -77,9 +84,12 @@ export function apply(config: Record<string, unknown> | undefined) {
   preferences.autoExpandTools = appearance.autoExpandTools !== false
 }
 
-// 第一帧就按系统配色来，避免深色系统先闪一下浅色；后端读回配置后再精确覆盖。
-document.documentElement.dataset.appearanceScheme = dark.matches ? 'dark' : 'light'
-dark.addEventListener('change', () => { if (!current.theme || current.theme === 'system') apply({ appearance: current }) })
+  // 第一帧就按系统配色来，避免深色系统先闪一下浅色；后端读回配置后再精确覆盖。
+  document.documentElement.dataset.appearanceScheme = dark.matches ? 'dark' : 'light'
+  dark.addEventListener('change', () => {
+    // 跟随系统或还没读过配置：系统切换时重算主题
+    if (!current.theme || current.theme === 'system') apply({ appearance: current })
+  })
 
 /** 启动时读一次配置，并让后续保存配置的 op 都把新值送到根节点。后端没起来时安静地用默认值。 */
 export async function installPreferences() {
@@ -87,8 +97,11 @@ export async function installPreferences() {
   API.op = async (name: string, body?: unknown) => {
     const result = await op(name, body)
     // 这三类 op 的返回值就是整份新配置；data.export 只读，不重放。
-    if (name === 'settings.set' || name === 'settings.save' || name === 'data.import') apply(result as Record<string, unknown>)
+    const isSave = name === 'settings.set' || name === 'settings.save' || name === 'data.import'
+    if (isSave) apply(result as Record<string, unknown>)
     return result
   }
-  await API.op('settings.get').then(config => apply(config as Record<string, unknown>)).catch(() => {})
+  await API.op('settings.get')
+    .then(config => apply(config as Record<string, unknown>))
+    .catch(() => {})
 }

@@ -27,24 +27,36 @@ const models = computed(() => {
     return !item.off || item.id === Agent.state.model
   })
 })
-const options = computed(() => models.value.map(item => ({ value: item.id, label: item.name })))                  // RadioGroup 要的 { value, label }
-const effortOptions = computed(() => (model.value?.efforts ?? []).map(effort => ({ value: effort, label: efforts[effort] ?? effort })))
+// RadioGroup 要的 { value, label } 表
+const options = computed(() => models.value.map(item => ({ value: item.id, label: item.name })))
+const effortOptions = computed(() => (model.value?.efforts ?? [])
+  .map(effort => ({ value: effort, label: efforts[effort] ?? effort })))
 
 // 本次对话累计用量：把历史里每次请求的用量各自求和；一个都没报就显示「无」。
-const requests = computed(() => Agent.state.history.flatMap(message => 'request' in message && message.role !== 'error' && message.request ? [message.request as RequestRecord] : []))
+const requests = computed(() => Agent.state.history.flatMap(message =>
+  'request' in message && message.role !== 'error' && message.request ? [message.request as RequestRecord] : []))
 const total = computed(() => {
-  const sum = (key: 'input' | 'output' | 'cacheRead') => requests.value.some(request => request.usage?.[key] !== undefined)
-    ? requests.value.reduce((value, request) => value + (request.usage?.[key] ?? 0), 0) : undefined
+  const sum = (key: 'input' | 'output' | 'cacheRead') =>
+    requests.value.some(request => request.usage?.[key] !== undefined)
+      ? requests.value.reduce((value, request) => value + (request.usage?.[key] ?? 0), 0)
+      : undefined
   return { input: sum('input'), output: sum('output'), cache: sum('cacheRead') }
 })
 // 当前上下文占用：最近一次普通请求的输入 + 输出；刚压缩过还没有新请求时如实说不知道。
 const context = computed(() => {
   const history = Agent.state.history
-  const message = history.at(-1)?.role === 'compact' ? history.at(-1) : history.findLast(message => message.role === 'assistant')
+  const last = history[history.length - 1]
+  const message = last?.role === 'compact'
+    ? last
+    : history.findLast(message => message.role === 'assistant')
   const usage = message?.role === 'assistant' ? message.request?.usage : undefined
   const used = usage?.input === undefined ? undefined : usage.input + (usage.output ?? 0)
   const limit = model.value?.context
-  return { used, limit, percent: used !== undefined && limit ? Math.min(100, used / limit * 100) : undefined, compacted: message?.role === 'compact' }
+  return {
+    used, limit,
+    percent: used !== undefined && limit ? Math.min(100, used / limit * 100) : undefined,
+    compacted: message?.role === 'compact',
+  }
 })
 </script>
 
@@ -57,8 +69,14 @@ const context = computed(() => {
         <Icon v-if="Agent.state.effort && model?.efforts" :icon="Idea01Icon" :size="12" />
         <span v-if="Agent.state.effort && model?.efforts">{{ efforts[Agent.state.effort] ?? Agent.state.effort }}</span>
       </template>
-      <KimaRadioGroup :model-value="Agent.state.model" :options="options" label="模型" @update:model-value="Agent.configure({ model: String($event) })" />
-      <KimaRadioGroup v-if="effortOptions.length" :model-value="Agent.state.effort" :options="effortOptions" label="思考强度" @update:model-value="Agent.configure({ effort: String($event) })" />
+      <KimaRadioGroup
+        :model-value="Agent.state.model" :options="options" label="模型"
+        @update:model-value="Agent.configure({ model: String($event) })"
+      />
+      <KimaRadioGroup
+        v-if="effortOptions.length" :model-value="Agent.state.effort" :options="effortOptions"
+        label="思考强度" @update:model-value="Agent.configure({ effort: String($event) })"
+      />
     </KimaPopover>
 
     <!-- 累计用量：纯展示，不弹任何东西。 -->
@@ -82,11 +100,45 @@ const context = computed(() => {
 </template>
 
 <style scoped>
-/* 排版只有这三条；胶囊触发、弹层、单选皮肤全走 kima，颜色全在 theme.css。 */
-.stats { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--faint); }
-.stats__usage { display: flex; flex: none; flex-wrap: wrap; gap: 0 10px; margin-left: auto; }
-.stats__usage > span { display: inline-flex; align-items: center; gap: 3px; }
-.stats__row { display: flex; justify-content: space-between; margin: 0; font-size: 13px; }
-.stats__row b { font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; }
-.stats__hint { margin: 10px 0 14px; font-size: 12px; color: var(--faint); }
+/* 排版只有这些；胶囊触发、弹层、单选皮肤全走 kima，颜色全在 theme.css。 */
+.stats {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--faint);
+}
+
+.stats__usage {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  margin-left: auto;
+}
+
+.stats__usage > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.stats__row {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  font-size: 13px;
+}
+
+.stats__row b {
+  font-weight: 500;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.stats__hint {
+  margin: 10px 0 14px;
+  font-size: 12px;
+  color: var(--faint);
+}
 </style>

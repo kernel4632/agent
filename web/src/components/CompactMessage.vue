@@ -21,10 +21,16 @@ const title = computed(() => live.value ? `正在压缩上下文 · ${reasons[pr
 </script>
 
 <template>
-  <KimaCollapsible class="compact" :class="{ 'is-live': live }" :open="open || live" :disabled="live" @update:open="open = $event">
+  <KimaCollapsible
+    class="compact" :class="{ 'is-live': live }" :open="open || live"
+    :disabled="live" @update:open="open = $event"
+  >
     <template #trigger>
       <span class="compact__rule" />
-      <span class="compact__title"><Icon :icon="ArchiveIcon" :size="14" /><span :class="{ shimmer: live }">{{ title }}</span></span>
+      <span class="compact__title">
+        <Icon :icon="ArchiveIcon" :size="14" />
+        <span :class="{ shimmer: live }">{{ title }}</span>
+      </span>
       <span class="compact__rule" />
     </template>
     <p v-if="summary" class="compact__summary">{{ summary }}</p>
@@ -33,8 +39,30 @@ const title = computed(() => live.value ? `正在压缩上下文 · ${reasons[pr
 
 <style scoped>
 /* 排版走 flex；折叠皮肤归 kima 卡片默认。 */
-.compact { font-size: 12.5px; color: var(--faint); }
-.compact__rule { flex: 1; height: 1px; background: var(--line); }
-.compact__title { display: inline-flex; align-items: center; gap: 6px; }
-.compact__summary { margin: 6px 0 0; padding: 12px 16px; border-radius: 16px; background: var(--soft); color: var(--muted); font-size: 13.5px; line-height: 1.7; }
+.compact {
+  font-size: 12.5px;
+  color: var(--faint);
+}
+
+.compact__rule {
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+.compact__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.compact__summary {
+  margin: 6px 0 0;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.7;
+}
 </style>

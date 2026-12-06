@@ -9,7 +9,10 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import Icon from './Icon.vue'
 import { KimaCollapsible, KimaProgress } from '@kernel4632/kima'
-import { AiBrain01Icon, Alert02Icon, ArchiveIcon, ArrowDown02Icon, ArrowUp02Icon, Clock01Icon, Database01Icon, FlashIcon } from '@hugeicons/core-free-icons'
+import {
+  AiBrain01Icon, Alert02Icon, ArchiveIcon, ArrowDown02Icon, ArrowUp02Icon,
+  Clock01Icon, Database01Icon, FlashIcon,
+} from '@hugeicons/core-free-icons'
 import type { Step } from '../history'
 import { duration, tokens } from '../format'
 
@@ -53,7 +56,10 @@ const problem = computed(() => props.step.retry
 </script>
 
 <template>
-  <KimaCollapsible class="request" :class="`is-${tone}`" :open="open" :disabled="!errors.length" @update:open="open = $event">
+      <KimaCollapsible
+        class="request" :class="`is-${tone}`" :open="open" :disabled="!errors.length"
+        @update:open="open = $event"
+      >
     <template #trigger>
       <span class="request__state" :title="compact ? '压缩请求' : '模型请求'">
         <KimaProgress v-if="tone === 'live'" class="spin" mode="circular" indeterminate :label="model || '请求模型'" />
@@ -65,8 +71,12 @@ const problem = computed(() => props.step.retry
         <span class="request__reason">{{ errors.at(-1)!.content }}</span>
       </template>
       <template v-else>
-        <span class="request__model">{{ model }}<template v-if="step.live && step.live.attempt > 1"> · 第 {{ step.live.attempt }} 次</template></span>
-        <span v-for="item in facts" :key="item.meaning" class="request__fact" :title="item.meaning"><Icon :icon="item.icon" :size="14" />{{ item.value }}</span>
+        <span class="request__model">
+          {{ model }}<template v-if="step.live && step.live.attempt > 1"> · 第 {{ step.live.attempt }} 次</template>
+        </span>
+        <span v-for="item in facts" :key="item.meaning" class="request__fact" :title="item.meaning">
+          <Icon :icon="item.icon" :size="14" />{{ item.value }}
+        </span>
       </template>
     </template>
     <pre class="request__error">{{ errors.map(error => error.content).join('\n') }}</pre>
@@ -75,13 +85,54 @@ const problem = computed(() => props.step.retry
 
 <style scoped>
 /* 排版走 flex；折叠皮肤归 kima 卡片默认；等宽数字让指标不跳动。 */
-.request { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--faint); }
-.request__state { display: inline-flex; align-items: center; flex: none; }
-.request__model { flex: none; color: var(--muted); }
+.request {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--faint);
+}
+
+.request__state {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+.request__model {
+  flex: none;
+  color: var(--muted);
+}
+
 .is-live .request__model { color: var(--text); }
-.request__fact { display: inline-flex; align-items: center; gap: 4px; flex: none; }
-.request__problem { flex: none; color: var(--warn); }
+
+.request__fact {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.request__problem {
+  flex: none;
+  color: var(--warn);
+}
+
 .is-retry .request__state, .is-failed .request__state { color: var(--warn); }
-.request__reason { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.request__error { margin: 2px 0 8px; padding: 10px 12px; border-radius: 12px; background: var(--soft); color: var(--muted); font: 12px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.request__reason {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.request__error {
+  margin: 2px 0 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--muted);
+  font: 12px/1.6 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 </style>

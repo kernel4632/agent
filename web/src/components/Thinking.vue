@@ -16,7 +16,12 @@ const props = defineProps<{ text: string; live: boolean }>()
 const manual = ref<boolean | null>(null)      // 用户点过没：null = 没点过
 const window_ = ref<HTMLElement>()
 // 三态：预览（思考中）、全文、收起。用户没点过时，思考中给预览、想完自动收起。
-const mode = computed(() => manual.value === true ? 'full' : manual.value === false ? 'closed' : props.live ? 'preview' : 'closed')
+// 三态折算成 KimaCollapsible 的开/关：用户点过听用户的，没点过看是否在思考
+const mode = computed(() => manual.value === true
+  ? 'full'
+  : manual.value === false
+    ? 'closed'
+    : props.live ? 'preview' : 'closed')
 const title = computed(() => [...props.text.matchAll(/\*\*([^*\n]{2,40})\*\*/g)].at(-1)?.[1])            // 最新的加粗小标题
 const summary = computed(() => title.value ?? props.text.trim().split(/[。.!！?？\n]/)[0])                 // 收起后的一行摘要
 
@@ -42,21 +47,67 @@ watch(() => props.text, async () => {
       <Icon class="thinking__chevron" :icon="ArrowRight01Icon" :size="14" />
     </template>
     <div ref="window_" class="thinking__body">
-      <MarkdownRender mode="chat" html-policy="escape" render-code-blocks-as-pre :content="text.trim()" :final="!live" :fade="false" :typewriter="false" :smooth-streaming="false" :viewport-priority="false" />
+      <MarkdownRender
+        mode="chat" html-policy="escape" render-code-blocks-as-pre
+        :content="text.trim()" :final="!live" :fade="false" :typewriter="false"
+        :smooth-streaming="false" :viewport-priority="false"
+      />
     </div>
   </KimaCollapsible>
 </template>
 
 <style scoped>
 /* 排版走 flex；折叠皮肤归 kima 卡片默认。思考正文是次要信息，字号小一档。 */
-.thinking { font-size: 13.5px; color: var(--faint); }
+.thinking {
+  font-size: 13.5px;
+  color: var(--faint);
+}
+
 .thinking__state { flex: none; }
-.thinking__summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.thinking__chevron { margin-left: auto; opacity: .6; transition: transform .2s ease, opacity .15s; }
-.is-full .thinking__chevron { transform: rotate(90deg); opacity: 1; }
-.thinking__body { margin: 0 0 8px; color: var(--muted); font-size: 13.5px; line-height: 1.7; }
+
+.thinking__summary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.thinking__chevron {
+  margin-left: auto;
+  opacity: .6;
+  transition: transform .2s ease, opacity .15s;
+}
+
+.is-full .thinking__chevron {
+  transform: rotate(90deg);
+  opacity: 1;
+}
+
+.thinking__body {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+
 /* 预览小窗：限高 + 底部渐隐；只有加粗和行内代码用主题令牌着色。 */
-.is-preview .thinking__body { max-height: 110px; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 44px); mask-image: linear-gradient(to bottom, transparent, #000 44px); }
-.thinking__body :deep(.strong-node) { font-weight: 550; color: var(--text); }
-.thinking__body :deep(.inline-code) { padding: 0 4px; border-radius: 5px; background: var(--soft); color: inherit; font: .9em var(--mono); }
+.is-preview .thinking__body {
+  max-height: 110px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 44px);
+  mask-image: linear-gradient(to bottom, transparent, #000 44px);
+}
+
+.thinking__body :deep(.strong-node) {
+  font-weight: 550;
+  color: var(--text);
+}
+
+.thinking__body :deep(.inline-code) {
+  padding: 0 4px;
+  border-radius: 5px;
+  background: var(--soft);
+  color: inherit;
+  font: .9em var(--mono);
+}
 </style>

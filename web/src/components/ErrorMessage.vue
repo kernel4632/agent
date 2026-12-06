@@ -15,9 +15,15 @@ import { Agent } from '../Agent'
 
 const props = defineProps<{ errors: ErrorMessage[]; text?: string; stopped?: boolean; last?: boolean }>()
 const open = ref(false)
-const title = computed(() => props.stopped ? '已停止' : `请求失败${props.errors.length > 1 ? `，已自动重试 ${props.errors.length - 1} 次` : ''}`)
+// 标题：停止说「已停止」；失败带上自动重试次数
+const title = computed(() => props.stopped
+  ? '已停止'
+  : `请求失败${props.errors.length > 1 ? `，已自动重试 ${props.errors.length - 1} 次` : ''}`)
 const reason = computed(() => props.errors.at(-1)?.content ?? props.text ?? '')
-const details = computed(() => props.errors.length ? props.errors.map((error, index) => `${index + 1}. ${error.content}`).join('\n') : reason.value)
+// 报错明细：每条编号，一次失败就直接给原因
+const details = computed(() => props.errors.length
+  ? props.errors.map((error, index) => `${index + 1}. ${error.content}`).join('\n')
+  : reason.value)
 </script>
 
 <template>
@@ -28,7 +34,10 @@ const details = computed(() => props.errors.length ? props.errors.map((error, in
       <KimaButton v-if="reason" class="error__reason" variant="text" :title="reason" :aria-expanded="open" @click="open = !open">
         <span class="error__reason-text">{{ reason }}</span>
       </KimaButton>
-      <KimaButton v-if="last && !Agent.state.running" class="error__continue" variant="filled" title="不带新输入，从这里接着跑" @click="Agent.continue()">
+      <KimaButton
+        v-if="last && !Agent.state.running" class="error__continue" variant="filled"
+        title="不带新输入，从这里接着跑" @click="Agent.continue()"
+      >
         <Icon :icon="PlayIcon" :size="14" />继续
       </KimaButton>
     </div>
@@ -38,16 +47,72 @@ const details = computed(() => props.errors.length ? props.errors.map((error, in
 
 <style scoped>
 /* 排版走 flex；按钮皮肤归 kima。失败用危险色的淡底，停止用中性色。 */
-.error__line { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 6px 6px 14px; border-radius: 22px; background: color-mix(in srgb, var(--danger) 8%, transparent); color: var(--danger); font-size: 14px; }
-.is-stopped .error__line { background: var(--soft); color: var(--muted); }
-.error__title { min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
+.error__line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 6px 6px 14px;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+  color: var(--danger);
+  font-size: 14px;
+}
+
+.is-stopped .error__line {
+  background: var(--soft);
+  color: var(--muted);
+}
+
+.error__title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+
 /* 原因占满剩余宽度，文字截断；按钮可展开全文。 */
-.error__reason { flex: 1; min-width: 0; justify-content: flex-start; font-size: 13px; color: inherit; }
-.error__reason-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.error__continue { flex: none; margin-left: auto; }
-.error__detail { margin: 8px 0 0; padding: 10px 14px; border-radius: 14px; background: var(--soft); color: var(--muted); font: 12px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.error__reason {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  font-size: 13px;
+  color: inherit;
+}
+
+.error__reason-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.error__continue {
+  flex: none;
+  margin-left: auto;
+}
+
+.error__detail {
+  margin: 8px 0 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--soft);
+  color: var(--muted);
+  font: 12px/1.6 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 640px) {
-  .error__line:has(.error__reason) { flex-wrap: wrap; row-gap: 2px; border-radius: 16px; padding-inline-start: 6px; }
-  .error__reason { order: 1; flex-basis: 100%; }
+  .error__line:has(.error__reason) {
+    flex-wrap: wrap;
+    row-gap: 2px;
+    border-radius: 16px;
+    padding-inline-start: 6px;
+  }
+
+  .error__reason {
+    order: 1;
+    flex-basis: 100%;
+  }
 }
 </style>

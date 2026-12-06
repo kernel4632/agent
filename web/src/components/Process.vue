@@ -17,7 +17,8 @@ import { useFold } from '../bits'
 import type { Step } from '../history'
 
 const props = defineProps<{ steps: Step[]; live: boolean }>()
-const count = (kind: Step['kind'], state?: string) => props.steps.filter(step => step.kind === kind && (!state || (step.kind === 'tool' && step.state === state))).length
+const count = (kind: Step['kind'], state?: string) =>
+  props.steps.filter(step => step.kind === kind && (!state || (step.kind === 'tool' && step.state === state))).length
 const failed = computed(() => count('tool', 'failed'))
 // 折叠手感共用：手动优先；没点过按「自动展开开着且进行中，或有失败」。
 const { open, flip } = useFold(() => (preferences.autoExpandTools && props.live) || failed.value > 0)
@@ -25,14 +26,20 @@ const single = computed(() => props.steps.length === 1 && props.steps[0]!.kind =
 
 // 概括行的事实：用时、思考段数、工具调用数、失败数。
 const facts = computed(() => [
-  { icon: Clock01Icon, value: duration(props.steps.reduce((sum, step) => sum + (step.kind === 'request' ? step.request?.duration ?? 0 : 0), 0)), meaning: '请求耗时' },
+  {
+    icon: Clock01Icon,
+    value: duration(props.steps.reduce((sum, step) => sum + (step.kind === 'request' ? step.request?.duration ?? 0 : 0), 0)),
+    meaning: '请求耗时',
+  },
   ...(count('thinking') ? [{ icon: Idea01Icon, value: String(count('thinking')), meaning: '思考段数' }] : []),
   ...(count('tool') ? [{ icon: Wrench01Icon, value: String(count('tool')), meaning: '工具调用' }] : []),
   ...(failed.value ? [{ icon: CancelCircleIcon, value: String(failed.value), meaning: '失败的工具' }] : []),
 ])
 // 进行中：一句话说正在做什么（这是事实：取最后一个仍在进行的步骤）。
 const doing = computed(() => {
-  const step = props.steps.findLast(item => item.kind === 'request' ? item.live || item.retry : item.kind === 'thinking' ? item.live : ['writing', 'waiting', 'running'].includes(item.state))
+  const step = props.steps.findLast(item => item.kind === 'request' ? item.live || item.retry
+    : item.kind === 'thinking' ? item.live
+    : ['writing', 'waiting', 'running'].includes(item.state))
   if (!step || step.kind === 'request') return step?.kind === 'request' && step.retry ? '等待重试' : '正在请求模型'
   if (step.kind === 'thinking') return '正在思考'
   return { writing: `正在写 ${step.name} 调用`, waiting: `准备运行 ${step.name}`, running: `正在运行 ${step.name}` }[step.state as 'writing']
@@ -65,10 +72,33 @@ const doing = computed(() => {
 
 <style scoped>
 /* 排版走 flex；折叠皮肤归 kima 卡片默认。 */
-.process { font-size: 14px; font-variant-numeric: tabular-nums; color: var(--faint); }
-.process__fact { display: inline-flex; align-items: center; gap: 4px; }
+.process {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--faint);
+}
+
+.process__fact {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .process__fact.is-failed { color: var(--danger); }
-.process__chevron { margin-left: -6px; transition: transform .2s ease; }
+
+.process__chevron {
+  margin-left: -6px;
+  transition: transform .2s ease;
+}
+
 .is-open .process__chevron { transform: rotate(90deg); }
-.process__body { display: flex; flex-direction: column; gap: 2px; margin-left: 7px; padding-left: 15px; border-left: 1px solid var(--line); }
+
+.process__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-left: 7px;
+  padding-left: 15px;
+  border-left: 1px solid var(--line);
+}
 </style>

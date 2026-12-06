@@ -47,8 +47,16 @@ const base = (id: string, path: string) => `/api/agent/${id}${path}`
 // 请求失败时把后端 { error } 里的原因原样抛出——界面要显示「未配置模型」这种人说的话，
 // 不是 "send 400" 这种只有程序听得懂的话。响应不是 JSON 时退回路径 + 状态码。
 async function post<T>(path: string, body: unknown = {}): Promise<T> {
-  const response = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
-  if (!response.ok) throw new Error((await response.json().catch(() => null) as { error?: string } | null)?.error ?? `${path} ${response.status}`)
+  const response = await fetch(path, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!response.ok) {
+    // 优先报后端 { error } 里的原因；响应不是 JSON（网关错误页）退回路径 + 状态码
+    const payload = await response.json().catch(() => null) as { error?: string } | null
+    throw new Error(payload?.error ?? `${path} ${response.status}`)
+  }
   return response.json() as Promise<T>
 }
 
@@ -83,7 +91,11 @@ export const API = {
       while (!closed) {
         abort = new AbortController()
         try {
-          const response = await fetch(base(id, '/stream'), { signal: abort.signal, headers: { accept: 'text/event-stream' } })
+  // 读一条 SSE 长连接，按 event 名把 data 交给 handler；连接被关闭时返回。
+  const response = await fetch(base(id, '/stream'), {
+    signal: abort.signal,
+    headers: { accept: 'text/event-stream' },
+  })
           await read(response, (name, data) => {
             if (name === 'snapshot') onSnapshot(data as Snapshot)
             else if (name === 'core') onEvent(data as Event)

@@ -15,7 +15,11 @@ import { Copy01Icon, Tick02Icon } from '@hugeicons/core-free-icons'
 const props = defineProps<{ code: string; language?: string }>()
 const copied = ref(false)
 const language = computed(() => props.language?.trim().toLowerCase() || 'text')
-const html = computed(() => hljs.highlight(props.code, { language: hljs.getLanguage(language.value) ? language.value : 'plaintext', ignoreIllegals: true }).value)
+const html = computed(() =>
+  hljs.highlight(props.code, {
+    language: hljs.getLanguage(language.value) ? language.value : 'plaintext',
+    ignoreIllegals: true,
+  }).value)
 
 async function copy() {
   await navigator.clipboard.writeText(props.code)
@@ -28,7 +32,10 @@ async function copy() {
   <figure class="code">
     <figcaption class="code__head">
       <span>{{ language }}</span>
-      <KimaButton class="code__copy" variant="standard" icon-only :label="copied ? '已复制' : '复制代码'" :title="copied ? '已复制' : '复制'" @click="copy">
+      <KimaButton
+        class="code__copy" variant="standard" icon-only
+        :label="copied ? '已复制' : '复制代码'" :title="copied ? '已复制' : '复制'" @click="copy"
+      >
         <Icon :icon="copied ? Tick02Icon : Copy01Icon" :size="16" />
       </KimaButton>
     </figcaption>
@@ -38,11 +45,40 @@ async function copy() {
 
 <style scoped>
 /* 外框与顶栏走 flex；配色只用 theme.css 的 --md-* 令牌，不在组件里另设色板。 */
-.code { margin: 0 0 16px; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
-.code__head { display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 6px 0 16px; color: var(--faint); font: 12px var(--mono); }
+.code {
+  margin: 0 0 16px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.code__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  padding: 0 6px 0 16px;
+  color: var(--faint);
+  font: 12px var(--mono);
+}
+
 .code__copy { color: inherit; }
-.code pre { margin: 0; padding: 0 16px 14px; overflow-x: auto; font: 13px/1.65 var(--mono); tab-size: 2; }
-.code :deep(.hljs-comment), .code :deep(.hljs-quote) { color: var(--md-comment); font-style: italic; }
+
+.code pre {
+  margin: 0;
+  padding: 0 16px 14px;
+  overflow-x: auto;
+  font: 13px/1.65 var(--mono);
+  tab-size: 2;
+}
+
+/* highlight.js 的语法类别 → 主题令牌。 */
+.code :deep(.hljs-comment), .code :deep(.hljs-quote) {
+  color: var(--md-comment);
+  font-style: italic;
+}
+
 .code :deep(:is(.hljs-keyword, .hljs-literal, .hljs-selector-tag, .hljs-doctag, .hljs-section)) { color: var(--md-keyword); }
 .code :deep(:is(.hljs-title, .hljs-selector-id, .hljs-selector-class)) { color: var(--md-function); }
 .code :deep(:is(.hljs-string, .hljs-regexp, .hljs-addition, .hljs-template-tag)) { color: var(--md-string); }

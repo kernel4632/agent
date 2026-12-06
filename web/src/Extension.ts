@@ -57,7 +57,12 @@ function patch(target: any, key: string, wrap: Wrap, owner = 'app') {
   const layer = { owner, wrap }
   table.get(key)!.layers.push(layer)
   stack(target, key)
-  const remove = () => { const chain = table.get(key)!; chain.layers = chain.layers.filter((item: Layer) => item !== layer); stack(target, key) }
+  const remove = () => {
+    // 从层列表里拿掉这一层，再从原方法重新叠
+    const chain = table.get(key)!
+    chain.layers = chain.layers.filter((item: Layer) => item !== layer)
+    stack(target, key)
+  }
   undo.get(owner)?.push(remove)
   return remove
 }
@@ -78,11 +83,26 @@ function scope(name: string, shared: Record<string, unknown>) {
       own(() => set.delete(handler))
     },
     components: {
-      wrap: (key: string, wrap: (Original: Component) => Component) => { record.patched.push(`组件 ${key}`); return patch(Components, key, wrap, name) },
+      // 包组件表里的一项：后加载的在外层；撤销这一层由 patch 的 undo 负责
+      wrap: (key: string, wrap: (Original: Component) => Component) => {
+        record.patched.push(`组件 ${key}`)
+        return patch(Components, key, wrap, name)
+      },
     },
-    toolViews: { add(toolName: string, view: Component) { ToolViews[toolName] = markRaw(view); own(() => delete ToolViews[toolName]) } },
+    toolViews: {
+      // 按工具名替换 ToolCall 的内容区；撤销时删掉登记
+      add(toolName: string, view: Component) {
+        ToolViews[toolName] = markRaw(view)
+        own(() => delete ToolViews[toolName])
+      },
+    },
     get shell() { return shared.shell as any },
-    style(css: string) { const element = Object.assign(document.createElement('style'), { textContent: css }); document.head.append(element); own(() => element.remove()) },
+    style(css: string) {
+      // 挂一段全局样式；撤销时把节点移走
+      const element = Object.assign(document.createElement('style'), { textContent: css })
+      document.head.append(element)
+      own(() => element.remove())
+    },
   }
 }
 
@@ -99,7 +119,10 @@ export const Extension = {
   // 把后端扩展推送分发给还在生效的 app.on 监听。
   dispatch(name: string, data: unknown) { for (const handler of listeners.get(name) ?? []) handler(data) },
   // 本体启动时登记组件：只登记一次，扩展改的是登记后的表项。
-  register(table: Record<string, Component>) { for (const [key, value] of Object.entries(table)) Components[key] = markRaw(value) },
+  // 本体启动时登记组件：只登记一次，扩展改的是登记后的表项。
+  register(table: Record<string, Component>) {
+    for (const [key, value] of Object.entries(table)) Components[key] = markRaw(value)
+  },
   // 按后端给的顺序加载；某个扩展启动失败就撤掉它已做的改动，继续加载下一个。
   async load(shared: Record<string, unknown>) {
     const entries = await API.extensions().catch(() => [])
