@@ -1,14 +1,16 @@
 # Agent 基座
 
 一个 agent 基座：默认只是 [agent-core](https://www.npmjs.com/package/@kernel4632/agent-core) 外面包一层单会话聊天界面。
-别的能力（多会话、MCP、权限、设置页……）全部做成模组，放进 `mods/`。加几个模组，它就变成另一个 agent 产品。
+别的能力（多会话、MCP、权限……）全部做成模组，放进 `mods/`。加几个模组，它就变成另一个 agent 产品。
 
 ## 目录
 
 ```text
-backend/     后端：把 agent-core 包成网页服务（单会话）
+backend/     后端：用 Elysia 把 agent-core 包成网页服务（单会话）
 frontend/    前端：Vue 聊天界面（单会话）
 mods/        模组，一个文件夹一个
+  clock/       示例：给模型加查时间工具，顶栏显示时间，带一个设置项
+  settings/    设置页：可视化修改 config.json，自带「供应商 / 模型」管理
 start.ts     启动器：加载模组，打开软件窗口
 ```
 
@@ -19,7 +21,7 @@ start.ts     启动器：加载模组，打开软件窗口
 
 ```sh
 bun install
-cp config.example.json config.json   # 填上模型地址和密钥
+cp config.example.json config.json   # 或者启动后在「设置」里填
 bun start                            # 构建前端 → 加载模组 → 起服务 → 打开软件窗口
 bun run dev                          # 开发：前端热更新，后端改了自动重启
 bun test                             # 不联网的端到端测试
@@ -27,6 +29,36 @@ bun test                             # 不联网的端到端测试
 
 `bun start` 用 Edge 的 `--app` 模式打开一个没有地址栏的窗口，看起来就是桌面软件。
 环境变量：`PORT`（默认 3000）、`DEV_PORT`（默认 5173）、`AGENT_CONFIG`（配置文件路径）、`NO_WINDOW=1`（不开窗口）。
+
+## 配置文件
+
+`config.json` 一个文件，agent-core 和每个模组各占一块，互不干扰：
+
+```json
+{
+  "core":     { "system": "你是一个助手。", "loop": { "idleRounds": 1 } },
+  "settings": { "model": "openai/gpt-4o", "providers": [ ... ] },
+  "clock":    { "format": "HH:mm" },
+  "disabled": ["某个模组"]
+}
+```
+
+- `core`：原样交给 agent-core 的 `Agent.create`（除了 `port` 是后端端口）。agent-core 的所有参数都能写在这里。
+  基座只改了一个默认值：`loop.idleRounds` 默认 1，模型答完一次就停。
+- 其余每块的名字就是模组文件夹名，里面写什么由模组自己定。
+- `disabled`：关掉的模组，重启后生效。
+
+## 设置页
+
+设置模组 `mods/settings` 在顶栏加一个「设置」按钮。左边是分组，右边是表单；点「保存」整份写回 `config.json`，
+并推给所有打开的网页。`core` 改了立即生效，模组的设置看模组自己怎么读（时钟模组改了格式立刻变）。
+
+它自带「模型」分组，同时是写法示例：
+
+- **供应商**是带模板的列表：添加时选「OpenAI 兼容 / Anthropic / Gemini」，按模板默认值复制一条，条目上记着 `template`。
+- 每个供应商下的**模型**也是列表，上方有「获取模型列表」按钮：后端去问供应商的 `/models`，把没有的模型加进来。
+  （必须后端问：浏览器直接问会被跨域拦住，还会把密钥露在网页里。）
+- **当前模型**是下拉框，选项从已填的供应商和模型里算出来。选了以后，它的地址、密钥、协议覆盖 `core` 里的同名设置。
 
 ## 模组怎么写
 
@@ -37,6 +69,7 @@ mods/clock/
   mod.json             { "requires": [] }   依赖哪些模组，决定加载顺序
   package.json         自己的依赖库，bun install 时一起装
   backend.ts           直接改后端
+  config.ts            设置项说明（可选），设置页照着它画表单
   frontend/index.ts    直接改前端
   frontend/Clock.vue   普通 Vue 组件
 ```
@@ -49,7 +82,7 @@ mods/clock/
 import { app } from 'backend'
 
 app.tools.push({ name: 'now', description: '查时间', parameters: { type: 'object', properties: {} }, run: () => new Date().toString() })
-app.routes.set('GET /api/clock', () => Response.json({ now: Date.now() }))
+app.http.get('/api/clock', () => ({ now: Date.now() }))      // app.http 就是 Elysia 实例
 
 // 换掉一个函数：先存下原来的，新函数里再调用它
 const onEvent = app.onEvent
@@ -59,22 +92,48 @@ app.onEvent = event => {
 }
 ```
 
-`app` 上有：`agent`（agent-core 实例）、`tools`、`routes`、`config`、`running`、`ask()`、`onEvent()`、`serve()`。
+`app` 上有：`config`（整份 config.json）、`agent`（agent-core 实例）、`tools`、`http`（Elysia）、`running`、`draft`、
+`ask()`、`onEvent()`、`configure()`（整份换配置并写回文件）、`serve()`。
 
 ### 改前端
 
-前端导出两个响应式对象。模组 `import` 它们，直接改：
+前端导出几个响应式对象。模组 `import` 它们，直接改：
 
 ```ts
-import { ui, chat } from 'frontend'
+import { ui, chat, config } from 'frontend'
 import Clock from './Clock.vue'
 
 ui.header.push(Clock)     // 顶栏右侧
 ui.aside.push(Panel)      // 右侧栏（为空时不显示）
 chat.history              // 这一个会话的消息，chat.send() / chat.stop()
+config.clock?.format      // 整份 config.json，保存设置后自动更新
 ```
 
 组件就是普通 Vue 组件，可以用模组自己装的组件库。
+
+### 设置项说明 config.ts
+
+模组放一个 `config.ts`，设置页就多一个分组，值存在 `config.json` 里和模组同名的那块。用 TS 写，所以能带逻辑：
+
+```ts
+export default {
+    label: '时钟',
+    fields: {
+        format: { type: 'select', label: '格式', default: 'HH:mm:ss', options: [{ value: 'HH:mm:ss' }, { value: 'HH:mm' }] },
+    },
+}
+```
+
+| 类型 | 界面 | 额外写法 |
+| --- | --- | --- |
+| `string` / `secret` / `text` | 一行文字 / 密码 / 多行文字 | `default` |
+| `number` / `boolean` | 数字 / 开关 | `min` `max` `step` |
+| `select` | 下拉框 | `options` 可以是数组，也可以是函数（拿整份草稿算选项） |
+| `object` | 一组字段 | `fields` |
+| `list` | 可重复添加的条目 | `templates`（几种模板）、`actions`（列表上方的按钮，里面写任意逻辑） |
+| `custom` | 自己写的 Vue 组件 | `component`，用 `v-model` 读写值 |
+
+留空的项不写进文件，用默认值。类型定义见 `mods/settings/schema.ts`。
 
 ### 依赖和开关
 
@@ -88,8 +147,8 @@ chat.history              // 这一个会话的消息，chat.send() / chat.stop(
 如果有一层忘了调用，里面那层会悄悄失效。启动器会打印谁换了什么，出现「前面已有」时要检查：
 
 ```text
-[mods] clock  换了 app.onEvent
-[mods] memory 换了 app.onEvent（前面已有 clock）
+[mods] clock    换了 app.onEvent
+[mods] memory   换了 app.onEvent（前面已有 clock）
 ```
 
 ### 生效方式
@@ -98,20 +157,22 @@ chat.history              // 这一个会话的消息，chat.send() / chat.stop(
 | --- | --- |
 | 模组的 `.vue` 组件 | `bun run dev` 下立刻热更新，页面不刷新 |
 | 模组的 `frontend/index.ts` | 自动刷新整页 |
-| 后端或模组的 `backend.ts` | 后端自动重启 |
+| 后端或模组的 `backend.ts` | 后端自动重启，网页自己重连 |
 | 开关模组 | 重启后生效，运行中不能撤销 |
 
 ### 别的语言
 
 前端只能是 JS / TS。后端模组的 `backend.ts` 可以起一个别的语言写的程序，自己和它通信，再把结果包成工具或接口放进 `app`。
 
-## 接口
+## 接口和连接
 
 | 接口 | 作用 |
 | --- | --- |
-| `GET /api/events` | 推送：agent-core 的每个事件，加上 `{ type: 'running', running }` |
-| `GET /api/history` | 当前会话的历史和是否在回复 |
+| `GET /api/events` | 推送（SSE）：每次连上先发一条 `snapshot`（历史、是否在回复、正在写出的回复、配置），之后发增量 |
 | `POST /api/send` | `{ text }` 发一条消息；正在回复时返回 409 |
 | `POST /api/stop` | 停止回复 |
 
-模组用 `app.routes.set('方法 路径', 处理函数)` 加接口。其余路径返回构建好的前端页面。
+网页只有一种连接逻辑：**连上就收 snapshot 整份替换，之后收增量；断了就重连。** 第一次打开和后端重启后重连走的是同一条路，所以不会漏消息也不会重复。
+增量事件就是 agent-core 的事件，外加 `{ type: 'running', running }` 和 `{ type: 'config', config }`。
+
+模组用 `app.http.get / post / put(...)` 加接口。其余路径返回构建好的前端页面。

@@ -54,15 +54,16 @@ export function mods(): Mod[] {
 }
 
 // 依次 import 每个模组的 backend.ts，并打印它换掉了 app 上的哪些函数，方便发现两个模组互相挡住。
-export async function loadBackend(app: Record<string, unknown>) {
+export async function loadBackend(app: object) {
+    const target = app as Record<string, unknown>
     const owners = new Map<string, string>()
     for (const mod of mods()) {
         const file = entry(mod.dir, 'backend')
         if (!file) continue
-        const before = { ...app }
+        const before = { ...target }
         await import(file)
-        for (const key of Object.keys(app)) {
-            if (typeof app[key] !== 'function' || app[key] === before[key]) continue
+        for (const key of Object.keys(target)) {
+            if (typeof target[key] !== 'function' || target[key] === before[key]) continue
             const earlier = owners.get(key)
             console.log(`[mods] ${mod.name} 换了 app.${key}${earlier ? `（前面已有 ${earlier}）` : ''}`)
             owners.set(key, earlier ? `${earlier}、${mod.name}` : mod.name)

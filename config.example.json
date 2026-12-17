@@ -1,7 +1,10 @@
 {
-  "baseURL": "https://api.openai.com/v1",
-  "apiKey": "sk-...",
-  "model": "gpt-4o",
-  "protocol": "chat",
-  "system": "你是一个助手。"
+  "core": {
+    "baseURL": "https://api.openai.com/v1",
+    "apiKey": "sk-...",
+    "model": "gpt-4o",
+    "protocol": "chat",
+    "system": "你是一个助手。"
+  },
+  "disabled": []
 }

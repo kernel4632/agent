@@ -3,8 +3,9 @@
     ui.header   顶栏右侧放的组件，直接 push
     ui.aside    右侧栏放的组件，直接 push；为空时不显示右侧栏
     chat        这一个会话：history、draft（正在写出的回复）、running、send()、stop()
+    config      整个 config.json（只读；改配置走后端，改完会推回来）
 
-    import { ui, chat } from 'frontend'
+    import { ui, chat, config } from 'frontend'
     ui.header.push(MyButton)
 */
 
@@ -21,6 +22,8 @@ export const ui = {
   aside: shallowReactive<Component[]>([]),
 }
 
+export const config = reactive<Record<string, any>>({})
+
 export const chat = reactive({
   history: [] as Message[],
   draft: '',
@@ -35,20 +38,29 @@ export const chat = reactive({
   },
 })
 
-// 每次连上推送（包括后端重启后自动重连）都重新取一次历史；先连推送再取，取的期间到的新消息不会漏。
+function replaceConfig(next: Record<string, any>) {
+  for (const key of Object.keys(config)) delete config[key]
+  Object.assign(config, next)
+}
+
+// 每次连上（第一次或重连）后端都先发 snapshot，整份替换；之后只收增量。
+// 断线浏览器会自己重连；连接被判定失败（比如后端重启时开发代理回了错误）就过一秒重建。
 export function connect() {
   const source = new EventSource('/api/events')
+  source.addEventListener('snapshot', event => {
+    const { config: next, ...rest } = JSON.parse((event as MessageEvent).data)
+    Object.assign(chat, rest)
+    replaceConfig(next)
+  })
   source.onmessage = ({ data }) => receive(JSON.parse(data))
-  source.onopen = async () => {
-    const state = await fetch('/api/history').then(response => response.json())
-    chat.history = state.history
-    chat.running = state.running
+  source.onerror = () => {
+    if (source.readyState === EventSource.CLOSED) setTimeout(connect, 1000)
   }
 }
 
 function receive(event: any) {
   if (event.type === 'message') {
-    if (!chat.history.some(message => message.id && message.id === event.message.id)) chat.history.push(event.message)
+    chat.history.push(event.message)
     if (event.message.role === 'assistant') chat.draft = ''
   }
   else if (event.type === 'text' && !event.compact) chat.draft += event.text
@@ -57,4 +69,5 @@ function receive(event: any) {
     chat.running = event.running
     if (!event.running) chat.draft = ''
   }
+  else if (event.type === 'config') replaceConfig(event.config)
 }

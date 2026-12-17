@@ -1,0 +1,10 @@
+{
+  "name": "mod-settings",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "backend": "workspace:*",
+    "frontend": "workspace:*",
+    "vue": "^3.5.0"
+  }
+}

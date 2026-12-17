@@ -1,5 +1,5 @@
 /*
-时钟模组：示范一个模组同时改后端和前端。
+时钟模组：示范一个模组同时改后端和前端，并带自己的设置（config.ts）。
 - 给模型加一个查时间的工具 now
 - 每次问模型之前，告诉模型现在几点（包住 app.onEvent）
 - 加一个接口 GET /api/clock，网页顶栏用它显示服务器时间
@@ -17,7 +17,7 @@ app.tools.push({
     run: () => now(),
 })
 
-app.routes.set('GET /api/clock', () => Response.json({ now: Date.now() }))
+app.http.get('/api/clock', () => ({ now: Date.now() }))
 
 const onEvent = app.onEvent
 app.onEvent = event => {
