@@ -1,9 +1,0 @@
-{
-  "name": "mcp",
-  "version": "0.5.1",
-  "base": 1,
-  "after": [
-    "settings"
-  ],
-  "description": "在设置页管理 MCP 连接；连接池在扩展里自管，把远端工具交给会话"
-}

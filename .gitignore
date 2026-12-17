@@ -1,49 +1,12 @@
-# Dependencies
+# 依赖与构建产物
 node_modules/
+dist/
 
-# Local configuration and secrets
+# 本机配置（含密钥）
+config.json
 .env
 .env.*
-!.env.example
-config.local.json
 
-# Agent runtime data
-.agent/
-
-# Tests and diagnostics
-coverage/
-test-results/
-playwright-report/
-*.log
-*.tmp
-
-# Build output
-dist/
-build/
-agent-server
-agent-server.exe
-
-# Editor and operating system files
-.trae/
-.idea/
-.vscode/
-.DS_Store
-Thumbs.db
-Agent.mm
-参考图/
-.playwright-mcp/
-
-# 调试和提交时用的临时文件都放这一个目录里，整目录忽略。
-# 一个一个列文件名的话，下次换个名字又会漏进来。
+# 调试临时文件
 /tmp/
-
-# Local UI audit screenshots
-/*-fix*.png
-/*-check*.png
-/*-final*.png
-/*-state*.png
-/*-icons*.png
-/*-nav*.png
-/*-page*.png
-/*-light*.png
-/*-dark*.png
+*.log

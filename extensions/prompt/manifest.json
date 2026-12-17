@@ -1,9 +1,0 @@
-{
-  "name": "prompt",
-  "version": "0.1.0",
-  "base": 1,
-  "after": [
-    "settings"
-  ],
-  "description": "系统提示词：设置助手的身份、回复偏好和工作规则"
-}

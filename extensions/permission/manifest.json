@@ -1,9 +1,0 @@
-{
-  "name": "permission",
-  "version": "0.6.0",
-  "base": 1,
-  "after": [
-    "settings"
-  ],
-  "description": "按规则审批工具调用；询问条画在对话里，规则在设置页"
-}

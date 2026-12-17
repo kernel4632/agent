@@ -1,9 +1,0 @@
-{
-  "name": "appearance",
-  "version": "0.1.0",
-  "base": 1,
-  "after": [
-    "settings"
-  ],
-  "description": "界面偏好：主题、强调色、圆角、密度、动效和键盘焦点，存在 config.appearance"
-}

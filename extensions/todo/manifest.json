@@ -1,9 +1,0 @@
-{
-  "name": "todo",
-  "version": "0.5.2",
-  "base": 1,
-  "after": [
-    "settings"
-  ],
-  "description": "当前会话的任务清单，从对话顶栏打开"
-}

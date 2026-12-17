@@ -1,114 +1,117 @@
-# Agent
+# Agent 基座
 
-agent-core 的可视化界面和扩展系统，带一组可开关的内置扩展示例。面向二次开发，不是最终产品。
+一个 agent 基座：默认只是 [agent-core](https://www.npmjs.com/package/@kernel4632/agent-core) 外面包一层单会话聊天界面。
+别的能力（多会话、MCP、权限、设置页……）全部做成模组，放进 `mods/`。加几个模组，它就变成另一个 agent 产品。
 
-Agent 循环和历史写入只来自 npm 上的 [`@kernel4632/agent-core`](https://www.npmjs.com/package/@kernel4632/agent-core)（`^1.3.0`），`bun install` 即可装好，不需要旁边再放一份 agent-core 源码。没有的能力才用扩展加入。
+## 目录
 
-## 现在有什么
+```text
+backend/     后端：把 agent-core 包成网页服务（单会话）
+frontend/    前端：Vue 聊天界面（单会话）
+mods/        模组，一个文件夹一个
+start.ts     启动器：加载模组，打开软件窗口
+```
 
-| 部分 | 版本 | 说明 |
-| --- | --- | --- |
-| `backend/` | 0.5.0 | Bun.serve，把 agent-core 事件原样推给前端，并加载扩展 |
-| `web/` | 0.9.3 | Vue 3 对话页，经 `/api` 连到后端 |
-| `extensions/` | 内置 9 个 | 会话、设置、基础工具、权限审批、技能、任务清单、MCP 管理、自动标题 |
+后端和前端**不知道模组存在**，里面没有一行为模组写的代码，就按最简单的方式写。
+全项目只有启动器 `start.ts` 知道模组。
 
-桌面端还没写。
+## 启动
 
-## 跑起来
+```sh
+bun install
+cp config.example.json config.json   # 填上模型地址和密钥
+bun start                            # 构建前端 → 加载模组 → 起服务 → 打开软件窗口
+bun run dev                          # 开发：前端热更新，后端改了自动重启
+bun test                             # 不联网的端到端测试
+```
 
-需要 Bun ≥ 1.4.4。供应商和模型可以启动后在「设置 → 模型供应商」里填，也可以先写进 `~/.agent/config.json`（没有配置时界面仍能打开，但不能发送）：
+`bun start` 用 Edge 的 `--app` 模式打开一个没有地址栏的窗口，看起来就是桌面软件。
+环境变量：`PORT`（默认 3000）、`DEV_PORT`（默认 5173）、`AGENT_CONFIG`（配置文件路径）、`NO_WINDOW=1`（不开窗口）。
 
-```json
-{
-  "providers": [
-    {
-      "name": "relay",
-      "baseURL": "https://example.com/v1",
-      "apiKey": "sk-...",
-      "protocol": "chat",
-      "models": [{ "id": "glm-latest", "name": "GLM", "context": 128000 }]
-    }
-  ],
-  "models": { "chat": "relay/glm-latest", "compact": "" }
+## 模组怎么写
+
+一个模组就是 `mods/<名字>/` 文件夹，写起来就像这些代码本来就写在基座里：
+
+```text
+mods/clock/
+  mod.json             { "requires": [] }   依赖哪些模组，决定加载顺序
+  package.json         自己的依赖库，bun install 时一起装
+  backend.ts           直接改后端
+  frontend/index.ts    直接改前端
+  frontend/Clock.vue   普通 Vue 组件
+```
+
+### 改后端
+
+后端导出一个普通对象 `app`。模组 `import` 它，直接改字段：
+
+```ts
+import { app } from 'backend'
+
+app.tools.push({ name: 'now', description: '查时间', parameters: { type: 'object', properties: {} }, run: () => new Date().toString() })
+app.routes.set('GET /api/clock', () => Response.json({ now: Date.now() }))
+
+// 换掉一个函数：先存下原来的，新函数里再调用它
+const onEvent = app.onEvent
+app.onEvent = event => {
+    if (event.type === 'before-ask') event.inject('额外告诉模型的话')
+    return onEvent(event)
 }
 ```
 
-然后开两个终端：
+`app` 上有：`agent`（agent-core 实例）、`tools`、`routes`、`config`、`running`、`ask()`、`onEvent()`、`serve()`。
 
-```sh
-cd backend && bun install && bun start    # 127.0.0.1:3000
-cd web && bun install && bun dev          # 127.0.0.1:5180，把 /api 代理到后端
+### 改前端
+
+前端导出两个响应式对象。模组 `import` 它们，直接改：
+
+```ts
+import { ui, chat } from 'frontend'
+import Clock from './Clock.vue'
+
+ui.header.push(Clock)     // 顶栏右侧
+ui.aside.push(Panel)      // 右侧栏（为空时不显示）
+chat.history              // 这一个会话的消息，chat.send() / chat.stop()
 ```
 
-打开 http://127.0.0.1:5180 ，默认是裸对话页。演示模式（不连后端、也没有扩展界面）：http://127.0.0.1:5180/?demo
+组件就是普通 Vue 组件，可以用模组自己装的组件库。
 
-数据目录是 `AGENT_HOME`，默认 `~/.agent`：
+### 依赖和开关
+
+- 自己的库写在模组的 `package.json` 里，根目录 `bun install` 一起装好。
+- 依赖别的模组：`mod.json` 写 `"requires": ["别的模组"]`，启动器先加载它。缺了或循环依赖会直接报错。
+- 关掉模组：`config.json` 写 `"disabled": ["模组名"]`，重启后生效。
+
+### 两个模组换了同一个函数
+
+后加载的套在外层：`后加载的 → 先加载的 → 原来的`。只要每层都调用前一个函数，所有模组都生效。
+如果有一层忘了调用，里面那层会悄悄失效。启动器会打印谁换了什么，出现「前面已有」时要检查：
 
 ```text
-~/.agent/
-  config.json                 供应商、模型、权限规则、MCP、扩展关闭名单
-  agents/<id>/meta.json       标题、分组、模型、思考强度
-  agents/<id>/history.jsonl   一行一条 core 消息
+[mods] clock  换了 app.onEvent
+[mods] memory 换了 app.onEvent（前面已有 clock）
 ```
 
-## HTTP 与推送
+### 生效方式
 
-| 方法 | 地址 | 说明 |
-| --- | --- | --- |
-| `GET` | `/api/agent/:id/stream` | SSE：先发 `snapshot`，再推 `core` / `run` / `cut` / 扩展事件 |
-| `POST` | `/api/agent/:id/send` | 发送或继续（可带 `cut` 改写重发），202；正在跑则 409 |
-| `POST` | `/api/agent/:id/compact` | 手动压缩 |
-| `POST` | `/api/agent/:id/stop` | 停止 |
-| `POST` | `/api/agent/:id/configure` | 换模型或思考强度 |
-| `GET` | `/api/extensions` | 已加载扩展的前端入口 |
-| `GET` | `/api/extensions/inspect` | 当前 patch 链、动作和扩展加载状态 |
-| `GET` | `/api/extensions/:name/frontend.js` | 打包好的扩展前端 |
-| `POST` | `/api/op/:name` | 扩展动作（会话列表、设置读写、权限回答等） |
+| 改了什么 | 怎么生效 |
+| --- | --- |
+| 模组的 `.vue` 组件 | `bun run dev` 下立刻热更新，页面不刷新 |
+| 模组的 `frontend/index.ts` | 自动刷新整页 |
+| 后端或模组的 `backend.ts` | 后端自动重启 |
+| 开关模组 | 重启后生效，运行中不能撤销 |
 
-`core` 事件就是 agent-core 的事件（含每条历史的 `message`）。`run` 表示整轮开始或结束，`cut` 表示宿主截断了历史。进程重启后不自动续跑。
+### 别的语言
 
-`snapshot` 一次发完整历史，没有分页；很长的会话打开会慢（实测 1.6 万条消息约 51MB）。
+前端只能是 JS / TS。后端模组的 `backend.ts` 可以起一个别的语言写的程序，自己和它通信，再把结果包成工具或接口放进 `app`。
 
-## 内置扩展
+## 接口
 
-写法和第三方相同，默认开启，可在设置里关闭或替换。不做 git、工作区边界、项目规则和斜杠命令。
+| 接口 | 作用 |
+| --- | --- |
+| `GET /api/events` | 推送：agent-core 的每个事件，加上 `{ type: 'running', running }` |
+| `GET /api/history` | 当前会话的历史和是否在回复 |
+| `POST /api/send` | `{ text }` 发一条消息；正在回复时返回 409 |
+| `POST /api/stop` | 停止回复 |
 
-- **会话**：列表在主页（搜索、分组、新建、删除）；打开的会话进顶栏标签（地址 `#/s/<id>`），关标签不删会话
-- **设置**：RikkaHub 式整页——分组首页、分类页、详情（`#/settings/<分类>/<详情>`），宽屏左右并排、手机逐层进入；供应商、MCP、权限都是结构化编辑，不写 JSON
-- **上下文**：设置页里调自动压缩阈值 `compactThreshold`，以及压缩后保留的原文 `context { head, beforeSummary, budget }`
-- **系统提示词**：设置页里写 `config.system`，新会话和已打开的会话下一条请求都生效
-- **基础工具**：读改写文件、列目录、命令、抓网页，以及返回 `{ stop: true }` 的 `finish`
-- **权限审批**：按规则允许 / 拒绝 / 询问；不装这个扩展时，core 不传回调，工具直接执行
-- **技能**、**MCP 管理**在设置页里；**任务清单**从对话顶栏打开；**自动标题**截取第一条用户消息，不另调模型
-
-扩展目录在项目的 `extensions/` 和 `~/.agents/extensions`。
-
-## 验证
-
-```sh
-cd backend && bun run test    # mock 测试 + 扩展后端的类型检查；真实请求需 RUN_REAL=1
-cd web && bun run check && bun test && bun run build   # 类型检查 + 前端纯逻辑单测 + 构建
-```
-
-扩展代码是 JS，靠两份类型声明获得编辑器推导（编辑时也生效，不必等检查）：
-
-- 前端：`web/src/types.ts`（`import('agent-extension')`），入口写 `/** @param {import('agent-extension').App} app */`
-- 后端：`backend/extension.d.ts`（`import('agent-backend')`），入口写 `/** @param {import('agent-backend').Ctx} ctx */`
-
-写扩展前端时不用后端打包，直接把页面开成 `?ext=<名字>,<名字>`（vite dev 模式）：列出的扩展从源码加载，有 HMR 和完整 Volar 推导；后端照常跑，只是扩展前端不走打包产物。地址如 `http://127.0.0.1:5180/?ext=settings,session`。
-
-一次真实模型请求（需本机密钥，会消耗额度）：
-
-```sh
-cd backend && RUN_REAL=1 bun test tests/real.send.test.js
-```
-
-## 约定
-
-改代码前看 [`AGENTS.md`](AGENTS.md) 和 [`NOTES.md`](NOTES.md)。架构总览看自动生成的 [`docs/architecture.md`](docs/architecture.md)（`bun tools/architecture.js` 重新生成，`--check` 做架构规则检查）。macOS 安装步骤见 [docs/MACOS.md](docs/MACOS.md)。
-
-## 许可证
-
-Copyright (C) 2026 Kernyr
-
-本项目以 [GNU Affero General Public License v3.0 或更新版本](LICENSE)（`AGPL-3.0-or-later`）开源。通过网络使用本项目时，请遵守 AGPL 第 13 条关于提供对应源代码的要求。
+模组用 `app.routes.set('方法 路径', 处理函数)` 加接口。其余路径返回构建好的前端页面。
