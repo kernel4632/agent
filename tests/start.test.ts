@@ -1,6 +1,6 @@
 /*
 端到端验证（不联网）：用假模型替换 agent-core 的模型，跑一遍真实的后端 + 全部模组。
-确认：模组加载、工具调用、before-ask 注入、推送先发 snapshot、断线重连拿到完整历史、
+确认：模组加载、工具调用、before-ask 注入、第一次连上发 snapshot、断线重连只补漏掉的事件、
 设置保存写回文件并让「当前模型」生效、获取模型列表、网页构建带上模组。
 */
 
@@ -42,9 +42,9 @@ const { app } = await import('../backend/main.ts')
 const { loadBackend, mods } = await import('../start.ts')
 const base = () => `http://127.0.0.1:${app.http.server!.port}`
 
-// 读一条推送连接：返回解析好的事件（snapshot 记成 { type: 'snapshot', ... }），直到 until 满足。
-async function listen(until: (events: any[]) => boolean, during?: () => unknown) {
-    const response = await fetch(`${base()}/api/events`)
+// 读一条推送连接：返回解析好的事件（snapshot 记成 { type: 'snapshot', ... }，每条带上 id），直到 until 满足。
+async function listen(until: (events: any[]) => boolean, during?: () => unknown, last?: string) {
+    const response = await fetch(`${base()}/api/events`, { headers: last ? { 'Last-Event-ID': last } : {} })
     const reader = response.body!.getReader()
     const decoder = new TextDecoder()
     const events: any[] = []
@@ -60,7 +60,8 @@ async function listen(until: (events: any[]) => boolean, during?: () => unknown)
             const lines = Object.fromEntries(block.split('\n').map(line => [line.slice(0, line.indexOf(':')), line.slice(line.indexOf(':') + 1).trim()]))
             if (!lines.data) continue
             const data = JSON.parse(lines.data)
-            events.push(lines.event === 'snapshot' ? { type: 'snapshot', ...data } : data)
+            events.push({ ...(lines.event === 'snapshot' ? { type: 'snapshot', ...data } : data), id: lines.id })
+            if (until(events)) break
         }
     }
     await reader.cancel()
@@ -94,7 +95,7 @@ test('一连上先收到 snapshot', async () => {
     expect(first).toMatchObject({ type: 'snapshot', history: [], running: false, draft: '', config: { core: { model: 'mock' } } })
 })
 
-test('发一条消息：工具调用、注入时间、回答都走通；重连拿到完整历史', async () => {
+test('发一条消息：工具调用、注入时间、回答都走通', async () => {
     const events = await listen(
         events => events.some(event => event.type === 'running' && !event.running),
         async () => expect((await fetch(`${base()}/api/send`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: '几点了' }) })).status).toBe(202),
@@ -103,9 +104,24 @@ test('发一条消息：工具调用、注入时间、回答都走通；重连�
     expect(events.some(event => event.type === 'tool-result' && event.result.toolName === 'now')).toBe(true)
 
     const [again] = await listen(events => events.length > 0)
-    expect(again.running).toBe(false)
+    expect(again.type).toBe('snapshot')
     expect(again.history.map((message: any) => message.role)).toEqual(['user', 'assistant', 'tool', 'assistant'])
     expect(again.history.at(-1).content.at(-1).text).toBe('现在知道了')
+})
+
+test('断线重连：带上最后的编号只补发漏掉的事件，不发 snapshot', async () => {
+    const [snapshot] = await listen(events => events.length > 0)
+    // 断开期间发生了两件事
+    app.configure({ ...app.config, clock: { format: 'HH:mm' } })
+    app.configure({ ...app.config, clock: { format: 'HH:mm:ss' } })
+    const missed = await listen(events => events.length >= 2, undefined, snapshot.id)
+    expect(missed.map(event => event.type)).toEqual(['config', 'config'])
+    expect(missed.map(event => event.config.clock.format)).toEqual(['HH:mm', 'HH:mm:ss'])
+})
+
+test('后端重启过（编号来自上一次启动）：改发 snapshot', async () => {
+    const [first] = await listen(events => events.length > 0, undefined, 'oldstart:5')
+    expect(first.type).toBe('snapshot')
 })
 
 test('获取模型列表：后端替网页去问供应商', async () => {

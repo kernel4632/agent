@@ -43,16 +43,24 @@ function replaceConfig(next: Record<string, any>) {
   Object.assign(config, next)
 }
 
-// 每次连上（第一次或重连）后端都先发 snapshot，整份替换；之后只收增量。
-// 断线浏览器会自己重连；连接被判定失败（比如后端重启时开发代理回了错误）就过一秒重建。
+// 第一次打开收一条 snapshot 整份替换，之后只收增量。每条推送都有编号，记下最后一个：
+// 断线时浏览器自己重连并带上它（Last-Event-ID），后端只补发漏掉的事件，不再重发整份历史。
+// 连接被判定失败（比如后端重启时开发代理回了错误）就过一秒重建，用 ?last= 带上编号。
+// 后端重启过或漏得太多时，后端会改发 snapshot，网页照样整份替换。
+let last = ''
+
 export function connect() {
-  const source = new EventSource('/api/events')
+  const source = new EventSource(last ? `/api/events?last=${encodeURIComponent(last)}` : '/api/events')
   source.addEventListener('snapshot', event => {
+    last = (event as MessageEvent).lastEventId
     const { config: next, ...rest } = JSON.parse((event as MessageEvent).data)
     Object.assign(chat, rest)
     replaceConfig(next)
   })
-  source.onmessage = ({ data }) => receive(JSON.parse(data))
+  source.onmessage = event => {
+    last = event.lastEventId
+    receive(JSON.parse(event.data))
+  }
   source.onerror = () => {
     if (source.readyState === EventSource.CLOSED) setTimeout(connect, 1000)
   }

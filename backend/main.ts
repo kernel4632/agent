@@ -9,7 +9,9 @@ app 是普通对象，字段都可以直接读写：
     app.onEvent    agent-core 的每个事件先经过这里，再推给网页
     app.configure  整份换掉配置：写回 config.json，并让 core 立即生效
 
-推送只有一条 GET /api/events：每次连上（第一次或重连）先发一条 snapshot（历史、是否在回复、正在写出的回复、配置），之后发增量事件。
+推送只有一条 GET /api/events。每条推送带编号「启动标记:序号」，后端留住最近的事件：
+- 重连时浏览器带上最后收到的编号（Last-Event-ID 请求头，或 ?last=），后端只补发之后的事件；
+- 第一次打开、后端重启过（启动标记变了）、或漏得太多已经不在缓存里，才发一条 snapshot（历史、是否在回复、正在写出的回复、配置）。
 
     import { app } from 'backend'
     app.serve()
@@ -26,7 +28,11 @@ const root = join(import.meta.dir, '..')
 const dist = join(root, 'frontend/dist')
 const configPath = process.env.AGENT_CONFIG ?? join(root, 'config.json')
 const config: Config = existsSync(configPath) ? JSON.parse(readFileSync(configPath, 'utf8')) : {}
-const listeners = new Set<(event: unknown) => void>()
+const listeners = new Set<() => void>()
+const epoch = Date.now().toString(36)                     // 启动标记：后端重启后变，网页据此知道缓存里的旧事件没了
+const recent: { seq: number, event: unknown }[] = []      // 最近的推送，重连时补发
+const keep = 10000
+let seq = 0
 
 // core 里除了 port 都原样交给 agent-core。基座默认答完一次就停（agent-core 默认要连续 3 轮不调工具才停）。
 // agent-core 创建时必须有模型名；还没配置时先放占位名，发消息时 agent-core 会把模型错误写进聊天记录。
@@ -35,11 +41,13 @@ function options(core: Config = {}): CoreConfig {
     return { ...rest, model: rest.model || 'unset', loop: { idleRounds: 1, ...rest.loop } }
 }
 
-// 推给所有连着的网页，并顺手记下正在写出的回复，重连时放进 snapshot。
+// 编号后存进缓存再通知所有连着的网页；顺手记下正在写出的回复，第一次打开时放进 snapshot。
 function push(event: any) {
     if (event.type === 'text' && !event.compact) app.draft += event.text
     else if (event.type === 'message' || event.type === 'request-error') app.draft = ''
-    for (const listener of listeners) listener(event)
+    recent.push({ seq: ++seq, event })
+    if (recent.length > keep) recent.shift()
+    for (const listener of listeners) listener()
 }
 
 export const app = {
@@ -74,16 +82,34 @@ export const app = {
 
 const snapshot = () => ({ history: app.agent.history, running: app.running, draft: app.draft, config: app.config })
 
-app.http.get('/api/events', async function* ({ request }) {
-    const inbox: unknown[] = []
+// 「最后收到的编号」是这次启动发出的、且不超前，就从它之后补发；否则（第一次、重启过）返回 null，改发 snapshot。
+function resume(last: string | null) {
+    const [mark, number] = (last ?? '').split(':')
+    const after = Number(number)
+    return mark === epoch && Number.isInteger(after) && after <= seq ? after : null
+}
+
+app.http.get('/api/events', async function* ({ request, query }) {
     let wake = () => {}
-    const listener = (event: unknown) => { inbox.push(event); wake() }
-    request.signal.addEventListener('abort', () => wake())
+    const listener = () => wake()
+    request.signal.addEventListener('abort', listener)
     listeners.add(listener)
     try {
-        yield sse({ event: 'snapshot', data: snapshot() })
+        let after = resume(request.headers.get('last-event-id') ?? query.last ?? null)
         while (!request.signal.aborted) {
-            while (inbox.length) yield sse({ data: inbox.shift() })
+            // 编号是连续的，按位置直接取下一条；取不到说明落后太多、已被挤出缓存，退回发 snapshot。
+            if (after !== null && after < seq && !recent[after + 1 - recent[0].seq]) after = null
+            if (after === null) {
+                after = seq
+                yield sse({ id: `${epoch}:${seq}`, event: 'snapshot', data: snapshot() })
+                continue
+            }
+            if (after < seq) {
+                const item = recent[after + 1 - recent[0].seq]
+                after = item.seq
+                yield sse({ id: `${epoch}:${item.seq}`, data: item.event })
+                continue
+            }
             await new Promise<void>(resolve => { wake = resolve })
         }
     } finally {
