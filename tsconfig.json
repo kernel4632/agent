@@ -11,5 +11,5 @@
     "allowImportingTsExtensions": true,
     "jsx": "preserve"
   },
-  "include": ["*.ts", "backend", "frontend/src", "frontend/*.ts", "mods", "tests"]
+  "include": ["*.ts", "backend", "frontend/src", "mods", "tests"]
 }
