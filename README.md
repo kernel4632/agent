@@ -93,7 +93,10 @@ app.onEvent = event => {
 ```
 
 `app` 上有：`config`（整份 config.json）、`agent`（agent-core 实例）、`tools`、`http`（Elysia）、`running`、`draft`、
-`ask()`、`onEvent()`、`configure()`（整份换配置并写回文件）、`serve()`。
+`ask()`、`onEvent()`、`configure()`（整份换配置、写回文件、推给网页）、`apply()`（让一份配置生效，模组包住它加自己的覆盖）、
+`model()`（现在用的模型名，没选是空字符串）、`serve()`。
+
+没有模型时，网页的发送按钮是灰的，输入框提示「先去设置里选一个」，后端也会拒绝发送（400）。
 
 ### 改前端
 
@@ -105,7 +108,7 @@ import Clock from './Clock.vue'
 
 ui.header.push(Clock)     // 顶栏右侧
 ui.aside.push(Panel)      // 右侧栏（为空时不显示）
-chat.history              // 这一个会话的消息，chat.send() / chat.stop()
+chat.history              // 这一个会话的消息，chat.send() / chat.stop()；chat.model 是现在用的模型名
 config.clock?.format      // 整份 config.json，保存设置后自动更新
 ```
 
@@ -168,8 +171,8 @@ export default {
 
 | 接口 | 作用 |
 | --- | --- |
-| `GET /api/events` | 推送（SSE）。每条带编号；第一次连上先发一条 `snapshot`（历史、是否在回复、正在写出的回复、配置），之后发增量 |
-| `POST /api/send` | `{ text }` 发一条消息；正在回复时返回 409 |
+| `GET /api/events` | 推送（SSE）。每条带编号；第一次连上先发一条 `snapshot`（历史、是否在回复、正在写出的回复、配置、模型名），之后发增量 |
+| `POST /api/send` | `{ text }` 发一条消息；正在回复时返回 409，没有模型时返回 400 |
 | `POST /api/stop` | 停止回复 |
 
 网页只收一条推送。**第一次打开**收一条 snapshot 整份替换，之后只收增量。每条推送都有编号，网页记下最后一个。

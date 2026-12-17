@@ -2,7 +2,7 @@
 前端里可以直接改的东西。都是 Vue 响应式对象，改了界面马上跟着变：
     ui.header   顶栏右侧放的组件，直接 push
     ui.aside    右侧栏放的组件，直接 push；为空时不显示右侧栏
-    chat        这一个会话：history、draft（正在写出的回复）、running、send()、stop()
+    chat        这一个会话：history、draft（正在写出的回复）、running、model（现在用的模型名，空 = 没选）、send()、stop()
     config      整个 config.json（只读；改配置走后端，改完会推回来）
 
     import { ui, chat, config } from 'frontend'
@@ -28,6 +28,7 @@ export const chat = reactive({
   history: [] as Message[],
   draft: '',
   running: false,
+  model: '',
 
   async send(text: string) {
     await fetch('/api/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })
@@ -77,5 +78,8 @@ function receive(event: any) {
     chat.running = event.running
     if (!event.running) chat.draft = ''
   }
-  else if (event.type === 'config') replaceConfig(event.config)
+  else if (event.type === 'config') {
+    replaceConfig(event.config)
+    chat.model = event.model
+  }
 }

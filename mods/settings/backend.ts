@@ -2,7 +2,7 @@
 设置模组的后端：
 - PUT  /api/settings          整份保存 config.json（交给 app.configure）
 - POST /api/settings/models   替网页去问供应商有哪些模型
-- 包住 app.configure：保存后、以及启动时，把「当前模型」的地址、密钥、协议填给 agent-core
+- 包住 app.apply：配置生效时，把「当前模型」的地址、密钥、协议填给 agent-core
 */
 
 import { app } from 'backend'
@@ -10,8 +10,8 @@ import { app } from 'backend'
 type Values = Record<string, any>
 
 // config.settings.model 形如「供应商名/模型 ID」；找到就覆盖 agent-core 的连接设置。
-function apply() {
-    const settings: Values = app.config.settings ?? {}
+function select(config: Values) {
+    const settings: Values = config.settings ?? {}
     const at = String(settings.model ?? '').indexOf('/')
     if (at < 0) return
     const provider = (settings.providers ?? []).find((item: Values) => item.name === settings.model.slice(0, at))
@@ -27,12 +27,12 @@ function apply() {
     })
 }
 
-const configure = app.configure
-app.configure = next => {
-    configure(next)
-    apply()
+const apply = app.apply
+app.apply = next => {
+    apply(next)
+    select(next)
 }
-apply()
+select(app.config)
 
 app.http.put('/api/settings', ({ body }) => {
     app.configure(body as Values)

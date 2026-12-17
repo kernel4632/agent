@@ -7,11 +7,13 @@ app 是普通对象，字段都可以直接读写：
     app.http       Elysia 实例，直接 app.http.get('/api/xxx', ...) 加接口
     app.ask        发一条消息
     app.onEvent    agent-core 的每个事件先经过这里，再推给网页
-    app.configure  整份换掉配置：写回 config.json，并让 core 立即生效
+    app.configure  整份换掉配置：写回 config.json，调 app.apply，再推给网页
+    app.apply      让一份配置生效：把 core 交给 agent-core。模组包住它，加上自己的覆盖（比如选中的模型）
+    app.model      现在用的模型名；还没配置模型时是空字符串，网页据此禁用发送
 
 推送只有一条 GET /api/events。每条推送带编号「启动标记:序号」，后端留住最近的事件：
 - 重连时浏览器带上最后收到的编号（Last-Event-ID 请求头，或 ?last=），后端只补发之后的事件；
-- 第一次打开、后端重启过（启动标记变了）、或漏得太多已经不在缓存里，才发一条 snapshot（历史、是否在回复、正在写出的回复、配置）。
+- 第一次打开、后端重启过（启动标记变了）、或漏得太多已经不在缓存里，才发一条 snapshot（历史、是否在回复、正在写出的回复、配置、模型名）。
 
     import { app } from 'backend'
     app.serve()
@@ -34,11 +36,13 @@ const recent: { seq: number, event: unknown }[] = []      // 最近的推送，�
 const keep = 10000
 let seq = 0
 
+// agent-core 创建时必须有模型名；还没配置时先放这个占位名，app.model() 把它当成「没有模型」。
+const unset = 'unset'
+
 // core 里除了 port 都原样交给 agent-core。基座默认答完一次就停（agent-core 默认要连续 3 轮不调工具才停）。
-// agent-core 创建时必须有模型名；还没配置时先放占位名，发消息时 agent-core 会把模型错误写进聊天记录。
 function options(core: Config = {}): CoreConfig {
     const { port, ...rest } = core
-    return { ...rest, model: rest.model || 'unset', loop: { idleRounds: 1, ...rest.loop } }
+    return { ...rest, model: rest.model || unset, loop: { idleRounds: 1, ...rest.loop } }
 }
 
 // 编号后存进缓存再通知所有连着的网页；顺手记下正在写出的回复，第一次打开时放进 snapshot。
@@ -71,8 +75,19 @@ export const app = {
     configure(next: Config) {
         writeFileSync(configPath, JSON.stringify(next, null, 2))
         app.config = next
+        app.apply(next)
+        push({ type: 'config', config: next, model: app.model() })
+    },
+
+    apply(next: Config) {
         app.agent.config = options(next.core)
-        push({ type: 'config', config: next })
+    },
+
+    // 模型名可以是字符串，也可以是 AI SDK 模型实例（取它的 modelId）。
+    model(): string {
+        const model: any = app.agent.config.model
+        if (typeof model !== 'string') return model?.modelId ?? 'custom'
+        return model === unset ? '' : model
     },
 
     serve(port = Number(process.env.PORT ?? app.config.core?.port ?? 3000)) {
@@ -80,7 +95,7 @@ export const app = {
     },
 }
 
-const snapshot = () => ({ history: app.agent.history, running: app.running, draft: app.draft, config: app.config })
+const snapshot = () => ({ history: app.agent.history, running: app.running, draft: app.draft, config: app.config, model: app.model() })
 
 // 「最后收到的编号」是这次启动发出的、且不超前，就从它之后补发；否则（第一次、重启过）返回 null，改发 snapshot。
 function resume(last: string | null) {
@@ -119,6 +134,7 @@ app.http.get('/api/events', async function* ({ request, query }) {
 
 app.http.post('/api/send', ({ body, status }) => {
     if (app.running) return status(409, { error: '正在回复，先停止再发' })
+    if (!app.model()) return status(400, { error: '还没有选择模型' })
     const { text } = body as { text: string }
     app.running = true
     push({ type: 'running', running: true })

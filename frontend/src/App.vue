@@ -23,7 +23,7 @@ function textOf(message: Message) {
 
 function submit() {
   const text = input.value.trim()
-  if (!text || chat.running) return
+  if (!text || chat.running || !chat.model) return
   input.value = ''
   void chat.send(text)
 }
@@ -55,9 +55,9 @@ watch(() => [chat.history.length, chat.draft], () => nextTick(() => list.value?.
           <div v-if="chat.draft" class="message message--assistant">{{ chat.draft }}</div>
         </div>
         <form class="composer" @submit.prevent="submit">
-          <textarea v-model="input" rows="1" placeholder="输入消息，Enter 发送，Shift+Enter 换行" @keydown.enter="enter" />
+          <textarea v-model="input" rows="1" :placeholder="chat.model ? '输入消息，Enter 发送，Shift+Enter 换行' : '还没有选择模型，先去设置里选一个'" @keydown.enter="enter" />
           <button v-if="chat.running" type="button" @click="chat.stop()">停止</button>
-          <button v-else type="submit" :disabled="!input.trim()">发送</button>
+          <button v-else type="submit" :disabled="!input.trim() || !chat.model" :title="chat.model ? '' : '还没有选择模型'">发送</button>
         </form>
       </main>
       <aside v-if="ui.aside.length" class="aside">

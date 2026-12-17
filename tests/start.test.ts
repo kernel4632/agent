@@ -92,7 +92,16 @@ test('模组新加的接口能访问', async () => {
 
 test('一连上先收到 snapshot', async () => {
     const [first] = await listen(events => events.length > 0)
-    expect(first).toMatchObject({ type: 'snapshot', history: [], running: false, draft: '', config: { core: { model: 'mock' } } })
+    expect(first).toMatchObject({ type: 'snapshot', history: [], running: false, draft: '', model: 'mock', config: { core: { model: 'mock' } } })
+})
+
+test('没有模型时不能发消息', async () => {
+    const real = app.agent.config.model
+    app.agent.config.model = 'unset'
+    const send = await fetch(`${base()}/api/send`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'x' }) })
+    app.agent.config.model = real
+    expect(send.status).toBe(400)
+    expect(app.agent.history).toEqual([])
 })
 
 test('发一条消息：工具调用、注入时间、回答都走通', async () => {
@@ -145,7 +154,9 @@ test('保存设置：写回 config.json，推送新配置，「当前模型」�
         events => events.some(event => event.type === 'config'),
         () => fetch(`${base()}/api/settings`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(next) }),
     )
-    expect(events.find(event => event.type === 'config').config).toEqual(next)
+    const pushed = events.find(event => event.type === 'config')
+    expect(pushed.config).toEqual(next)
+    expect(pushed.model).toBe('a-model')
     expect(JSON.parse(readFileSync(configPath, 'utf8'))).toEqual(next)
     expect(app.agent.config).toMatchObject({ system: '新提示词', model: 'a-model', baseURL: 'http://up/v1', apiKey: 'k', maxContextTokens: 64000, loop: { idleRounds: 1 } })
 })
