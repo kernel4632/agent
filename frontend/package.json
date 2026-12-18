@@ -4,6 +4,7 @@
   "type": "module",
   "main": "src/app.ts",
   "dependencies": {
+    "backend": "workspace:*",
     "vue": "^3.5.0"
   }
 }

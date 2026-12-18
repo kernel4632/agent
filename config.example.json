@@ -1,10 +1,7 @@
 {
   "core": {
-    "baseURL": "https://api.openai.com/v1",
-    "apiKey": "sk-...",
-    "model": "gpt-4o",
-    "protocol": "chat",
-    "system": "你是一个助手。"
+    "loop": { "idleRounds": 1 }
   },
+  "server": { "port": 3000, "devPort": 5173 },
   "disabled": []
 }

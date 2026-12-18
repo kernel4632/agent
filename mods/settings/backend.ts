@@ -2,47 +2,42 @@
 设置模组的后端：
 - PUT  /api/settings          整份保存 config.json（交给 app.configure）
 - POST /api/settings/models   替网页去问供应商有哪些模型
-- 包住 app.apply：配置生效时，把「当前模型」的地址、密钥、协议填给 agent-core
+- 包住 app.options：选了「当前模型」时，用它的地址、密钥、协议覆盖 core 里的同名设置
 */
 
 import { app } from 'backend'
+import { t } from 'elysia'
 
 type Values = Record<string, any>
 
-// config.settings.model 形如「供应商名/模型 ID」；找到就覆盖 agent-core 的连接设置。
-function select(config: Values) {
+// config.settings.model 形如「供应商名/模型 ID」；找到就返回要覆盖的连接设置，找不到返回空对象。
+function selected(config: Values) {
     const settings: Values = config.settings ?? {}
-    const at = String(settings.model ?? '').indexOf('/')
-    if (at < 0) return
-    const provider = (settings.providers ?? []).find((item: Values) => item.name === settings.model.slice(0, at))
-    const model = provider?.models?.find((item: Values) => item.id === settings.model.slice(at + 1))
-    if (!provider || !model) return
-    Object.assign(app.agent.config, {
+    const [name, id] = String(settings.model ?? '').split(/\/(.*)/)
+    const provider = (settings.providers ?? []).find((item: Values) => item.name === name)
+    const model = provider?.models?.find((item: Values) => item.id === id)
+    if (!model) return {}
+    return {
         baseURL: provider.baseURL,
         apiKey: provider.apiKey,
-        protocol: provider.protocol ?? 'chat',
+        protocol: provider.protocol,
         model: model.id,
-        textTools: Boolean(model.textTools),
+        textTools: model.textTools,
         ...(model.context ? { maxContextTokens: model.context } : {}),
-    })
+    }
 }
 
-const apply = app.apply
-app.apply = next => {
-    apply(next)
-    select(next)
-}
-select(app.config)
+const options = app.options
+app.options = config => ({ ...options(config), ...selected(config) })
 
 app.http.put('/api/settings', ({ body }) => {
-    app.configure(body as Values)
+    app.configure(body)
     return { ok: true }
-})
+}, { body: t.Record(t.String(), t.Any()) })
 
 app.http.post('/api/settings/models', async ({ body, status }) => {
-    const { baseURL, apiKey, protocol } = body as Values
-    if (!baseURL) return status(400, { error: '先填服务地址' })
-    const url = new URL(`${String(baseURL).replace(/\/$/, '')}/models`)
+    const { baseURL, apiKey, protocol } = body
+    const url = new URL(`${baseURL.replace(/\/$/, '')}/models`)
     if (protocol === 'gemini' && apiKey) url.searchParams.set('key', apiKey)
     const headers: Record<string, string> = apiKey ? { Authorization: `Bearer ${apiKey}`, 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' } : {}
     try {
@@ -55,4 +50,4 @@ app.http.post('/api/settings/models', async ({ body, status }) => {
     } catch (error) {
         return status(502, { error: `连不上供应商：${(error as Error).message}` })
     }
-})
+}, { body: t.Object({ baseURL: t.String({ minLength: 1, error: '先填服务地址' }), apiKey: t.Optional(t.String()), protocol: t.Optional(t.String()) }) })

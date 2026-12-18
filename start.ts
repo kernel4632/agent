@@ -8,27 +8,29 @@
 模组 = mods/<名字>/ 文件夹：
     mod.json             { "requires": ["别的模组"] }，决定加载顺序
     backend.ts           启动器 import 它，它直接改 backend 的 app
+    config.ts            设置项说明（可选）
     frontend/index.ts    打进网页，它直接改 frontend 的 ui
-config.json 里写 "disabled": ["模组名"] 可以关掉模组（重启后生效）。
+config.json 里写 "disabled": ["模组名"] 可以关掉模组（重启后生效）。端口在 config.json 的 server 里。
+
+前端拿到一份模组清单：import { mods } from 'virtual:mods'，是 [{ name, config }]，按加载顺序，只含开着的模组。
 */
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Plugin } from 'vite'
+import { read } from './backend/config'
 
 const root = import.meta.dir
 const modsDir = join(root, 'mods')
-const port = Number(process.env.PORT ?? 3000)
-const devPort = Number(process.env.DEV_PORT ?? 5173)
 
-interface Mod { name: string, dir: string, requires: string[] }
+export interface Mod { name: string, dir: string, requires: string[] }
 
 const entry = (dir: string, base: string) => ['ts', 'js'].map(ext => join(dir, `${base}.${ext}`)).find(existsSync)
+const slash = (path: string) => path.replaceAll('\\', '/')
 
-// 读 mods/ 下所有模组，按 requires 排出加载顺序：被依赖的先加载。缺依赖或循环依赖直接报错。
+// 读 mods/ 下开着的模组，按 requires 排出加载顺序：被依赖的先加载。缺依赖或循环依赖直接报错。
 export function mods(): Mod[] {
-    const configPath = process.env.AGENT_CONFIG ?? join(root, 'config.json')
-    const disabled = new Set<string>(existsSync(configPath) ? JSON.parse(readFileSync(configPath, 'utf8')).disabled ?? [] : [])
+    const disabled = new Set<string>(read().disabled)
     const found = new Map<string, Mod>()
     for (const name of existsSync(modsDir) ? readdirSync(modsDir).sort() : []) {
         const dir = join(modsDir, name)
@@ -37,14 +39,14 @@ export function mods(): Mod[] {
     }
     const order: Mod[] = []
     const visiting = new Set<string>()
-    const visit = (mod: Mod, from?: string) => {
+    const visit = (mod: Mod) => {
         if (order.includes(mod)) return
         if (visiting.has(mod.name)) throw new Error(`模组循环依赖：${mod.name}`)
         visiting.add(mod.name)
         for (const name of mod.requires) {
             const need = found.get(name)
             if (!need) throw new Error(`模组 ${mod.name} 需要 ${name}，但它不存在或被关掉了`)
-            visit(need, mod.name)
+            visit(need)
         }
         visiting.delete(mod.name)
         order.push(mod)
@@ -71,18 +73,26 @@ export async function loadBackend(app: object) {
     }
 }
 
-// Vite 插件：把各模组的 frontend/index.ts 按顺序插进网页，排在前端自己的入口前面。
+// Vite 插件，两个虚拟模块：
+// /@mods        把各模组的 frontend/index.ts 按顺序插进网页，排在前端自己的入口前面；
+// virtual:mods  模组清单 [{ name, config }]，设置页用它找每个模组的设置项说明。
 function modsPlugin(): Plugin {
-    const id = '/@mods'
+    const scripts = '/@mods'
+    const list = '\0virtual:mods'
     return {
         name: 'mods',
-        resolveId: source => source === id ? id : undefined,
-        load: source => source === id
-            ? mods().map(mod => entry(join(mod.dir, 'frontend'), 'index')).filter(Boolean).map(file => `import ${JSON.stringify(file!.replaceAll('\\', '/'))}`).join('\n')
-            : undefined,
+        resolveId: source => source === scripts ? scripts : source === 'virtual:mods' ? list : undefined,
+        load(source) {
+            if (source === scripts) return mods().map(mod => entry(join(mod.dir, 'frontend'), 'index')).filter(Boolean).map(file => `import ${JSON.stringify(slash(file!))}`).join('\n')
+            if (source !== list) return
+            const loaded = mods().map(mod => ({ name: mod.name, file: entry(mod.dir, 'config') }))
+            const imports = loaded.map((mod, index) => mod.file ? `import config${index} from ${JSON.stringify(slash(mod.file))}` : '').join('\n')
+            const items = loaded.map((mod, index) => `{ name: ${JSON.stringify(mod.name)}, config: ${mod.file ? `config${index}` : 'undefined'} }`).join(', ')
+            return `${imports}\nexport const mods = [${items}]`
+        },
         transformIndexHtml: {
             order: 'pre',                                     // 构建前插入，Vite 才会把它一起打包
-            handler: () => [{ tag: 'script', attrs: { type: 'module', src: id }, injectTo: 'head' }],
+            handler: () => [{ tag: 'script', attrs: { type: 'module', src: scripts }, injectTo: 'head' }],
         },
     }
 }
@@ -108,16 +118,17 @@ function openWindow(url: string) {
 async function serve() {
     const { app } = await import('./backend/main.ts')
     await loadBackend(app)
-    app.serve(port)
-    console.log(`[start] 后端 http://127.0.0.1:${port}`)
+    app.serve()
+    console.log(`[start] 后端 http://127.0.0.1:${app.config.server.port}`)
 }
 
 if (import.meta.main) {
     const mode = process.argv[2] ?? 'start'
+    const { port, devPort } = read().server
     if (mode === 'serve') await serve()
     else if (mode === 'dev') {
         const { createServer } = await import('vite')
-        Bun.spawn(['bun', '--watch', join(root, 'start.ts'), 'serve'], { stdout: 'inherit', stderr: 'inherit', env: { ...process.env, PORT: String(port) } })
+        Bun.spawn(['bun', '--watch', join(root, 'start.ts'), 'serve'], { stdout: 'inherit', stderr: 'inherit' })
         const server = await createServer({ ...await viteConfig(), server: { host: '127.0.0.1', port: devPort, strictPort: true, proxy: { '/api': `http://127.0.0.1:${port}` } } })
         await server.listen()
         openWindow(`http://127.0.0.1:${devPort}`)

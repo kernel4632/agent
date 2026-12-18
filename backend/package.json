@@ -2,9 +2,13 @@
   "name": "backend",
   "private": true,
   "type": "module",
-  "main": "main.ts",
+  "exports": {
+    ".": "./main.ts",
+    "./config": "./config.ts",
+    "./draft": "./draft.ts"
+  },
   "dependencies": {
-    "@kernel4632/agent-core": "^1.4.0",
+    "@kernel4632/agent-core": "1.11.0",
     "elysia": "^1.4.32"
   }
 }

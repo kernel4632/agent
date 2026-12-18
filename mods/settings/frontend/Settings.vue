@@ -1,25 +1,21 @@
 <!--
-设置按钮和设置面板。左边是分组（基础 + 每个带 config.ts 的模组），右边是这一组的表单。
-改的是一份草稿，点「保存」才整份写回 config.json；改了 core 和「当前模型」立即生效，其余看模组怎么读。
+设置按钮和设置面板。左边是分组（基础、服务、每个带 config.ts 的开着的模组），右边是这一组的表单。
+改的是一份草稿，点「保存」才整份写回 config.json；core 和「当前模型」立即生效，其余看模组怎么读。
 -->
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { config } from 'frontend'
-import core from '../core'
-import own from '../config'
+import { mods } from 'virtual:mods'
+import { core, server } from '../core'
 import type { Section, Values } from '../schema'
 import Fields from './Fields.vue'
 
-// 每个模组的 config.ts，按模组文件夹名分组。自己那份 Vite 会缩写成 ../config.ts，取不出名字，单独引入排第一。
-const found = import.meta.glob<{ default: Section }>(['../../*/config.ts', '!../config.ts'], { eager: true })
-const sections = computed(() => [
-  { key: 'core', section: core },
-  { key: 'settings', section: own as Section },
-  ...Object.entries(found)
-    .map(([path, module]) => ({ key: path.split('/').at(-2)!, section: module.default }))
-    .filter(item => item.key !== 'settings')
-    .sort((a, b) => a.key.localeCompare(b.key)),
-])
+// 分组按启动器给的模组清单排，被关掉的模组不在清单里，自然不显示。
+const sections: { key: string, section: Section }[] = [
+  { key: 'core', section: core as Section },
+  { key: 'server', section: server as Section },
+  ...mods.filter(mod => mod.config).map(mod => ({ key: mod.name, section: mod.config as Section })),
+]
 
 const open = ref(false)
 const current = ref('core')

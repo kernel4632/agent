@@ -10,6 +10,7 @@
 */
 
 import { reactive, shallowReactive, type Component } from 'vue'
+import { draft } from 'backend/draft'
 
 export interface Message {
   id?: string
@@ -44,14 +45,13 @@ function replaceConfig(next: Record<string, any>) {
   Object.assign(config, next)
 }
 
-// 第一次打开收一条 snapshot 整份替换，之后只收增量。每条推送都有编号，记下最后一个：
-// 断线时浏览器自己重连并带上它（Last-Event-ID），后端只补发漏掉的事件，不再重发整份历史。
-// 连接被判定失败（比如后端重启时开发代理回了错误）就过一秒重建，用 ?last= 带上编号。
-// 后端重启过或漏得太多时，后端会改发 snapshot，网页照样整份替换。
+// 第一次打开收一条 snapshot 整份替换，之后只收增量。每条推送都有编号，记下最后一个。
+// 连接一断就关掉它，过一秒带上编号重连（只有这一条重连路径），后端只补发漏掉的事件。
+// 后端重启过或漏得太多时，后端改发 snapshot，网页照样整份替换。
 let last = ''
 
 export function connect() {
-  const source = new EventSource(last ? `/api/events?last=${encodeURIComponent(last)}` : '/api/events')
+  const source = new EventSource(`/api/events${last ? `?last=${encodeURIComponent(last)}` : ''}`)
   source.addEventListener('snapshot', event => {
     last = (event as MessageEvent).lastEventId
     const { config: next, ...rest } = JSON.parse((event as MessageEvent).data)
@@ -63,21 +63,15 @@ export function connect() {
     receive(JSON.parse(event.data))
   }
   source.onerror = () => {
-    if (source.readyState === EventSource.CLOSED) setTimeout(connect, 1000)
+    source.close()
+    setTimeout(connect, 1000)
   }
 }
 
 function receive(event: any) {
-  if (event.type === 'message') {
-    chat.history.push(event.message)
-    if (event.message.role === 'assistant') chat.draft = ''
-  }
-  else if (event.type === 'text' && !event.compact) chat.draft += event.text
-  else if (event.type === 'request-error') chat.draft = ''
-  else if (event.type === 'running') {
-    chat.running = event.running
-    if (!event.running) chat.draft = ''
-  }
+  chat.draft = draft(chat.draft, event)
+  if (event.type === 'message') chat.history.push(event.message)
+  else if (event.type === 'running') chat.running = event.running
   else if (event.type === 'config') {
     replaceConfig(event.config)
     chat.model = event.model

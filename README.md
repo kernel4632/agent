@@ -21,30 +21,31 @@ start.ts     启动器：加载模组，打开软件窗口
 
 ```sh
 bun install
-cp config.example.json config.json   # 或者启动后在「设置」里填
 bun start                            # 构建前端 → 加载模组 → 起服务 → 打开软件窗口
 bun run dev                          # 开发：前端热更新，后端改了自动重启
 bun test                             # 不联网的端到端测试
 ```
 
 `bun start` 用 Edge 的 `--app` 模式打开一个没有地址栏的窗口，看起来就是桌面软件。
-环境变量：`PORT`（默认 3000）、`DEV_PORT`（默认 5173）、`AGENT_CONFIG`（配置文件路径）、`NO_WINDOW=1`（不开窗口）。
+端口写在 `config.json` 的 `server` 里。环境变量只有两个：`AGENT_CONFIG`（配置文件路径）、`NO_WINDOW=1`（不开窗口）。
 
 ## 配置文件
 
-`config.json` 一个文件，agent-core 和每个模组各占一块，互不干扰：
+`config.json` 一个文件，agent-core 和每个模组各占一块，互不干扰。第一次启动没有它时，从 `config.example.json` 复制一份：
 
 ```json
 {
   "core":     { "system": "你是一个助手。", "loop": { "idleRounds": 1 } },
+  "server":   { "port": 3000, "devPort": 5173 },
   "settings": { "model": "openai/gpt-4o", "providers": [ ... ] },
   "clock":    { "format": "HH:mm" },
   "disabled": ["某个模组"]
 }
 ```
 
-- `core`：原样交给 agent-core 的 `Agent.create`（除了 `port` 是后端端口）。agent-core 的所有参数都能写在这里。
-  基座只改了一个默认值：`loop.idleRounds` 默认 1，模型答完一次就停。
+- `core`：原样交给 agent-core 的 `Agent.create`。agent-core 的所有参数都能写在这里。
+  基座的默认值写在 `config.example.json` 里，代码里不藏默认值：`loop.idleRounds` 是 1，模型答完一次就停（agent-core 自己默认是 3）。
+- `server`：后端端口和开发模式的网页端口，重启后生效。
 - 其余每块的名字就是模组文件夹名，里面写什么由模组自己定。
 - `disabled`：关掉的模组，重启后生效。
 
@@ -92,11 +93,12 @@ app.onEvent = event => {
 }
 ```
 
-`app` 上有：`config`（整份 config.json）、`agent`（agent-core 实例）、`tools`、`http`（Elysia）、`running`、`draft`、
-`ask()`、`onEvent()`、`configure()`（整份换配置、写回文件、推给网页）、`apply()`（让一份配置生效，模组包住它加自己的覆盖）、
-`model()`（现在用的模型名，没选是空字符串）、`serve()`。
+`app` 上有：`config`（整份 config.json）、`agent`（agent-core 实例，还没有模型时是 `null`）、`tools`、`http`（Elysia）、`running`、`draft`、
+`options()`（把配置变成交给 agent-core 的参数，模组包住它加自己的覆盖）、`apply()`（按 `options()` 创建或更新 agent）、
+`configure()`（整份换配置、写回文件、推给网页）、`model()`（现在用的模型名，没有是空字符串）、`ask()`、`onEvent()`、`serve()`。
 
-没有模型时，网页的发送按钮是灰的，输入框提示「先去设置里选一个」，后端也会拒绝发送（400）。
+**没有模型就不创建 agent。** 网页的发送按钮是灰的，输入框提示「先去设置里选一个」，后端也拒绝发送（400）。
+选好模型后才创建；之后换模型只更新配置，聊天记录留着。
 
 ### 改前端
 
@@ -136,7 +138,11 @@ export default {
 | `list` | 可重复添加的条目 | `templates`（几种模板）、`actions`（列表上方的按钮，里面写任意逻辑） |
 | `custom` | 自己写的 Vue 组件 | `component`，用 `v-model` 读写值 |
 
-留空的项不写进文件，用默认值。类型定义见 `mods/settings/schema.ts`。
+留空的项不写进文件，用默认值。类型定义见 `mods/settings/schema.ts`，别的模组用 `import type { Section } from 'mod-settings/schema'` 引用。
+
+`Section<Shape>` 可以带类型参数：字段名必须是 `Shape` 里真有的。设置页里 agent-core 的那组设置就是 `Section<CoreConfig>`，agent-core 改了字段名，类型检查会报错。
+
+设置页按启动器给的模组清单（`import { mods } from 'virtual:mods'`）找每个模组的 `config.ts`，被关掉的模组不显示。
 
 ### 依赖和开关
 
@@ -182,6 +188,7 @@ export default {
 
 只有两种情况会重新发 snapshot：后端重启过（编号里的启动标记变了），或者断太久、漏的事件已经被挤出缓存。
 
-增量事件就是 agent-core 的事件，外加 `{ type: 'running', running }` 和 `{ type: 'config', config }`。
+增量事件就是 agent-core 的事件，外加 `{ type: 'running', running }` 和 `{ type: 'config', config, model }`。
+「正在写出的回复」怎么累加、什么时候清空，规则在 `backend/draft.ts`，后端和网页共用这一份。
 
 模组用 `app.http.get / post / put(...)` 加接口。其余路径返回构建好的前端页面。

@@ -27,8 +27,12 @@ function remove(index: number) {
   opened.value = null
 }
 
-const templateOf = (item: Values) => props.field.templates[item.template] ?? props.field.templates[keys[0]]
-const titleOf = (item: Values) => templateOf(item).title?.(item) ?? templateOf(item).label
+// 认不出的模板（比如手改 config.json 写错了名字）不冒充别的模板，标出来，只给删除。
+const templateOf = (item: Values) => props.field.templates[item.template]
+const titleOf = (item: Values) => {
+  const template = templateOf(item)
+  return template ? template.title?.(item) ?? template.label : `未知模板：${item.template}`
+}
 
 async function run(action: NonNullable<ListField['actions']>[number]) {
   busy.value = action.label
@@ -55,14 +59,14 @@ async function run(action: NonNullable<ListField['actions']>[number]) {
     <p v-if="!list.length" class="empty">还没有，点「添加」</p>
     <div v-for="(item, index) in list" :key="index" class="item">
       <div class="item__head">
-        <button type="button" class="item__title" @click="opened = opened === index ? null : index">
+        <button type="button" class="item__title" :disabled="!templateOf(item)" @click="opened = opened === index ? null : index">
           {{ opened === index ? '▾' : '▸' }} {{ titleOf(item) }}
-          <small v-if="keys.length > 1">{{ templateOf(item).label }}</small>
+          <small v-if="keys.length > 1 && templateOf(item)">{{ templateOf(item)!.label }}</small>
         </button>
         <button type="button" @click="remove(index)">删除</button>
       </div>
-      <div v-if="opened === index" class="item__body">
-        <Fields :fields="templateOf(item).fields" :values="item" :root="root" />
+      <div v-if="opened === index && templateOf(item)" class="item__body">
+        <Fields :fields="templateOf(item)!.fields" :values="item" :root="root" />
       </div>
     </div>
   </section>

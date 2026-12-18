@@ -11,6 +11,9 @@
     list                     可以重复添加的条目。templates 是几种模板，新增时选一种，按默认值复制一条，
                              条目上记着 template 是哪种；actions 是列表上方的按钮，里面可以写任何逻辑
     custom                   换成自己写的 Vue 组件，用 v-model 读写值
+
+Section<Shape> 可以带一个类型参数：写了以后，字段名必须是 Shape 里真有的名字，
+object 的子字段也按 Shape 里对应那一块检查。对接别人定义的配置（比如 agent-core 的 Config）时用它，对方改名类型检查就报错。
 */
 
 import type { Component } from 'vue'
@@ -27,16 +30,16 @@ interface Base {
     hint?: string
 }
 
-export type Field =
+export type Field<Value = any> =
     | Base & { type: 'string' | 'secret' | 'text', default?: string }
     | Base & { type: 'number', default?: number, min?: number, max?: number, step?: number }
     | Base & { type: 'boolean', default?: boolean }
     | Base & { type: 'select', default?: string, options: Option[] | ((root: Values) => Option[] | Promise<Option[]>) }
-    | Base & { type: 'object', fields: Fields }
+    | Base & { type: 'object', fields: Fields<NonNullable<Value>> }
     | Base & { type: 'list', templates: Record<string, Template>, actions?: Action[] }
     | Base & { type: 'custom', component: Component }
 
-export type Fields = Record<string, Field>
+export type Fields<Shape = Values> = { [Key in keyof Shape]?: Field<Shape[Key]> }
 
 export interface Template {
     label: string
@@ -50,9 +53,9 @@ export interface Action {
     run: (context: { list: Values[], parent: Values, root: Values }) => unknown
 }
 
-export interface Section {
+export interface Section<Shape = Values> {
     label: string
-    fields: Fields
+    fields: Fields<Shape>
 }
 
 // 按模板新建一条：填好默认值，子列表给空数组，分组给空对象。
@@ -62,7 +65,7 @@ export function create(key: string, template: Template): Values {
 
 function defaults(fields: Fields): Values {
     const out: Values = {}
-    for (const [name, field] of Object.entries(fields)) {
+    for (const [name, field] of Object.entries(fields) as [string, Field][]) {
         if ('default' in field && field.default !== undefined) out[name] = field.default
         else if (field.type === 'list') out[name] = []
         else if (field.type === 'object') out[name] = defaults(field.fields)

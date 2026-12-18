@@ -1,7 +1,7 @@
 /*
-端到端验证（不联网）：用假模型替换 agent-core 的模型，跑一遍真实的后端 + 全部模组。
-确认：模组加载、工具调用、before-ask 注入、第一次连上发 snapshot、断线重连只补漏掉的事件、
-设置保存写回文件并让「当前模型」生效、获取模型列表、网页构建带上模组。
+端到端验证（不联网）：用假模型跑一遍真实的后端 + 全部模组。假模型和模组走同一个口子：包住 app.options。
+确认：没模型时不创建 agent 也发不出消息、模组加载、工具调用、before-ask 注入、第一次连上发 snapshot、
+断线重连只补漏掉的事件、设置保存写回文件并让「当前模型」生效、获取模型列表、模组清单、网页构建带上模组。
 */
 
 import { afterAll, beforeAll, expect, test } from 'bun:test'
@@ -13,13 +13,13 @@ import { simulateReadableStream } from 'ai'
 
 const home = mkdtempSync(join(tmpdir(), 'agent-test-'))
 const configPath = join(home, 'config.json')
-writeFileSync(configPath, JSON.stringify({ core: { model: 'mock' } }))
+writeFileSync(configPath, JSON.stringify({ core: { loop: { idleRounds: 1 } }, server: { port: 0, devPort: 0 }, disabled: [] }))
 process.env.AGENT_CONFIG = configPath
 
 const prompts: string[] = []
 const usage = { inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 1, text: 1, reasoning: 0 } }
 // 第一轮调用 now 工具，第二轮回答文字。
-const model = new MockLanguageModelV4({
+const mock = new MockLanguageModelV4({
     modelId: 'mock',
     doStream: async options => {
         prompts.push(JSON.stringify(options.prompt))
@@ -39,12 +39,21 @@ const upstream = Bun.serve({ port: 0, fetch: request => new URL(request.url).pat
     : new Response('no', { status: 401 }) })
 
 const { app } = await import('../backend/main.ts')
-const { loadBackend, mods } = await import('../start.ts')
+const { loadBackend, mods, viteConfig } = await import('../start.ts')
 const base = () => `http://127.0.0.1:${app.http.server!.port}`
+const json = (method: string, body: unknown) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+
+// 测试开关：打开后，配置里没选模型时用假模型（和模组一样包住 app.options）。
+let useMock = false
+const options = app.options
+app.options = config => {
+    const result = options(config)
+    return useMock && !result.model ? { ...result, model: mock } : result
+}
 
 // 读一条推送连接：返回解析好的事件（snapshot 记成 { type: 'snapshot', ... }，每条带上 id），直到 until 满足。
 async function listen(until: (events: any[]) => boolean, during?: () => unknown, last?: string) {
-    const response = await fetch(`${base()}/api/events`, { headers: last ? { 'Last-Event-ID': last } : {} })
+    const response = await fetch(`${base()}/api/events${last ? `?last=${encodeURIComponent(last)}` : ''}`)
     const reader = response.body!.getReader()
     const decoder = new TextDecoder()
     const events: any[] = []
@@ -70,9 +79,8 @@ async function listen(until: (events: any[]) => boolean, during?: () => unknown,
 }
 
 beforeAll(async () => {
-    app.agent.config.model = model as any
     await loadBackend(app)
-    app.serve(0)
+    app.serve()
 })
 
 afterAll(() => {
@@ -85,29 +93,31 @@ test('启动器找到全部模组，模组改了后端', () => {
     expect(app.tools.map(tool => tool.name)).toEqual(['now'])
 })
 
+test('没有模型：不创建 agent，snapshot 里模型为空，发消息被拒', async () => {
+    expect(app.agent).toBeNull()
+    const [first] = await listen(events => events.length > 0)
+    expect(first).toMatchObject({ type: 'snapshot', history: [], running: false, draft: '', model: '' })
+    expect((await fetch(`${base()}/api/send`, json('POST', { text: 'x' }))).status).toBe(400)
+    expect(app.agent).toBeNull()
+})
+
+test('有了模型才创建 agent，配置推给网页', async () => {
+    useMock = true
+    const events = await listen(events => events.some(event => event.type === 'config'), () => app.configure(app.config))
+    expect(events.find(event => event.type === 'config').model).toBe('mock')
+    expect(app.agent).not.toBeNull()
+})
+
 test('模组新加的接口能访问', async () => {
     const { now } = await fetch(`${base()}/api/clock`).then(response => response.json())
     expect(Math.abs(now - Date.now())).toBeLessThan(5000)
 })
 
-test('一连上先收到 snapshot', async () => {
-    const [first] = await listen(events => events.length > 0)
-    expect(first).toMatchObject({ type: 'snapshot', history: [], running: false, draft: '', model: 'mock', config: { core: { model: 'mock' } } })
-})
-
-test('没有模型时不能发消息', async () => {
-    const real = app.agent.config.model
-    app.agent.config.model = 'unset'
-    const send = await fetch(`${base()}/api/send`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'x' }) })
-    app.agent.config.model = real
-    expect(send.status).toBe(400)
-    expect(app.agent.history).toEqual([])
-})
-
-test('发一条消息：工具调用、注入时间、回答都走通', async () => {
+test('发一条消息：工具调用、注入时间、回答都走通；空消息被拒', async () => {
+    expect((await fetch(`${base()}/api/send`, json('POST', { text: '' }))).status).toBe(422)
     const events = await listen(
         events => events.some(event => event.type === 'running' && !event.running),
-        async () => expect((await fetch(`${base()}/api/send`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: '几点了' }) })).status).toBe(202),
+        async () => expect((await fetch(`${base()}/api/send`, json('POST', { text: '几点了' }))).status).toBe(202),
     )
     expect(prompts[0]).toContain('现在是 ')
     expect(events.some(event => event.type === 'tool-result' && event.result.toolName === 'now')).toBe(true)
@@ -133,18 +143,25 @@ test('后端重启过（编号来自上一次启动）：改发 snapshot', async
     expect(first.type).toBe('snapshot')
 })
 
-test('获取模型列表：后端替网页去问供应商', async () => {
-    const ask = (apiKey: string) => fetch(`${base()}/api/settings/models`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ baseURL: `http://127.0.0.1:${upstream.port}/v1`, apiKey, protocol: 'chat' }),
-    })
-    expect(await (await ask('k')).json()).toEqual({ models: ['a-model', 'b-model'] })
-    expect((await ask('wrong')).status).toBe(502)
+test('网页路由：还没构建时说明原因，不能读到 dist 外面的文件', async () => {
+    const page = await fetch(`${base()}/`)
+    expect([200, 404]).toContain(page.status)
+    const escape = await fetch(`${base()}/..%2F..%2Fpackage.json`)
+    expect(await escape.text()).not.toContain('"workspaces"')
 })
 
-test('保存设置：写回 config.json，推送新配置，「当前模型」覆盖 agent-core 的连接', async () => {
+test('获取模型列表：后端替网页去问供应商；没填地址被拒', async () => {
+    const ask = (apiKey: string) => fetch(`${base()}/api/settings/models`, json('POST', { baseURL: `http://127.0.0.1:${upstream.port}/v1`, apiKey, protocol: 'chat' }))
+    expect(await (await ask('k')).json()).toEqual({ models: ['a-model', 'b-model'] })
+    expect((await ask('wrong')).status).toBe(502)
+    expect((await fetch(`${base()}/api/settings/models`, json('POST', { baseURL: '' }))).status).toBe(422)
+})
+
+test('保存设置：写回 config.json，推送新配置，「当前模型」覆盖 agent-core 的连接，历史留着', async () => {
+    const history = app.agent!.history.length
     const next = {
-        core: { system: '新提示词' },
+        ...app.config,
+        core: { system: '新提示词', loop: { idleRounds: 1 } },
         settings: {
             model: 'up/a-model',
             providers: [{ template: 'openai', name: 'up', baseURL: 'http://up/v1', apiKey: 'k', protocol: 'chat', models: [{ template: 'model', id: 'a-model', context: 64000 }] }],
@@ -152,21 +169,28 @@ test('保存设置：写回 config.json，推送新配置，「当前模型」�
     }
     const events = await listen(
         events => events.some(event => event.type === 'config'),
-        () => fetch(`${base()}/api/settings`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(next) }),
+        () => fetch(`${base()}/api/settings`, json('PUT', next)),
     )
     const pushed = events.find(event => event.type === 'config')
     expect(pushed.config).toEqual(next)
     expect(pushed.model).toBe('a-model')
     expect(JSON.parse(readFileSync(configPath, 'utf8'))).toEqual(next)
-    expect(app.agent.config).toMatchObject({ system: '新提示词', model: 'a-model', baseURL: 'http://up/v1', apiKey: 'k', maxContextTokens: 64000, loop: { idleRounds: 1 } })
+    expect(app.agent!.config).toMatchObject({ system: '新提示词', model: 'a-model', baseURL: 'http://up/v1', apiKey: 'k', maxContextTokens: 64000, loop: { idleRounds: 1 } })
+    expect(app.agent!.history.length).toBe(history)
 })
 
-test('前端构建把模组打进网页', async () => {
-    const { build } = await import('vite')
-    const { viteConfig } = await import('../start.ts')
-    const outDir = join(home, 'dist')
-    await build({ ...await viteConfig(), logLevel: 'error', build: { outDir, emptyOutDir: true } })
-    const assets = join(outDir, 'assets')
-    const code = readdirSync(assets).filter(name => name.endsWith('.js')).map(name => readFileSync(join(assets, name), 'utf8')).join('\n')
-    for (const text of ['服务器时间', '/api/clock', '获取模型列表', '顶栏显示格式']) expect(code.includes(text)).toBe(true)
+test('前端构建：模组的前端和模组清单都打进网页，关掉的模组不进清单', async () => {
+    const build = async (disabled: string[]) => {
+        writeFileSync(configPath, JSON.stringify({ ...app.config, disabled }))
+        const { build } = await import('vite')
+        const outDir = join(home, `dist-${disabled.length}`)
+        await build({ ...await viteConfig(), logLevel: 'error', build: { outDir, emptyOutDir: true } })
+        const assets = join(outDir, 'assets')
+        return readdirSync(assets).filter(name => name.endsWith('.js')).map(name => readFileSync(join(assets, name), 'utf8')).join('\n')
+    }
+    const all = await build([])
+    for (const text of ['服务器时间', '/api/clock', '获取模型列表', '顶栏显示格式']) expect(all.includes(text)).toBe(true)
+    const withoutClock = await build(['clock'])
+    expect(withoutClock.includes('顶栏显示格式')).toBe(false)
+    expect(withoutClock.includes('获取模型列表')).toBe(true)
 }, 60000)
