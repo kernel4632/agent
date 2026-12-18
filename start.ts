@@ -129,7 +129,7 @@ if (import.meta.main) {
     else if (mode === 'dev') {
         const { createServer } = await import('vite')
         Bun.spawn(['bun', '--watch', join(root, 'start.ts'), 'serve'], { stdout: 'inherit', stderr: 'inherit' })
-        const server = await createServer({ ...await viteConfig(), server: { host: '127.0.0.1', port: devPort, strictPort: true, proxy: { '/api': `http://127.0.0.1:${port}` } } })
+        const server = await createServer({ ...await viteConfig(), server: { host: true, port: devPort, strictPort: true, proxy: { '/api': `http://127.0.0.1:${port}` } } })
         await server.listen()
         openWindow(`http://127.0.0.1:${devPort}`)
     } else {

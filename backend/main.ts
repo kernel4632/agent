@@ -107,7 +107,7 @@ export const app: App = {
 
     serve(port = app.config.server.port) {
         app.apply(app.config)
-        return app.http.listen({ port, hostname: '127.0.0.1', idleTimeout: 0 })
+        return app.http.listen({ port, idleTimeout: 0 })
     },
 }
 
