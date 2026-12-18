@@ -1,7 +1,8 @@
 /*
 端到端验证（不联网）：用假模型跑一遍真实的后端 + 全部模组。假模型和模组走同一个口子：包住 app.options。
-确认：没模型时不创建 agent 也发不出消息、模组加载、工具调用、before-ask 注入、第一次连上发 snapshot、
-断线重连只补漏掉的事件、设置保存写回文件并让「当前模型」生效、获取模型列表、模组清单、网页构建带上模组。
+确认：没模型时不创建 agent、模组加载、agent-core 事件原样推给网页、send 的开始和结束带上 agent-core 原样的返回值、
+before-ask 注入、第一次连上发 snapshot、回复到一半刷新能从 tail 重放出草稿、断线重连只补漏掉的事件、
+设置模组保存写回文件并推 settings:config、「当前模型」生效、获取模型列表、模组清单、网页构建带上模组。
 */
 
 import { afterAll, beforeAll, expect, test } from 'bun:test'
@@ -18,15 +19,35 @@ process.env.AGENT_CONFIG = configPath
 
 const prompts: string[] = []
 const usage = { inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 1, text: 1, reasoning: 0 } }
-// 第一轮调用 now 工具，第二轮回答文字。
+// 设了 hold 时，假模型写出「一半」后停住，等 hold 被兑现才写完（用来测回复到一半刷新）。
+let hold: Promise<void> | null = null
+// 第一轮调用 now 工具，之后回答文字。
 const mock = new MockLanguageModelV4({
     modelId: 'mock',
     doStream: async options => {
         prompts.push(JSON.stringify(options.prompt))
         const first = prompts.length === 1
+        if (hold) {
+            const wait = hold
+            return {
+                stream: new ReadableStream({
+                    start(controller) {
+                        controller.enqueue({ type: 'text-start', id: 't' })
+                        controller.enqueue({ type: 'text-delta', id: 't', delta: '一半' })
+                        // 被停止时流已经关了，就不再往里写。
+                        void wait.then(() => {
+                            if (options.abortSignal?.aborted) return
+                            controller.enqueue({ type: 'text-end', id: 't' })
+                            controller.enqueue({ type: 'finish', finishReason: { unified: 'stop', raw: undefined }, usage })
+                            controller.close()
+                        })
+                    },
+                }),
+            }
+        }
         const chunks: any[] = first
             ? [{ type: 'tool-call', toolCallId: 'c1', toolName: 'now', input: '{}' }]
-            : [{ type: 'text-start', id: 't' }, { type: 'text-delta', id: 't', delta: '现在知道了' }, { type: 'text-end', id: 't' }]
+            : [{ type: 'text-start', id: 't' }, { type: 'text-delta', id: 't', delta: '现在' }, { type: 'text-delta', id: 't', delta: '知道了' }, { type: 'text-end', id: 't' }]
         chunks.push({ type: 'finish', finishReason: { unified: first ? 'tool-calls' : 'stop', raw: undefined }, usage })
         return { stream: simulateReadableStream({ chunks }) }
     },
@@ -93,18 +114,22 @@ test('启动器找到全部模组，模组改了后端', () => {
     expect(app.tools.map(tool => tool.name)).toEqual(['now'])
 })
 
-test('没有模型：不创建 agent，snapshot 里模型为空，发消息被拒', async () => {
+test('没有模型：不创建 agent，snapshot 里 ready 为 false；硬发消息得到原样的错误', async () => {
     expect(app.agent).toBeNull()
     const [first] = await listen(events => events.length > 0)
-    expect(first).toMatchObject({ type: 'snapshot', history: [], running: false, draft: '', model: '' })
-    expect((await fetch(`${base()}/api/send`, json('POST', { text: 'x' }))).status).toBe(400)
+    expect(first).toMatchObject({ type: 'snapshot', history: [], ready: false, run: null, tail: [] })
+    const events = await listen(
+        events => events.some(event => event.type === 'error'),
+        () => fetch(`${base()}/api/send`, json('POST', { text: 'x' })),
+    )
+    expect(events.find(event => event.type === 'error').error.message).toContain('还没有选择模型')
     expect(app.agent).toBeNull()
 })
 
-test('有了模型才创建 agent，配置推给网页', async () => {
+test('有了模型才创建 agent，推一条 ready', async () => {
     useMock = true
-    const events = await listen(events => events.some(event => event.type === 'config'), () => app.configure(app.config))
-    expect(events.find(event => event.type === 'config').model).toBe('mock')
+    const events = await listen(events => events.some(event => event.type === 'ready'), () => app.apply(app.config))
+    expect(events.at(-1).type).toBe('ready')
     expect(app.agent).not.toBeNull()
 })
 
@@ -113,28 +138,63 @@ test('模组新加的接口能访问', async () => {
     expect(Math.abs(now - Date.now())).toBeLessThan(5000)
 })
 
-test('发一条消息：工具调用、注入时间、回答都走通；空消息被拒', async () => {
-    expect((await fetch(`${base()}/api/send`, json('POST', { text: '' }))).status).toBe(422)
+test('发一条消息：agent-core 的事件原样到达，结束带上它原样的返回值', async () => {
     const events = await listen(
-        events => events.some(event => event.type === 'running' && !event.running),
+        events => events.some(event => event.type === 'answer'),
         async () => expect((await fetch(`${base()}/api/send`, json('POST', { text: '几点了' }))).status).toBe(202),
     )
+    const types = events.map(event => event.type)
+    expect(types[1]).toBe('send')
+    for (const type of ['before-ask', 'request-start', 'tool-call', 'tool-result', 'text-delta', 'request-end', 'message', 'step']) expect(types).toContain(type)
+    expect(events.filter(event => event.type === 'text-delta').map(event => event.text)).toEqual(['现在', '知道了'])
+    const answer = events.find(event => event.type === 'answer')
+    expect(answer.run).toBe(events[1].run)
+    expect(answer.answer).toMatchObject({ text: '现在知道了', steps: 2 })
     expect(prompts[0]).toContain('现在是 ')
-    expect(events.some(event => event.type === 'tool-result' && event.result.toolName === 'now')).toBe(true)
 
     const [again] = await listen(events => events.length > 0)
-    expect(again.type).toBe('snapshot')
+    expect(again).toMatchObject({ type: 'snapshot', ready: true, run: null, tail: [] })
     expect(again.history.map((message: any) => message.role)).toEqual(['user', 'assistant', 'tool', 'assistant'])
-    expect(again.history.at(-1).content.at(-1).text).toBe('现在知道了')
+})
+
+test('回复到一半刷新：snapshot 带上正在跑的编号和 tail，重放 tail 就是写到一半的回复', async () => {
+    let release = () => {}
+    hold = new Promise(resolve => { release = resolve })
+    await listen(events => events.some(event => event.type === 'text-delta'), () => fetch(`${base()}/api/send`, json('POST', { text: '慢慢说' })))
+    const [snapshot] = await listen(events => events.length > 0)
+    expect(snapshot.run).not.toBeNull()
+    expect(snapshot.tail.filter((event: any) => event.type === 'text-delta').map((event: any) => event.text).join('')).toBe('一半')
+    expect(snapshot.history.at(-1)).toMatchObject({ role: 'user' })
+    // 带编号重连时，没有新事件前后端不回响应头，所以先连上再放行。
+    const rest = listen(events => events.some(event => event.type === 'answer'), undefined, snapshot.id)
+    hold = null
+    release()
+    expect((await rest).at(-1).answer.text).toBe('一半')
+})
+
+test('停止：agent-core 原样的错误（kind: aborted）作为 error 推给网页', async () => {
+    let release = () => {}
+    hold = new Promise(resolve => { release = resolve })
+    const events = await listen(
+        events => events.some(event => event.type === 'error'),
+        async () => {
+            await fetch(`${base()}/api/send`, json('POST', { text: '停下' }))
+            await Bun.sleep(50)
+            expect(await (await fetch(`${base()}/api/stop`, { method: 'POST' })).json()).toMatchObject({ stopped: true, wasRunning: true })
+        },
+    )
+    hold = null
+    release()
+    expect(events.find(event => event.type === 'error').error.kind).toBe('aborted')
 })
 
 test('断线重连：带上最后的编号只补发漏掉的事件，不发 snapshot', async () => {
     const [snapshot] = await listen(events => events.length > 0)
-    // 断开期间发生了两件事
-    app.configure({ ...app.config, clock: { format: 'HH:mm' } })
-    app.configure({ ...app.config, clock: { format: 'HH:mm:ss' } })
+    // 断开期间设置模组推了两次配置
+    await fetch(`${base()}/api/settings`, json('PUT', { ...app.config, clock: { format: 'HH:mm' } }))
+    await fetch(`${base()}/api/settings`, json('PUT', { ...app.config, clock: { format: 'HH:mm:ss' } }))
     const missed = await listen(events => events.length >= 2, undefined, snapshot.id)
-    expect(missed.map(event => event.type)).toEqual(['config', 'config'])
+    expect(missed.map(event => event.type)).toEqual(['settings:config', 'settings:config'])
     expect(missed.map(event => event.config.clock.format)).toEqual(['HH:mm', 'HH:mm:ss'])
 })
 
@@ -157,7 +217,7 @@ test('获取模型列表：后端替网页去问供应商；没填地址被拒',
     expect((await fetch(`${base()}/api/settings/models`, json('POST', { baseURL: '' }))).status).toBe(422)
 })
 
-test('保存设置：写回 config.json，推送新配置，「当前模型」覆盖 agent-core 的连接，历史留着', async () => {
+test('保存设置：设置模组写回 config.json，推 settings:config，「当前模型」覆盖 agent-core 的连接，历史留着', async () => {
     const history = app.agent!.history.length
     const next = {
         ...app.config,
@@ -168,12 +228,10 @@ test('保存设置：写回 config.json，推送新配置，「当前模型」�
         },
     }
     const events = await listen(
-        events => events.some(event => event.type === 'config'),
+        events => events.some(event => event.type === 'settings:config'),
         () => fetch(`${base()}/api/settings`, json('PUT', next)),
     )
-    const pushed = events.find(event => event.type === 'config')
-    expect(pushed.config).toEqual(next)
-    expect(pushed.model).toBe('a-model')
+    expect(events.find(event => event.type === 'settings:config').config).toEqual(next)
     expect(JSON.parse(readFileSync(configPath, 'utf8'))).toEqual(next)
     expect(app.agent!.config).toMatchObject({ system: '新提示词', model: 'a-model', baseURL: 'http://up/v1', apiKey: 'k', maxContextTokens: 64000, loop: { idleRounds: 1 } })
     expect(app.agent!.history.length).toBe(history)

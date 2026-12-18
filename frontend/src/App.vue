@@ -23,7 +23,7 @@ function textOf(message: Message) {
 
 function submit() {
   const text = input.value.trim()
-  if (!text || chat.running || !chat.model) return
+  if (!text || chat.run !== null || !chat.ready) return
   input.value = ''
   void chat.send(text)
 }
@@ -53,11 +53,12 @@ watch(() => [chat.history.length, chat.draft], () => nextTick(() => list.value?.
             <div v-if="message.role !== 'compact' && textOf(message)" class="message" :class="`message--${message.role}`">{{ textOf(message) }}</div>
           </template>
           <div v-if="chat.draft" class="message message--assistant">{{ chat.draft }}</div>
+          <div v-if="chat.error && !chat.error.kind" class="message message--error">{{ chat.error.message }}</div>
         </div>
         <form class="composer" @submit.prevent="submit">
-          <textarea v-model="input" rows="1" :placeholder="chat.model ? '输入消息，Enter 发送，Shift+Enter 换行' : '还没有选择模型，先去设置里选一个'" @keydown.enter="enter" />
-          <button v-if="chat.running" type="button" @click="chat.stop()">停止</button>
-          <button v-else type="submit" :disabled="!input.trim() || !chat.model" :title="chat.model ? '' : '还没有选择模型'">发送</button>
+          <textarea v-model="input" rows="1" :placeholder="chat.ready ? '输入消息，Enter 发送，Shift+Enter 换行' : '还没有选择模型，先去设置里选一个'" @keydown.enter="enter" />
+          <button v-if="chat.run !== null" type="button" @click="chat.stop()">停止</button>
+          <button v-else type="submit" :disabled="!input.trim() || !chat.ready" :title="chat.ready ? '' : '还没有选择模型'">发送</button>
         </form>
       </main>
       <aside v-if="ui.aside.length" class="aside">

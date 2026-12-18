@@ -1,11 +1,12 @@
 /*
 设置模组的后端：
-- PUT  /api/settings          整份保存 config.json（交给 app.configure）
+- PUT  /api/settings          整份保存 config.json：写回文件、生效，再推一条 settings:config 给所有网页
 - POST /api/settings/models   替网页去问供应商有哪些模型
 - 包住 app.options：选了「当前模型」时，用它的地址、密钥、协议覆盖 core 里的同名设置
 */
 
 import { app } from 'backend'
+import { write } from 'backend/config'
 import { t } from 'elysia'
 
 type Values = Record<string, any>
@@ -31,7 +32,10 @@ const options = app.options
 app.options = config => ({ ...options(config), ...selected(config) })
 
 app.http.put('/api/settings', ({ body }) => {
-    app.configure(body)
+    write(body)
+    app.config = body
+    app.apply(body)
+    app.push({ type: 'settings:config', config: body })
     return { ok: true }
 }, { body: t.Record(t.String(), t.Any()) })
 

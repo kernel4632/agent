@@ -1,7 +1,8 @@
 # Agent 基座
 
-一个 agent 基座：默认只是 [agent-core](https://www.npmjs.com/package/@kernel4632/agent-core) 外面包一层单会话聊天界面。
-别的能力（多会话、MCP、权限……）全部做成模组，放进 `mods/`。加几个模组，它就变成另一个 agent 产品。
+[agent-core](https://www.npmjs.com/package/@kernel4632/agent-core) 的可视化调用和编辑器：默认就是 agent-core 外面包一层单会话聊天界面，顺便带模组功能。
+**agent-core 发什么，网页就收到什么**，基座不在中间加工；要加工，由模组拦截。
+别的能力（多会话、MCP、权限……）全部做成模组，放进 `mods/`。
 
 ## 目录
 
@@ -52,7 +53,7 @@ bun test                             # 不联网的端到端测试
 ## 设置页
 
 设置模组 `mods/settings` 在顶栏加一个「设置」按钮。左边是分组，右边是表单；点「保存」整份写回 `config.json`，
-并推给所有打开的网页。`core` 改了立即生效，模组的设置看模组自己怎么读（时钟模组改了格式立刻变）。
+再推一条 `settings:config` 给所有打开的网页。`core` 改了立即生效，模组的设置看模组自己怎么读（时钟模组改了格式立刻变）。
 
 它自带「模型」分组，同时是写法示例：
 
@@ -93,12 +94,16 @@ app.onEvent = event => {
 }
 ```
 
-`app` 上有：`config`（整份 config.json）、`agent`（agent-core 实例，还没有模型时是 `null`）、`tools`、`http`（Elysia）、`running`、`draft`、
+`app` 上有：`config`（整份 config.json）、`agent`（agent-core 实例，还没有模型时是 `null`）、`tools`、`http`（Elysia）、
+`run`（正在跑的那次 send 的编号，没在跑是 `null`）、
 `options()`（把配置变成交给 agent-core 的参数，模组包住它加自己的覆盖）、`apply()`（按 `options()` 创建或更新 agent）、
-`configure()`（整份换配置、写回文件、推给网页）、`model()`（现在用的模型名，没有是空字符串）、`ask()`、`onEvent()`、`serve()`。
+`ask()`（就是 `agent.send`）、`onEvent()`（agent-core 的每个事件先经过它）、`push()`（推一条事件给网页）、`serve()`。
 
-**没有模型就不创建 agent。** 网页的发送按钮是灰的，输入框提示「先去设置里选一个」，后端也拒绝发送（400）。
-选好模型后才创建；之后换模型只更新配置，聊天记录留着。
+模组推自己的事件用 `app.push({ type: '模组名:事件名', ... })`，名字带上模组名，一看就知道不是 agent-core 发的。
+
+**没有模型就不创建 agent。** 网页的发送按钮是灰的，输入框提示「先去设置里选一个」。
+选好模型后才创建（推一条 `ready`）；之后换模型只更新配置，聊天记录留着。
+后端不替 agent-core 做检查：硬发消息，`agent.send` 抛什么错就原样推给网页。
 
 ### 改前端
 
@@ -110,8 +115,15 @@ import Clock from './Clock.vue'
 
 ui.header.push(Clock)     // 顶栏右侧
 ui.aside.push(Panel)      // 右侧栏（为空时不显示）
-chat.history              // 这一个会话的消息，chat.send() / chat.stop()；chat.model 是现在用的模型名
-config.clock?.format      // 整份 config.json，保存设置后自动更新
+chat.history              // agent-core 的 history；chat.draft 正在写出的回复；chat.run 正在跑的编号；chat.ready 有没有 agent
+config.clock?.format      // 整份 config.json
+
+// 每条推送都经过 chat.receive，包住它处理自己的事件或拦截
+const receive = chat.receive
+chat.receive = event => {
+    if (event.type === 'settings:config') replaceConfig(event.config)
+    return receive(event)
+}
 ```
 
 组件就是普通 Vue 组件，可以用模组自己装的组件库。
@@ -177,9 +189,9 @@ export default {
 
 | 接口 | 作用 |
 | --- | --- |
-| `GET /api/events` | 推送（SSE）。每条带编号；第一次连上先发一条 `snapshot`（历史、是否在回复、正在写出的回复、配置、模型名），之后发增量 |
-| `POST /api/send` | `{ text }` 发一条消息；正在回复时返回 409，没有模型时返回 400 |
-| `POST /api/stop` | 停止回复 |
+| `GET /api/events` | 推送（SSE）。每条带编号；第一次连上先发一条 `snapshot`，之后发增量 |
+| `POST /api/send` | `{ text }` 调用 `agent.send`，马上返回 `{ run }`；结果从推送里来 |
+| `POST /api/stop` | 调用 `agent.stop()`，原样返回它的结果 |
 
 网页只收一条推送。**第一次打开**收一条 snapshot 整份替换，之后只收增量。每条推送都有编号，网页记下最后一个。
 
@@ -188,7 +200,20 @@ export default {
 
 只有两种情况会重新发 snapshot：后端重启过（编号里的启动标记变了），或者断太久、漏的事件已经被挤出缓存。
 
-增量事件就是 agent-core 的事件，外加 `{ type: 'running', running }` 和 `{ type: 'config', config, model }`。
-「正在写出的回复」怎么累加、什么时候清空，规则在 `backend/draft.ts`，后端和网页共用这一份。
+推送的内容：
+
+| 事件 | 谁发的 | 内容 |
+| --- | --- | --- |
+| agent-core 的全部事件 | agent-core | 原样转发（`text-delta`、`message`、`tool-call`、`request-error`……） |
+| `send` | 基座 | `{ run, text }`：调用了 `agent.send` |
+| `answer` | 基座 | `{ run, answer }`：`agent.send` 返回了，`answer` 是 agent-core 原样的返回值 |
+| `error` | 基座 | `{ run, error }`：`agent.send` 抛错了，`error` 是 agent-core 原样的错误（用户停止时 `kind` 是 `aborted`） |
+| `ready` | 基座 | 有了模型，agent 创建好了 |
+| `模组名:事件名` | 模组 | 模组自己定，比如设置模组的 `settings:config` |
+
+agent-core 一个实例一次只跑一件事，新的 `send` 会先停掉上一次，所以 `send` / `answer` / `error` 都带编号 `run`，网页按编号认结束。
+
+`snapshot` 只放 agent-core 的原始数据：`history`、`ready`、`run`、`config`，以及 `tail`——这次 send 里最后一条 `message` 之后的 agent-core 事件（history 里还没有的部分）。
+回复到一半刷新时，网页把 `tail` 重放一遍，写到一半的回复就回来了。拼接文字只在网页里做，那是显示，不改数据。
 
 模组用 `app.http.get / post / put(...)` 加接口。其余路径返回构建好的前端页面。

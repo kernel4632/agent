@@ -4,8 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./main.ts",
-    "./config": "./config.ts",
-    "./draft": "./draft.ts"
+    "./config": "./config.ts"
   },
   "dependencies": {
     "@kernel4632/agent-core": "1.11.0",

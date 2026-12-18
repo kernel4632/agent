@@ -23,7 +23,6 @@
     "frontend": {
       "name": "frontend",
       "dependencies": {
-        "backend": "workspace:*",
         "vue": "^3.5.0",
       },
     },
