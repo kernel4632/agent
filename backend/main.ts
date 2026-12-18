@@ -61,7 +61,7 @@ export interface App {
     ask(text: string): Promise<unknown>
     onEvent(event: Event): unknown
     push(event: Pushed): void
-    serve(port?: number): Elysia
+    serve(port?: number, hostname?: string): Elysia
 }
 
 export const app: App = {
@@ -105,9 +105,9 @@ export const app: App = {
         for (const listener of listeners) listener()
     },
 
-    serve(port = app.config.server.port) {
+    serve(port = app.config.server.port, hostname = app.config.server.hostname) {
         app.apply(app.config)
-        return app.http.listen({ port, idleTimeout: 0 })
+        return app.http.listen({ port, hostname, idleTimeout: 0 })
     },
 }
 

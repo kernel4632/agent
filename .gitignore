@@ -2,8 +2,7 @@
 node_modules/
 dist/
 
-# 本机配置（含密钥）
-config.json
+# 本机密钥
 .env
 .env.*
 

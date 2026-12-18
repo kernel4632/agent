@@ -12,7 +12,7 @@ frontend/    前端：Vue 聊天界面（单会话）
 mods/        模组，一个文件夹一个
   clock/       示例：给模型加查时间工具，顶栏显示时间，带一个设置项
   settings/    设置页：可视化修改 config.json，自带「供应商 / 模型」管理
-start.ts     启动器：加载模组，打开软件窗口
+start.ts     启动器：加载模组，起服务，打开浏览器
 ```
 
 后端和前端**不知道模组存在**，里面没有一行为模组写的代码，就按最简单的方式写。
@@ -20,24 +20,28 @@ start.ts     启动器：加载模组，打开软件窗口
 
 ## 启动
 
+用法照 opencode：
+
 ```sh
 bun install
-bun start                            # 构建前端 → 加载模组 → 起服务 → 打开软件窗口
-bun run dev                          # 开发：前端热更新，后端改了自动重启
+bun start                            # 像 opencode web：构建网页 → 加载模组 → 起服务 → 用默认浏览器打开
+bun start serve                      # 像 opencode serve：同上，但不打开浏览器，部署到服务器用
+bun start serve --port 8080          # 指定端口；--hostname 127.0.0.1 指定监听地址。只管这次启动，不写进配置
+bun run dev                          # 开发：网页热更新，后端改了自动重启
 bun test                             # 不联网的端到端测试
 ```
 
-`bun start` 用 Edge 的 `--app` 模式打开一个没有地址栏的窗口，看起来就是桌面软件。
-端口写在 `config.json` 的 `server` 里。环境变量只有两个：`AGENT_CONFIG`（配置文件路径）、`NO_WINDOW=1`（不开窗口）。
+默认监听 `0.0.0.0`，任何机器都能连，基座不加任何限制。要密码就装登录模组。
 
 ## 配置文件
 
-`config.json` 一个文件，agent-core 和每个模组各占一块，互不干扰。第一次启动没有它时，从 `config.example.json` 复制一份：
+默认在用户目录的 `~/.agent/config.json`，环境变量 `AGENT_CONFIG` 可以换成别的路径（像 opencode 的 `OPENCODE_CONFIG`）。
+agent-core 和每个模组各占一块，互不干扰。第一次启动没有它时，从项目里的 `config.example.json` 复制一份：
 
 ```json
 {
   "core":     { "system": "你是一个助手。", "loop": { "idleRounds": 1 } },
-  "server":   { "port": 3000, "devPort": 5173 },
+  "server":   { "port": 3000, "hostname": "0.0.0.0", "devPort": 5173 },
   "settings": { "model": "openai/gpt-4o", "providers": [ ... ] },
   "clock":    { "format": "HH:mm" },
   "disabled": ["某个模组"]
@@ -46,7 +50,7 @@ bun test                             # 不联网的端到端测试
 
 - `core`：原样交给 agent-core 的 `Agent.create`。agent-core 的所有参数都能写在这里。
   基座的默认值写在 `config.example.json` 里，代码里不藏默认值：`loop.idleRounds` 是 1，模型答完一次就停（agent-core 自己默认是 3）。
-- `server`：后端端口和开发模式的网页端口，重启后生效。
+- `server`：端口、监听地址、开发模式的网页端口，重启后生效；启动时的 `--port`、`--hostname` 优先。
 - 其余每块的名字就是模组文件夹名，里面写什么由模组自己定。
 - `disabled`：关掉的模组，重启后生效。
 

@@ -1,22 +1,29 @@
 /*
-启动器：全项目唯一知道模组的地方。后端 backend/ 和前端 frontend/ 都不知道模组存在。
+启动器：全项目唯一知道模组的地方。后端 backend/ 和前端 frontend/ 都不知道模组存在。用法照 opencode：
 
-    bun start            构建前端 → 加载模组 → 起服务 → 打开软件窗口
-    bun run dev          前端热更新（Vite）+ 后端改了自动重启
-    bun start.ts serve   只加载模组并起服务（dev 模式的后端子进程用它）
+    bun start                 构建网页 → 加载模组 → 起服务 → 用默认浏览器打开（像 opencode web）
+    bun start serve           同上，但不打开浏览器，部署到服务器用（像 opencode serve）
+    bun run dev               开发：网页热更新（Vite），后端改了自动重启
+    --port 8080               端口，只管这次启动，不写进配置
+    --hostname 127.0.0.1      监听地址，只管这次启动；默认 0.0.0.0，谁都能连
+(backend 是 dev 内部用的：只起后端，不构建网页。)
+
+配置文件默认在 ~/.agent/config.json，环境变量 AGENT_CONFIG 可以换路径（见 backend/config.ts）。
 
 模组 = mods/<名字>/ 文件夹：
     mod.json             { "requires": ["别的模组"] }，决定加载顺序
     backend.ts           启动器 import 它，它直接改 backend 的 app
     config.ts            设置项说明（可选）
     frontend/index.ts    打进网页，它直接改 frontend 的 ui
-config.json 里写 "disabled": ["模组名"] 可以关掉模组（重启后生效）。端口在 config.json 的 server 里。
+config.json 里写 "disabled": ["模组名"] 可以关掉模组（重启后生效）。
 
 前端拿到一份模组清单：import { mods } from 'virtual:mods'，是 [{ name, config }]，按加载顺序，只含开着的模组。
 */
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { parseArgs } from 'node:util'
+import open from 'open'
 import type { Plugin } from 'vite'
 import { read } from './backend/config'
 
@@ -107,35 +114,32 @@ export async function viteConfig() {
     }
 }
 
-function openWindow(url: string) {
-    if (process.env.NO_WINDOW) return console.log(`[start] ${url}`)
-    const command = process.platform === 'win32'
-        ? ['cmd', '/c', 'start', '', 'msedge', `--app=${url}`]
-        : process.platform === 'darwin' ? ['open', '-na', 'Microsoft Edge', '--args', `--app=${url}`] : ['xdg-open', url]
-    Bun.spawn(command, { stdout: 'ignore', stderr: 'ignore' })
-}
-
-async function serve() {
+async function serve(port: number, hostname: string) {
     const { app } = await import('./backend/main.ts')
     await loadBackend(app)
-    app.serve()
-    console.log(`[start] 后端 http://127.0.0.1:${app.config.server.port}`)
+    app.serve(port, hostname)
 }
 
 if (import.meta.main) {
-    const mode = process.argv[2] ?? 'start'
-    const { port, devPort } = read().server
-    if (mode === 'serve') await serve()
+    const { values, positionals } = parseArgs({ allowPositionals: true, options: { port: { type: 'string' }, hostname: { type: 'string' } } })
+    const mode = positionals[0] ?? 'web'
+    const server = read().server
+    const port = Number(values.port ?? server.port)
+    const hostname = values.hostname ?? server.hostname
+    const url = `http://127.0.0.1:${port}`
+    if (mode === 'backend') await serve(port, hostname)
     else if (mode === 'dev') {
         const { createServer } = await import('vite')
-        Bun.spawn(['bun', '--watch', join(root, 'start.ts'), 'serve'], { stdout: 'inherit', stderr: 'inherit' })
-        const server = await createServer({ ...await viteConfig(), server: { host: true, port: devPort, strictPort: true, proxy: { '/api': `http://127.0.0.1:${port}` } } })
-        await server.listen()
-        openWindow(`http://127.0.0.1:${devPort}`)
+        Bun.spawn(['bun', '--watch', join(root, 'start.ts'), 'backend', `--port=${port}`, `--hostname=${hostname}`], { stdout: 'inherit', stderr: 'inherit' })
+        const vite = await createServer({ ...await viteConfig(), server: { host: hostname, port: server.devPort, strictPort: true, proxy: { '/api': url } } })
+        await vite.listen()
+        vite.printUrls()
+        await open(`http://127.0.0.1:${server.devPort}`)
     } else {
         const { build } = await import('vite')
         await build(await viteConfig())
-        await serve()
-        openWindow(`http://127.0.0.1:${port}`)
+        await serve(port, hostname)
+        console.log(`[start] ${url}（监听 ${hostname}:${port}）`)
+        if (mode === 'web') await open(url)
     }
 }

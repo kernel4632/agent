@@ -77,10 +77,11 @@ export const core: Section<CoreConfig> = {
     },
 }
 
-export const server: Section<{ port: number, devPort: number }> = {
+export const server: Section<{ port: number, hostname: string, devPort: number }> = {
     label: '服务',
     fields: {
-        port: { type: 'number', label: '端口', hint: '重启后生效' },
+        port: { type: 'number', label: '端口', hint: '重启后生效；启动时 --port 优先' },
+        hostname: { type: 'string', label: '监听地址', hint: '0.0.0.0 = 谁都能连；重启后生效；启动时 --hostname 优先' },
         devPort: { type: 'number', label: '开发模式网页端口', hint: 'bun run dev 用，重启后生效' },
     },
 }
