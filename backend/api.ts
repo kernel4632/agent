@@ -36,9 +36,8 @@ export function routes(app: App) {
             try {
                 let after = resume(query.last)
                 while (!request.signal.aborted) {
-                    // 编号是连续的，按位置直接取下一条；取不到说明落后太多、已被挤出缓存，改发 snapshot。
-                    const base = app.stream.recent[0]?.seq ?? 0 // 缓存里最早那条的序号；缓存空（还没推过事件）时是 0
-                    const next = after === null ? undefined : app.stream.recent[after + 1 - base]
+                    // 编号是连续的，按序号直接取下一条；取不到说明落后太多、已被挤出缓存，改发 snapshot。
+                    const next = after === null ? undefined : app.stream.recent.get(after + 1)
                     if (after === null || (after < app.stream.seq && !next)) {
                         after = app.stream.seq
                         yield sse({
@@ -47,8 +46,8 @@ export function routes(app: App) {
                             data: app.snapshot(),
                         })
                     } else if (next) {
-                        after = next.seq
-                        yield sse({ id: `${app.stream.epoch}:${next.seq}`, data: next.event })
+                        after += 1 // next 就是序号 after + 1 那条，键即序号
+                        yield sse({ id: `${app.stream.epoch}:${after}`, data: next })
                     } else {
                         await new Promise<void>(resolve => {
                             wake = resolve
@@ -96,10 +95,10 @@ export function routes(app: App) {
     // 其余路径给构建好的前端页面（bun start 先构建；dev 模式网页由 Vite 提供，这里用不到）。找不到的文件回首页。
     const dist = resolve(import.meta.dir, '../frontend/dist')
     app.http.get('/*', async ({ path, status }) => {
-        const target = resolve(dist, `.${path}`)
+        const target = resolve(dist, `.${path}`) // 把请求路径拼成 dist 下的文件路径
         const file = Bun.file(target)
-        if (target.startsWith(dist + sep) && (await file.exists())) return file
-        const index = Bun.file(join(dist, 'index.html'))
+        if (target.startsWith(dist + sep) && (await file.exists())) return file // 没逃出 dist 且文件在，直接给
+        const index = Bun.file(join(dist, 'index.html')) // 单页应用：别的一律回首页，让前端自己路由
         return (await index.exists()) ? index : status(404, '前端还没构建：先运行 bun start')
     })
 }

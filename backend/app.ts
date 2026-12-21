@@ -49,7 +49,7 @@ export type Pushed = Event | { type: string; [key: string]: unknown }
 export interface Stream {
     epoch: string // 启动标记：后端重启后变，网页据此知道缓存里的旧事件没了
     listeners: Set<() => void> // 每个连着的网页一个唤醒函数
-    recent: { seq: number; event: unknown }[] // 最近的推送，重连时补发
+    recent: Map<number, Pushed> // 最近的推送（键是序号，插入顺序就是序号顺序），重连时补发
     keep: number // 缓存容量：最多留这么多条
     seq: number // 最后一条推送的序号
     tail: Pushed[] // 这次 send 里、最后一条 message 之后的 agent-core 事件（history 里还没有的部分）
@@ -90,7 +90,7 @@ export const app: App = {
     stream: {
         epoch: Date.now().toString(36), // 启动标记
         listeners: new Set(),
-        recent: [],
+        recent: new Map(),
         keep: 10000,
         seq: 0,
         tail: [],
@@ -125,8 +125,12 @@ export const app: App = {
 
     // 编号后存进缓存再通知所有连着的网页。
     push(event: Pushed) {
-        app.stream.recent.push({ seq: ++app.stream.seq, event })
-        if (app.stream.recent.length > app.stream.keep) app.stream.recent.shift()
+        app.stream.recent.set(++app.stream.seq, event)
+        // Map 保持插入顺序、序号递增，超过容量删最旧的首键就行。
+        if (app.stream.recent.size > app.stream.keep) {
+            const oldest = app.stream.recent.keys().next().value
+            if (oldest !== undefined) app.stream.recent.delete(oldest)
+        }
         for (const listener of app.stream.listeners) listener()
     },
 
