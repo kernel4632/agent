@@ -11,6 +11,7 @@ onKeyDown 把可打印字符追加进 input，用 <Text> 显示。Enter 发送�
 import { Box, Text, computed, onKeyDown, ref, useTerminalSize } from 'vue-termui'
 import { chat, config, messageText } from 'frontend'
 import { base } from './base'
+import { tui } from './slots'
 
 const { width, height } = useTerminalSize()
 const input = ref('')
@@ -71,6 +72,7 @@ const status = computed(() => {
         <Box flexDirection="row" :paddingX="1" :gap="1">
             <Text bold>Agent</Text>
             <Text dim>{{ config.settings?.model ?? '未选择模型' }}</Text>
+            <component :is="item" v-for="(item, index) in tui.header" :key="'h' + index" />
         </Box>
         <Box
             flexDirection="column"
@@ -87,9 +89,11 @@ const status = computed(() => {
                 <Text :dim="message.role !== 'user' && message.role !== 'assistant'">{{ messageText(message) }}</Text>
             </Box>
             <Text v-if="chat.draft" dim>{{ chat.draft }} █</Text>
+            <component :is="item" v-for="(item, index) in tui.messages" :key="'m' + index" />
         </Box>
-        <Box :paddingX="1">
+        <Box :paddingX="1" :gap="1">
             <Text dim>{{ status }}</Text>
+            <component :is="item" v-for="(item, index) in tui.status" :key="'s' + index" />
         </Box>
         <Box :paddingX="1">
             <Text :dim="!input">&gt; {{ input || (chat.ready ? '输入消息，Enter 发送' : '还没有选择模型') }} █</Text>

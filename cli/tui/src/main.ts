@@ -1,6 +1,9 @@
 /*
 TUI 入口：启动器（load/run.ts 的 tui 模式）把本目录构建成 node 文件后运行，后端地址由 AGENT_BASE 传入。
-也可以直接跑：bun cli/tui/main.ts（地址从 config.json 推，后端要自己先起好）。
+也可以直接跑：bun cli/tui/src/main.ts（地址从 config.json 推，后端要自己先起好）。
+
+各模组的 tui/index.ts 由构建期注入（cli/tui/build.ts 的 tuiModsPlugin 把它们的 import prepend 到本文件前面），
+模组在 import 时往 tui 槽位 push 组件，排在最前保证挂载前槽位已填好。
 */
 import { createApp } from 'vue-termui'
 import { connect } from 'frontend/stream'

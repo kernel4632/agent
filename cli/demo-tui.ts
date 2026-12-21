@@ -3,8 +3,8 @@
 假模型把你问的问题回显出来，一个字一个字流式吐（每字 50ms），看着像真模型在思考。
 跑法：bun cli/demo-tui.ts
 
-用一份临时配置（不碰你真实的 ~/.agent/config.json）：关掉 clock 模组——它会在每次问模型前注入
-「现在是几点」，污染回显；再写个模型名让顶栏显示得像选好了模型。
+用一份临时配置（不碰你真实的 ~/.agent/config.json）：写个模型名让顶栏显示得像选好了模型；
+clock 模组开着（顶栏有它的 TUI 时钟），它提问前注入的「现在是 …」由回显函数跳过，不污染回显。
 */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -19,7 +19,7 @@ writeFileSync(
     JSON.stringify({
         core: { loop: { idleRounds: 1 } },
         server: { port: 34580, hostname: '127.0.0.1', devPort: 34581 },
-        disabled: ['clock'],
+        disabled: [],
         settings: { model: 'demo/假模型' },
     }),
 )
@@ -29,17 +29,18 @@ const { app } = await import('backend')
 const { loadBackend } = await import('../load/mods')
 const { buildTui } = await import('../load/run')
 
-// 取最后一次用户消息的文字，用来回显。
+// 取最后一次用户消息的文字，用来回显。clock 模组会在提问前注入「现在是 …」，跳过它，回显用户真正问的话。
 function lastUserText(prompt: any[]): string {
     for (const m of [...prompt].reverse()) {
         if (m.role !== 'user') continue
-        if (typeof m.content === 'string') return m.content
-        if (Array.isArray(m.content)) {
+        if (typeof m.content === 'string') {
+            if (!m.content.startsWith('现在是 ')) return m.content
+        } else if (Array.isArray(m.content)) {
             const text = m.content
                 .filter((p: any) => p.type === 'text')
                 .map((p: any) => p.text)
                 .join('')
-            if (text) return text
+            if (text && !text.startsWith('现在是 ')) return text
         }
     }
     return ''

@@ -11,6 +11,7 @@
         "../../frontend/src/app.ts",
         "../../frontend/src/stream.ts",
         "../../frontend/src/sse.ts",
-        "../../backend/config.ts"
+        "../../backend/config.ts",
+        "../../mods/*/tui"
     ]
 }

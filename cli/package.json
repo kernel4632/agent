@@ -2,6 +2,9 @@
     "name": "cli",
     "private": true,
     "type": "module",
+    "exports": {
+        ".": "./tui/src/slots.ts"
+    },
     "dependencies": {
         "@opentui/core": "^0.9.19",
         "backend": "workspace:*",

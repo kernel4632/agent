@@ -11,5 +11,6 @@
         "allowImportingTsExtensions": true,
         "jsx": "preserve"
     },
-    "include": ["load", "backend", "frontend/src", "mods", "tests", "cli/run.ts", "cli/tui/build.ts"]
+    "include": ["load", "backend", "frontend/src", "mods", "tests", "cli/run.ts", "cli/tui/build.ts"],
+    "exclude": ["mods/*/tui"]
 }
