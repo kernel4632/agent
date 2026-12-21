@@ -107,17 +107,18 @@ async function run(action: NonNullable<ListField['actions']>[number]) {
 button,
 select {
     padding: 4px 10px;
-    border: 1px solid #d4d4cf;
+    border: 1px solid var(--kima-outline-variant);
     border-radius: 8px;
     font: inherit;
-    background: #fff;
+    color: var(--kima-on-surface);
+    background: var(--kima-surface-container);
     cursor: pointer;
 }
 
 .item {
-    border: 1px solid #e4e4e0;
-    border-radius: 10px;
-    background: #fff;
+    border: 1px solid var(--kima-outline-variant);
+    border-radius: 12px;
+    background: var(--kima-surface-container-low);
 }
 
 .item__head {
@@ -134,21 +135,21 @@ select {
 
 .item__title small {
     margin-left: 6px;
-    color: #8a8a85;
+    color: var(--kima-on-surface-variant);
 }
 
 .item__body {
     padding: 8px 14px 14px;
-    border-top: 1px solid #e4e4e0;
+    border-top: 1px solid var(--kima-outline-variant);
 }
 
 .empty,
 .error {
     margin: 0;
-    color: #8a8a85;
+    color: var(--kima-on-surface-variant);
 }
 
 .error {
-    color: #c2362b;
+    color: var(--kima-error);
 }
 </style>

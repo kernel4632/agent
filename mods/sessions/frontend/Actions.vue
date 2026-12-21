@@ -3,18 +3,15 @@
 -->
 <script setup lang="ts">
 import { KimaButton, KimaPopover } from '@kernel4632/kima'
-import { createSession, removeSession, store } from './store'
+import { chat } from 'frontend'
+import { createSession, removeSession } from './store'
 </script>
 
 <template>
     <KimaButton variant="text" icon="mdi:plus" title="新对话" @click="createSession()" />
     <KimaPopover>
         <template #default>
-            <button
-                class="menu-item menu-item--danger"
-                :disabled="!store.current"
-                @click="removeSession(store.current)"
-            >
+            <button class="menu-item menu-item--danger" :disabled="!chat.current" @click="removeSession(chat.current)">
                 删除当前会话
             </button>
         </template>

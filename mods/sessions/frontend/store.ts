@@ -17,18 +17,18 @@ export interface SessionMeta {
 }
 
 export const store = reactive({
-    current: '', // 当前会话 id；'' = 没打开会话（基座显示 home）
     sessions: [] as SessionMeta[],
     closed: '', // 最近关闭的标签，Ctrl+Shift+T 重开
     closedIds: [] as string[], // 关掉的标签：文件还在，只是不在标签条里显示
 })
 
-export const current = computed(() => store.sessions.find(item => item.id === store.current))
+// 当前会话 id 的单一来源是 chat.current（基座读它决定显示 home 还是聊天区），这里只做派生。
+export const current = computed(() => store.sessions.find(item => item.id === chat.current))
 
 // 重新拉列表。
 export async function refresh() {
     const data = await fetch('/api/sessions').then(response => response.json())
-    store.current = data.current
+    chat.current = data.current
     store.sessions = data.sessions
 }
 
@@ -57,12 +57,12 @@ export async function removeSession(id: string) {
     await refresh()
 }
 
-// 关掉一个标签：文件留着，只是不在标签条里显示；关的是当前会话就回到 home（空对话）。
+// 关掉一个标签：文件留着，只是不在标签条里显示；关的是当前会话就回到 home（chat.current 清空）。
 export function closeTab(id: string) {
     if (!store.closedIds.includes(id)) store.closedIds.push(id)
     store.closed = id
-    if (store.current === id) {
-        store.current = ''
+    if (chat.current === id) {
+        chat.current = ''
         Object.assign(chat, { history: [], draft: '', run: null, error: null })
     }
 }

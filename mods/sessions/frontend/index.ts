@@ -21,11 +21,11 @@ ui.title.push(Title)
 ui.topbar.push(Actions)
 ui.home.push(Home)
 
-// 切会话：整份换掉 chat；列表事件：重新拉列表。
+// 切会话：整份换掉 chat；列表事件：重新拉列表。chat.current 是当前会话的单一来源（基座读它）。
 const receive = chat.receive
 chat.receive = event => {
     if (event.type === 'sessions:switch') {
-        store.current = event.id
+        chat.current = event.id
         store.closedIds = store.closedIds.filter(id => id !== event.id)
         Object.assign(chat, {
             history: event.history,
@@ -35,7 +35,7 @@ chat.receive = event => {
             error: null,
         })
     } else if (event.type === 'sessions:list') {
-        if (typeof event.current === 'string') store.current = event.current
+        if (typeof event.current === 'string') chat.current = event.current
         void refresh()
     }
     return receive(event)

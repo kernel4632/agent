@@ -78,23 +78,24 @@ input:not([type='checkbox']),
 textarea,
 select {
     padding: 6px 10px;
-    border: 1px solid #d4d4cf;
+    border: 1px solid var(--kima-outline-variant);
     border-radius: 8px;
     font: inherit;
-    background: #fff;
+    color: var(--kima-on-surface);
+    background: var(--kima-surface-container-low);
 }
 
 .hint {
     display: block;
     margin-top: 4px;
     margin-left: 192px;
-    color: #8a8a85;
+    color: var(--kima-on-surface-variant);
 }
 
 .group {
     margin: 0;
     padding: 10px 14px 14px;
-    border: 1px solid #e4e4e0;
-    border-radius: 10px;
+    border: 1px solid var(--kima-outline-variant);
+    border-radius: 12px;
 }
 </style>

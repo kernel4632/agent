@@ -81,6 +81,7 @@ export const chat = reactive({
     run: null as number | null,
     ready: false,
     error: null as null | { kind?: string; message: string },
+    current: '' as string, // 当前会话 id（sessions 模组维护）；空 = 没打开会话，基座显示 home
 
     async send(text: string, base = '') {
         await fetch(`${base}/api/send`, {

@@ -96,11 +96,11 @@ function close(item: SessionMeta) {
 
 <template>
     <div class="tabs-mod">
-        <KimaPopover v-for="item in ordered" :key="item.id" v-model:open="menus[item.id]" hide-trigger>
+        <KimaPopover v-for="item in ordered" :key="item.id" v-model:open="menus[item.id]">
             <template #trigger>
                 <div
                     class="tab"
-                    :class="{ 'tab--active': item.id === store.current }"
+                    :class="{ 'tab--active': item.id === chat.current }"
                     draggable="true"
                     @click.stop="useSession(item.id)"
                     @contextmenu.prevent="menus[item.id] = true"
@@ -111,7 +111,7 @@ function close(item: SessionMeta) {
                     @mouseleave="previewing = ''"
                 >
                     <span class="tab__title">{{ item.title || '新对话' }}</span>
-                    <span v-if="item.id === store.current && chat.run !== null" class="tab__dot"></span>
+                    <span v-if="item.id === chat.current && chat.run !== null" class="tab__dot"></span>
                     <button class="tab__close" title="关闭" @click.stop="closeTab(item.id)">×</button>
                     <div
                         v-if="previewing === item.id && previews[item.id]"
@@ -127,7 +127,7 @@ function close(item: SessionMeta) {
             <template #default>
                 <button class="menu-item" @click="openRename(item)">改名</button>
                 <button class="menu-item" @click="togglePin(item)">{{ item.pinned ? '取消置顶' : '置顶' }}</button>
-                <KimaPopover hide-trigger>
+                <KimaPopover>
                     <template #trigger>
                         <button class="menu-item">隐藏</button>
                     </template>

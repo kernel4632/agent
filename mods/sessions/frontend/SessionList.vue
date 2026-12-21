@@ -68,16 +68,16 @@ async function remove(item: SessionMeta) {
                     v-for="item in section.items"
                     :key="item.id"
                     class="item"
-                    :class="{ 'item--current': item.id === store.current }"
+                    :class="{ 'item--current': item.id === chat.current }"
                     @click="useSession(item.id)"
                 >
                     <span slot="leading" class="item__pin">
                         <KimaIcon v-if="item.pinned" icon="mdi:pin" :size="14" />
                     </span>
                     <span class="item__title">{{ item.title || '新对话' }}</span>
-                    <span v-if="item.id === store.current && chat.run !== null" class="item__dot"></span>
+                    <span v-if="item.id === chat.current && chat.run !== null" class="item__dot"></span>
                     <span slot="trailing" class="item__more-slot">
-                        <KimaPopover v-model:open="menus[item.id]" hide-trigger>
+                        <KimaPopover v-model:open="menus[item.id]">
                             <template #trigger>
                                 <button class="item__more" title="更多">⋯</button>
                             </template>
@@ -86,7 +86,7 @@ async function remove(item: SessionMeta) {
                                 <button class="menu-item" @click.stop="togglePin(item)">
                                     {{ item.pinned ? '取消置顶' : '置顶' }}
                                 </button>
-                                <KimaPopover hide-trigger>
+                                <KimaPopover>
                                     <template #trigger>
                                         <button class="menu-item">隐藏</button>
                                     </template>

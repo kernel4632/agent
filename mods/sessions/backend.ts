@@ -184,7 +184,12 @@ app.onEvent = event => {
 
 app.http.get('/api/sessions', () => ({ current: currentId, sessions: all().map(meta) }))
 
-app.http.post('/api/sessions', () => ({ id: use(create().id).id }))
+app.http.post('/api/sessions', () => {
+    const session = create()
+    use(session.id)
+    app.push({ type: 'sessions:list', current: currentId })
+    return { id: session.id }
+})
 
 app.http.get('/api/sessions/:id', ({ params, status }) =>
     existsSync(file(params.id)) ? load(params.id) : status(404, { error: '没有这个会话' }),

@@ -75,10 +75,11 @@ async function save() {
 .trigger,
 .footer button {
     padding: 4px 12px;
-    border: 1px solid #d4d4cf;
-    border-radius: 8px;
+    border: 1px solid var(--kima-outline-variant);
+    border-radius: 999px;
     font: inherit;
-    background: #fff;
+    color: var(--kima-on-surface);
+    background: var(--kima-surface-container);
     cursor: pointer;
 }
 
@@ -97,8 +98,8 @@ async function save() {
     grid-template-rows: 1fr auto;
     width: min(860px, 94vw);
     height: min(640px, 90vh);
-    border-radius: 14px;
-    background: #f7f7f5;
+    border-radius: 28px;
+    background: var(--kima-surface-container-low);
     overflow: hidden;
 }
 
@@ -107,7 +108,7 @@ async function save() {
     flex-direction: column;
     gap: 2px;
     padding: 12px 8px;
-    border-right: 1px solid #e4e4e0;
+    border-right: 1px solid var(--kima-outline-variant);
 }
 
 .nav button {
@@ -116,12 +117,14 @@ async function save() {
     border-radius: 8px;
     font: inherit;
     text-align: left;
+    color: var(--kima-on-surface);
     background: transparent;
     cursor: pointer;
 }
 
 .nav button.active {
-    background: #e6e6e1;
+    color: var(--kima-on-secondary-container);
+    background: var(--kima-secondary-container);
 }
 
 .body {
@@ -135,17 +138,17 @@ async function save() {
     align-items: center;
     gap: 8px;
     padding: 10px 16px;
-    border-top: 1px solid #e4e4e0;
+    border-top: 1px solid var(--kima-outline-variant);
 }
 
 .message {
     flex: 1;
-    color: #6b6b66;
+    color: var(--kima-on-surface-variant);
 }
 
 .footer .primary {
-    border-color: #1f1f1f;
-    color: #fff;
-    background: #1f1f1f;
+    border-color: transparent;
+    color: var(--kima-on-primary);
+    background: var(--kima-primary);
 }
 </style>

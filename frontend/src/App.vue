@@ -24,9 +24,10 @@ const mode = ref<'sidebar' | 'tabs'>(localStorage.getItem('agent:nav') === 'tabs
 watch(collapsed, value => localStorage.setItem('agent:sidebar', value ? 'collapsed' : 'expanded'))
 watch(mode, value => localStorage.setItem('agent:nav', value))
 
-// 空对话：没有历史也没有草稿。ui.home 填了组件就由 home 接管主区域，否则输入岛垂直居中。
+// 空对话：没有历史也没有草稿（输入岛因此垂直居中）。
 const empty = computed(() => !chat.history.length && !chat.draft)
-const showHome = computed(() => empty.value && ui.home.length > 0)
+// home：没打开会话（chat.current 为空）且 sessions 模组填了 home 组件时，由它接管主区域。
+const showHome = computed(() => chat.current === '' && ui.home.length > 0)
 
 // 显示的消息：跳过 compact 和没有可见文字的（照旧版规则）。
 const visible = computed(() => chat.history.filter(message => message.role !== 'compact' && messageText(message)))
