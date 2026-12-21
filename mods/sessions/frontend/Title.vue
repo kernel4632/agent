@@ -68,7 +68,7 @@ async function save() {
 }
 
 .title__model {
-    font-size: 8px;
+    font-size: 11px; /* M3 label small；Rikka 的 8sp 是安卓 sp，网页上 8px 看不清 */
     color: var(--kima-on-surface-variant);
 }
 </style>
