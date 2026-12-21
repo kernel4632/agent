@@ -67,6 +67,12 @@ export function create(key: string, template: Template): Values {
     return { template: key, ...defaults(template.fields) }
 }
 
+// 取一个子块，没有就用 empty（{} 或 []）建好：设置页拿分组、子字段、列表时用，保证拿到的永远是对象或数组。
+export function ensure(values: Values, key: string, empty: unknown) {
+    values[key] ??= empty
+    return values[key]
+}
+
 function defaults(fields: Fields): Values {
     const out: Values = {}
     for (const [name, field] of Object.entries(fields) as [string, Field][]) {

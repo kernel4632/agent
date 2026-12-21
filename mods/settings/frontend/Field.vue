@@ -4,7 +4,7 @@ object 递归画子表单，list 交给 List.vue，custom 换成模组自己的�
 -->
 <script setup lang="ts">
 import { computed, ref, watchEffect } from 'vue'
-import type { Field, Option, Values } from '../schema'
+import { ensure, type Field, type Option, type Values } from '../schema'
 import Fields from './Fields.vue'
 import List from './List.vue'
 
@@ -26,11 +26,6 @@ watchEffect(async () => {
     const source = props.field.options
     options.value = typeof source === 'function' ? await source(props.root) : source
 })
-
-function child(key: string, empty: unknown) {
-    props.values[key] ??= empty
-    return props.values[key]
-}
 </script>
 
 <template>
@@ -60,9 +55,9 @@ function child(key: string, empty: unknown) {
         </label>
         <fieldset v-else-if="field.type === 'object'" class="group">
             <legend>{{ field.label }}</legend>
-            <Fields :fields="field.fields" :values="child(name, {})" :root="root" />
+            <Fields :fields="field.fields" :values="ensure(values, name, {})" :root="root" />
         </fieldset>
-        <List v-else :field="field" :list="child(name, [])" :parent="values" :root="root" />
+        <List v-else :field="field" :list="ensure(values, name, [])" :parent="values" :root="root" />
         <small v-if="field.hint" class="hint">{{ field.hint }}</small>
     </div>
 </template>

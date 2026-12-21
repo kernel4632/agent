@@ -6,7 +6,7 @@
 import { computed, ref } from 'vue'
 import { config, settings } from 'frontend'
 import { core, server } from '../core'
-import type { Section, Values } from '../schema'
+import { ensure, type Section, type Values } from '../schema'
 import Fields from './Fields.vue'
 
 // 分组：基座的 core 和 server 在前，后面接各模组填进来的 settings（每项是 { name, section }，加载器按加载顺序 push，被关掉的模组不在里面）。
@@ -25,11 +25,6 @@ function show() {
     draft.value = JSON.parse(JSON.stringify(config))
     message.value = ''
     open.value = true
-}
-
-function part(key: string) {
-    draft.value[key] ??= {}
-    return draft.value[key]
 }
 
 async function save() {
@@ -62,7 +57,7 @@ async function save() {
                     <Fields
                         v-if="current === item.key"
                         :fields="item.section.fields"
-                        :values="part(item.key)"
+                        :values="ensure(draft, item.key, {})"
                         :root="draft"
                     />
                 </template>

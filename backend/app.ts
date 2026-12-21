@@ -7,7 +7,7 @@ app 上有什么（模组 import 它，直接改字段）：
     app.tools      给模型用的工具，直接 push
     app.http       Elysia 实例，直接 app.http.get('/api/xxx', ...) 加接口
     app.run        正在跑的那次 send 的编号；没在跑是 null
-    app.stream     推送缓存：epoch（启动标记）、seq（最后序号）、tail、recent（最近的推送）、listeners（连着的网页）、keep（缓存容量）
+    app.stream     推送缓存：epoch（启动标记）、seq（最后序号）、tail、recent（最近的推送）、listeners（连着的网页）、keep（缓存容量）、deliver()（补发规则）
     app.options    把一份配置变成交给 agent-core 的参数（默认就是 config.core）。模组包住它，加自己的覆盖（比如选中的模型）
     app.apply      让一份配置生效：按 app.options 的结果创建或更新 agent
     app.ask        发一条消息（就是 agent.send）
@@ -45,7 +45,14 @@ export type Options = Omit<CoreConfig, 'model'> & { model?: CoreConfig['model'] 
 // 推给网页的一条事件：agent-core 的事件，或本项目、模组自己的事件。
 export type Pushed = Event | { type: string; [key: string]: unknown }
 
-// 推送缓存：app.push 往里写，api.ts 的 GET /api/events 读它补发。
+// 推给网页的一帧：id 是编号「启动标记:序号」；event 缺省是 'message'，snapshot 有自己的名字。
+export interface Frame {
+    id: string
+    event?: string
+    data: unknown
+}
+
+// 推送缓存：app.push 往里写，deliver() 按编号读它补发。
 export interface Stream {
     epoch: string // 启动标记：后端重启后变，网页据此知道缓存里的旧事件没了
     listeners: Set<() => void> // 每个连着的网页一个唤醒函数
@@ -53,6 +60,7 @@ export interface Stream {
     keep: number // 缓存容量：最多留这么多条
     seq: number // 最后一条推送的序号
     tail: Pushed[] // 这次 send 里、最后一条 message 之后的 agent-core 事件（history 里还没有的部分）
+    deliver(last: string | undefined, signal: AbortSignal): AsyncGenerator<Frame>
 }
 
 // 第一次连上时给网页的完整状态。
@@ -94,6 +102,42 @@ export const app: App = {
         keep: 10000,
         seq: 0,
         tail: [],
+
+        // 补发规则只在这里决定：「最后收到的编号」是这次启动发出的、且不超前，就从它之后逐条补发；
+        // 否则（第一次连上、后端重启过、落后太多被挤出缓存）发 snapshot。发到最新后等 push 唤醒，逐条发新的。
+        async *deliver(last: string | undefined, signal: AbortSignal): AsyncGenerator<Frame> {
+            let wake = () => {}
+            const listener = () => wake()
+            signal.addEventListener('abort', listener)
+            app.stream.listeners.add(listener)
+            try {
+                const [mark, number] = (last ?? '').split(':')
+                const start = Number(number)
+                let after =
+                    mark === app.stream.epoch && Number.isInteger(start) && start <= app.stream.seq ? start : null
+                while (!signal.aborted) {
+                    // 编号是连续的，按序号直接取下一条；取不到说明落后太多、已被挤出缓存，改发 snapshot。
+                    const next = after === null ? undefined : app.stream.recent.get(after + 1)
+                    if (after === null || (after < app.stream.seq && !next)) {
+                        after = app.stream.seq
+                        yield {
+                            id: `${app.stream.epoch}:${app.stream.seq}`,
+                            event: 'snapshot',
+                            data: app.snapshot(),
+                        }
+                    } else if (next) {
+                        after += 1 // next 就是序号 after + 1 那条，键即序号
+                        yield { id: `${app.stream.epoch}:${after}`, data: next }
+                    } else {
+                        await new Promise<void>(resolve => {
+                            wake = resolve
+                        })
+                    }
+                }
+            } finally {
+                app.stream.listeners.delete(listener) // 网页断开：不再唤醒它
+            }
+        },
     },
 
     options(config: Config): Options {
