@@ -8,18 +8,26 @@
 
 ```text
 load/         加载器：全项目唯一知道模组存在的地方
-  run.ts        入口 + CLI：bun start / dev / backend / serve，解析 --port --hostname，起服务
+  run.ts        入口 + CLI：bun start / dev / backend / serve / run / tui，解析 --port --hostname，起服务
   mods.ts       mods() 扫描并排加载顺序，loadBackend() 依次 import 各模组的 backend.ts
   web.ts        Vite 配置：/@mods 虚拟脚本 + viteConfig()
 backend/      后端：用 Elysia 把 agent-core 包成网页服务（单会话）
   app.ts        app 对象 + agent-core 桥 + 事件缓存（编号 / 补发）+ snapshot + serve
   api.ts        四个网页接口：/api/events（推送）、/api/send、/api/stop、其余路径给前端页面
   config.ts     config.json 的路径、读、写
-frontend/     前端：Vue 聊天界面（单会话）
+frontend/     前端：Vue 聊天界面（单会话），网页和终端 TUI 共用同一份 chat 状态
   src/App.vue     聊天界面本体：顶栏、消息列表、输入框、右侧栏
-  src/app.ts      ui、settings、chat、config、replaceConfig
-  src/stream.ts   SSE 连接：断线重连、snapshot 整份替换、tail 重放
+  src/app.ts      ui、settings、chat、config、replaceConfig、messageText
+  src/stream.ts   SSE 连接：snapshot 整份替换、tail 重放、事件喂给 chat.receive
+  src/sse.ts      SSE 客户端：fetch + ReadableStream（浏览器和 Bun 都能跑），断线带编号重连
   src/main.ts     挂载 + connect()
+cli/          终端客户端：一次性 CLI 和全屏 TUI，和 frontend 平级，复用同一份 chat 状态
+  run.ts        runOnce()：发一条消息、流式打印答案、退出
+  tui/          vue-tui 全屏聊天界面（顶栏 / 消息 ScrollBox / 输入框 / 状态行），鼠标滚轮滚动
+    main.ts       createApp().mount({ mode: 'fullscreen' }) + connect()
+    App.vue       界面本体，状态全部来自 frontend 的 chat
+    mouse.ts      SGR 鼠标序列解析 + 开关（vue-tui 把鼠标撤出了核心，这块自己写）
+    base.ts       要连的后端地址（启动器经 AGENT_BASE 传入）
 mods/         模组，一个文件夹一个
   bridge/       跨语言桥：起任何语言的子进程，JSON 行通信
   clock/        示例：给模型加查时间工具，顶栏显示时间，带一个设置项
@@ -38,11 +46,24 @@ bun install
 bun start                            # 像 opencode web：构建网页 → 加载模组 → 起服务 → 用默认浏览器打开
 bun start serve                      # 像 opencode serve：同上，但不打开浏览器，部署到服务器用
 bun start serve --port 8080          # 指定端口；--hostname 127.0.0.1 指定监听地址。只管这次启动，不写进配置
+bun start run "问题"                 # 一次性：问一句、流式打印答案、退出（问题也可以从管道输进来：echo 问题 | bun start run）
+bun start tui                        # 终端里的全屏聊天界面（vue-tui），像 opencode 的 TUI
 bun run dev                          # 开发：网页热更新，后端改了自动重启
 bun test                             # 不联网的端到端测试
 ```
 
 默认监听 `0.0.0.0`，任何机器都能连，基座不加任何限制。要密码就装登录模组。
+
+### run / tui 怎么连后端（智能判断）
+
+`run` 和 `tui` 启动时先看配置的端口上有没有服务在听：
+
+- **有**（你已经 `bun start serve` 或 `bun start` 了）→ 直接连上去，和网页是同一个会话、同一份历史，网页和终端看到的是同一段对话。
+- **没有** → 就在本进程把后端带起来（`import app → 加载模组 → serve`），`tui` 的子进程连它。所以 `bun start tui` 永远开箱即用，不用先记得去起服务。
+
+`run` 是临时会话：答案打完进程就退，带起来的那个后端也跟着退（历史不存盘，本来进程一退就没了）。`tui` 活到退出为止。
+
+TUI 的键鼠：`Enter` 发送、`Shift/Alt/Ctrl+Enter` 换行、`Esc` 打断正在跑的回复（空闲时清空输入）、`Ctrl+C` 退出、鼠标滚轮滚动消息区。开了鼠标追踪后终端原生的划词选择会失效（和 opencode 一样，要鼠标换滚动）。
 
 ## 配置文件
 

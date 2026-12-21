@@ -1,4 +1,5 @@
 node_modules
 frontend/dist
+cli/tui/dist
 bun.lock
 .agents

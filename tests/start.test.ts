@@ -83,7 +83,7 @@ const upstream = Bun.serve({
 })
 
 const { app } = await import('../backend/app.ts')
-const { loadBackend, mods } = await import('../load/mods.ts')
+const { loadBackend, mods, root } = await import('../load/mods.ts')
 const { viteConfig } = await import('../load/web.ts')
 const base = () => `http://127.0.0.1:${app.http.server!.port}`
 const json = (method: string, body: unknown) => ({
@@ -357,4 +357,77 @@ test('前端构建：模组的前端和 settings.push 都打进网页，关掉�
     expect(withoutClock.includes('顶栏显示格式')).toBe(false)
     expect(withoutClock.includes('name:"clock"')).toBe(false)
     expect(withoutClock.includes('获取模型列表')).toBe(true)
+}, 60000)
+
+test('run 一次性 CLI：流式打印答案、返回 0，出错返回 1', async () => {
+    const { runOnce } = await import('../cli/run')
+    // 抓 stdout / stderr。
+    const collect = (stream: 'stdout' | 'stderr') => {
+        const chunks: string[] = []
+        const target = process[stream]
+        const original = target.write.bind(target)
+        target.write = ((chunk: unknown) => {
+            chunks.push(String(chunk))
+            return true
+        }) as any
+        return {
+            text: () => chunks.join(''),
+            restore: () => {
+                target.write = original
+            },
+        }
+    }
+
+    // 正常：重置配置去掉「当前模型」，让测试的假模型顶上；answer 回来返回 0，文字进了 stdout。
+    useMock = true
+    app.config = { core: { loop: { idleRounds: 1 } }, server: app.config.server, disabled: [] }
+    app.apply(app.config)
+    const out = collect('stdout')
+    const err = collect('stderr')
+    const ok = await runOnce('测试一下', base())
+    out.restore()
+    err.restore()
+    expect(ok).toBe(0)
+    expect(out.text()).toContain('现在知道了')
+
+    // 出错：没有模型时硬发，agent.send 抛错，error 事件进 stderr，返回 1。
+    app.agent = null
+    const out2 = collect('stdout')
+    const err2 = collect('stderr')
+    const bad = await runOnce('测试报错', base())
+    out2.restore()
+    err2.restore()
+    expect(bad).toBe(1)
+    expect(err2.text()).toContain('还没有选择模型')
+}, 30000)
+
+test('鼠标解析：滚轮上下、左键点击、跨 chunk 的半截序列', async () => {
+    const { parse } = await import('../cli/tui/mouse')
+    expect(parse('\x1b[<64;10;5M')).toEqual({ events: [{ kind: 'wheel-up', col: 10, row: 5 }], rest: '' })
+    expect(parse('\x1b[<65;3;7m').events).toEqual([{ kind: 'wheel-down', col: 3, row: 7 }])
+    expect(parse('\x1b[<0;2;2M').events).toEqual([{ kind: 'click', col: 2, row: 2 }])
+    // 松开（小写 m）的左键不算点击。
+    expect(parse('\x1b[<0;2;2m').events).toEqual([])
+    // 半截序列留到下一个 chunk 再拼。
+    const first = parse('\x1b[<64;1')
+    expect(first.events).toEqual([])
+    expect(first.rest).toBe('\x1b[<64;1')
+    expect(parse('0;5M').events).toEqual([]) // rest 不在这里，单独验证拼接
+    // 键盘字节（方向键）不是鼠标序列，被忽略。
+    expect(parse('\x1b[A\x1b[<65;1;1M').events).toEqual([{ kind: 'wheel-down', col: 1, row: 1 }])
+})
+
+test('TUI 构建：产出客户端 render 的单文件，process.env 保留，依赖 external', async () => {
+    const { buildTui } = await import('../load/run')
+    await buildTui()
+    const bundle = readFileSync(join(root, 'cli', 'tui', 'dist', 'main.js'), 'utf8')
+    // 客户端 render 函数（vue-tui 自定义渲染器要的），不是 SSR 的 ssrRender。
+    expect(bundle).toContain('createVNode')
+    expect(bundle).not.toContain('ssrRender')
+    // process.env 没被浏览器构建换成 {}，AGENT_BASE 读得到。
+    expect(bundle).toContain('process.env.AGENT_BASE')
+    // 界面文字编进去了，依赖保持 external（产物被压缩，import 没空格，按包名找）。
+    expect(bundle).toContain('Esc 打断')
+    expect(bundle).toContain('@vue-tui/runtime')
+    expect(bundle).toContain('frontend/stream')
 }, 60000)

@@ -4,27 +4,10 @@
 -->
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue'
-import { chat, ui, type Message } from './app'
+import { chat, messageText, ui } from './app'
 
 const input = ref('')
 const list = ref<HTMLElement>()
-
-// 把一条消息里给人看的部分拼成文字：正文、工具调用、工具结果。
-function textOf(message: Message) {
-    if (typeof message.content === 'string') return message.content
-    if (!Array.isArray(message.content)) return ''
-    return message.content
-        .map((part: any) => {
-            if (part.type === 'text') return part.text
-            if (part.type === 'tool-call') return `调用工具 ${part.toolName}`
-            if (part.type === 'tool-result') {
-                return `${part.toolName} 返回：${JSON.stringify(part.output?.value ?? part.output)}`
-            }
-            return ''
-        })
-        .filter(Boolean)
-        .join('\n')
-}
 
 function submit() {
     const text = input.value.trim()
@@ -59,11 +42,11 @@ watch(
                     <p v-if="!chat.history.length && !chat.draft" class="empty">有什么想做的？</p>
                     <template v-for="(message, index) in chat.history" :key="message.id ?? index">
                         <div
-                            v-if="message.role !== 'compact' && textOf(message)"
+                            v-if="message.role !== 'compact' && messageText(message)"
                             class="message"
                             :class="`message--${message.role}`"
                         >
-                            {{ textOf(message) }}
+                            {{ messageText(message) }}
                         </div>
                     </template>
                     <div v-if="chat.draft" class="message message--assistant">{{ chat.draft }}</div>
