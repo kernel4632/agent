@@ -1,0 +1,10 @@
+{
+    "extends": "./tsconfig.json",
+    "compilerOptions": {
+        "paths": {
+            "vue": ["./cli/node_modules/vue-termui"],
+            "vue/*": ["./cli/node_modules/vue-termui/*"]
+        }
+    },
+    "exclude": []
+}

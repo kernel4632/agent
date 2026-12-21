@@ -20,8 +20,11 @@ export function subscribe(base: string, onMessage: (msg: SSEMessage) => void) {
 
     const connect = async () => {
         controller = new AbortController()
-        const url = `${base}/api/events${last ? `?last=${encodeURIComponent(last)}` : ''}`
-        const response = await fetch(url, { signal: controller.signal })
+        // 重连带标准 Last-Event-ID 请求头（SSE 规范），后端从它之后补发。
+        const response = await fetch(`${base}/api/events`, {
+            signal: controller.signal,
+            headers: last ? { 'Last-Event-ID': last } : undefined,
+        })
         const reader = response.body!.getReader()
         const decoder = new TextDecoder()
         let buffer = ''

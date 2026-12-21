@@ -8,13 +8,7 @@ model / compact / output / provider 这几项是函数或对象，不在表单�
 import type { CoreConfig } from 'backend'
 import type { Config } from 'backend/config'
 import type { Section } from './schema'
-
-const protocols = [
-    { value: 'chat', label: 'OpenAI Chat' },
-    { value: 'responses', label: 'OpenAI Responses' },
-    { value: 'anthropic', label: 'Anthropic' },
-    { value: 'gemini', label: 'Gemini' },
-]
+import { protocols } from './protocols'
 
 export const core: Section<CoreConfig> = {
     label: '基础（agent-core）',

@@ -1,11 +1,5 @@
 {
-    "extends": "../../tsconfig.json",
-    "compilerOptions": {
-        "paths": {
-            "vue": ["../node_modules/vue-termui"],
-            "vue/*": ["../node_modules/vue-termui/*"]
-        }
-    },
+    "extends": "../../tsconfig.tui.json",
     "include": [
         ".",
         "../../frontend/src/app.ts",

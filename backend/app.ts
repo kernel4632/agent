@@ -23,7 +23,7 @@ app 上有什么（模组 import 它，直接改字段）：
     { type: 'ready' }                                   有了模型，agent 创建好了
 
 编号和补发规则（接口在 api.ts）：每条推送带编号「启动标记:序号」，后端留住最近 app.stream.keep 条事件：
-- 重连时网页带上最后收到的编号（?last=），后端只补发它之后的事件；
+- 重连时网页带上最后收到的编号（标准 Last-Event-ID 请求头），后端只补发它之后的事件；
 - 第一次打开、后端重启过（启动标记 app.stream.epoch 变了）、或漏得太多已经不在缓存里，才发一条 snapshot：
   agent-core 的 history、是否有 agent、正在跑的编号、配置，以及 tail（这次 send 里最后一条 message 之后的
   agent-core 事件，history 里还没有的部分）。网页把 tail 按顺序重放一遍，正在写出的回复就回来了。

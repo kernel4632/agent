@@ -5,6 +5,7 @@
 */
 
 import type { Section, Template, Values } from './schema'
+import { protocols } from './protocols'
 
 const model: Template = {
     label: '模型',
@@ -25,12 +26,7 @@ function provider(label: string, baseURL: string, protocol: string): Template {
             name: { type: 'string', label: '名字', hint: '「当前模型」里用它区分供应商' },
             baseURL: { type: 'string', label: '服务地址', default: baseURL },
             apiKey: { type: 'secret', label: '密钥' },
-            protocol: {
-                type: 'select',
-                label: '协议',
-                default: protocol,
-                options: [{ value: 'chat' }, { value: 'responses' }, { value: 'anthropic' }, { value: 'gemini' }],
-            },
+            protocol: { type: 'select', label: '协议', default: protocol, options: protocols },
             models: {
                 type: 'list',
                 label: '模型',

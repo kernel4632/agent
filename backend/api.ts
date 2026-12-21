@@ -2,7 +2,7 @@
 网页接口：四个，由 backend/app.ts 的 serve() 在模组加载完后挂上（routes(app)）。
 
     GET  /api/events   推送（SSE）。每条带编号「启动标记:序号」；第一次连上发一条 snapshot（app.snapshot()，完整状态），
-                       带 ?last=编号 重连时只补发它之后漏掉的事件；后端重启过或漏得太多改发 snapshot。
+                       重连带标准 Last-Event-ID 请求头时只补发它之后漏掉的事件；后端重启过或漏得太多改发 snapshot。
     POST /api/send     { text } 调用 agent.send，马上返回 { run }；agent-core 的事件和这次调用的开始结束都从推送里来。
     POST /api/stop     调用 agent.stop()，原样返回它的结果。
     GET  /*            前端页面：返回 frontend/dist 里的文件，找不到的回首页。
@@ -26,40 +26,37 @@ export function routes(app: App) {
     }
 
     // 推送：连上的网页先收 snapshot 或补发，之后每条新推送唤醒一次，把编号之后的事件发下去。
-    app.http.get(
-        '/api/events',
-        async function* ({ request, query }) {
-            let wake = () => {}
-            const listener = () => wake()
-            request.signal.addEventListener('abort', listener)
-            app.stream.listeners.add(listener)
-            try {
-                let after = resume(query.last)
-                while (!request.signal.aborted) {
-                    // 编号是连续的，按序号直接取下一条；取不到说明落后太多、已被挤出缓存，改发 snapshot。
-                    const next = after === null ? undefined : app.stream.recent.get(after + 1)
-                    if (after === null || (after < app.stream.seq && !next)) {
-                        after = app.stream.seq
-                        yield sse({
-                            id: `${app.stream.epoch}:${app.stream.seq}`,
-                            event: 'snapshot',
-                            data: app.snapshot(),
-                        })
-                    } else if (next) {
-                        after += 1 // next 就是序号 after + 1 那条，键即序号
-                        yield sse({ id: `${app.stream.epoch}:${after}`, data: next })
-                    } else {
-                        await new Promise<void>(resolve => {
-                            wake = resolve
-                        })
-                    }
+    // 重连编号走标准 Last-Event-ID 请求头（SSE 规范），不再是自造的 ?last=。
+    app.http.get('/api/events', async function* ({ request }) {
+        let wake = () => {}
+        const listener = () => wake()
+        request.signal.addEventListener('abort', listener)
+        app.stream.listeners.add(listener)
+        try {
+            let after = resume(request.headers.get('last-event-id') ?? undefined)
+            while (!request.signal.aborted) {
+                // 编号是连续的，按序号直接取下一条；取不到说明落后太多、已被挤出缓存，改发 snapshot。
+                const next = after === null ? undefined : app.stream.recent.get(after + 1)
+                if (after === null || (after < app.stream.seq && !next)) {
+                    after = app.stream.seq
+                    yield sse({
+                        id: `${app.stream.epoch}:${app.stream.seq}`,
+                        event: 'snapshot',
+                        data: app.snapshot(),
+                    })
+                } else if (next) {
+                    after += 1 // next 就是序号 after + 1 那条，键即序号
+                    yield sse({ id: `${app.stream.epoch}:${after}`, data: next })
+                } else {
+                    await new Promise<void>(resolve => {
+                        wake = resolve
+                    })
                 }
-            } finally {
-                app.stream.listeners.delete(listener) // 网页断开：不再唤醒它
             }
-        },
-        { query: t.Object({ last: t.Optional(t.String()) }) },
-    )
+        } finally {
+            app.stream.listeners.delete(listener) // 网页断开：不再唤醒它
+        }
+    })
 
     // 同一实例一次只跑一件事：agent-core 会先停掉上一次，所以每次 send 带编号，网页按编号认结束。
     app.http.post(

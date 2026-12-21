@@ -102,7 +102,9 @@ app.options = config => {
 
 // 读一条推送连接：返回解析好的事件（snapshot 记成 { type: 'snapshot', ... }，每条带上 id），直到 until 满足。
 async function listen(until: (events: any[]) => boolean, during?: () => unknown, last?: string) {
-    const response = await fetch(`${base()}/api/events${last ? `?last=${encodeURIComponent(last)}` : ''}`)
+    const response = await fetch(`${base()}/api/events`, {
+        headers: last ? { 'Last-Event-ID': last } : undefined,
+    })
     const reader = response.body!.getReader()
     const decoder = new TextDecoder()
     const events: any[] = []
