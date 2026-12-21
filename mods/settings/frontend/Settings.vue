@@ -3,7 +3,10 @@
 改的是一份草稿，点「保存」才整份写回 config.json；core 和「当前模型」立即生效，其余看模组怎么读。
 -->
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
+import { KimaButton } from '@kernel4632/kima'
+import '@m3e/web/dialog'
+import type { M3eDialogElement } from '@m3e/web/dialog'
 import { config, settings } from 'frontend'
 import { core, server } from '../core'
 import { ensure, type Section, type Values } from '../schema'
@@ -20,135 +23,212 @@ const open = ref(false)
 const current = ref('core')
 const draft = ref<Values>({})
 const message = ref('')
+const saving = ref(false) // 保存期间禁用重复提交，状态通过底栏读屏播报。
+const failed = ref(false)
+const dialog = ref<M3eDialogElement>()
+let trigger: HTMLElement | null = null // 关闭后把键盘焦点交回打开设置的按钮。
+const selected = computed(() => sections.value.find(item => item.key === current.value)!)
 
-function show() {
+async function show(event: MouseEvent) {
+    trigger = event.currentTarget as HTMLElement
     draft.value = JSON.parse(JSON.stringify(config))
     message.value = ''
+    failed.value = false
     open.value = true
+    await nextTick() // 先渲染草稿，再让对话框选择初始焦点。
+    await dialog.value!.show()
+}
+
+function closed() {
+    open.value = false
+    trigger?.focus()
 }
 
 async function save() {
-    const response = await fetch('/api/settings', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(draft.value),
-    })
-    message.value = response.ok ? '已保存' : `保存失败（${response.status}）`
+    saving.value = true
+    message.value = ''
+    failed.value = false
+    try {
+        const response = await fetch('/api/settings', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(draft.value),
+        })
+        failed.value = !response.ok
+        const result = await response.text()
+        message.value = response.ok ? '已保存' : `保存失败（${response.status}）· ${result || '服务器没有返回原因'}`
+    } catch (reason) {
+        failed.value = true
+        message.value = `保存失败 · ${(reason as Error).message}` // 网络错误保留草稿，用户可以重试。
+    } finally {
+        saving.value = false
+    }
 }
 </script>
 
 <template>
-    <button class="trigger" type="button" title="设置" @click="show">设置</button>
-    <div v-if="open" class="mask" @click.self="open = false">
-        <div class="panel" role="dialog" aria-label="设置">
-            <nav class="nav">
-                <button
+    <KimaButton variant="text" title="设置" aria-haspopup="dialog" :disabled="!config.server" @click="show"
+        >设置</KimaButton
+    >
+    <m3e-dialog ref="dialog" class="settings-dialog" dismissible close-label="关闭设置" @closed="closed">
+        <div slot="header" class="heading">
+            <h2>设置</h2>
+            <p>调整 Agent 与模组，保存后应用更改</p>
+        </div>
+        <div v-if="open" class="panel">
+            <nav class="nav" aria-label="设置分组">
+                <KimaButton
                     v-for="item in sections"
                     :key="item.key"
-                    type="button"
-                    :class="{ active: current === item.key }"
+                    :variant="current === item.key ? 'tonal' : 'text'"
+                    :aria-current="current === item.key ? 'page' : undefined"
                     @click="current = item.key"
                 >
                     {{ item.section.label }}
-                </button>
+                </KimaButton>
             </nav>
-            <div class="body">
-                <template v-for="item in sections" :key="item.key">
-                    <Fields
-                        v-if="current === item.key"
-                        :fields="item.section.fields"
-                        :values="ensure(draft, item.key, {})"
-                        :root="draft"
-                    />
-                </template>
-            </div>
-            <footer class="footer">
-                <span class="message">{{ message }}</span>
-                <button type="button" @click="open = false">关闭</button>
-                <button type="button" class="primary" @click="save">保存</button>
-            </footer>
+            <section :key="current" class="body" aria-labelledby="settings-section-heading">
+                <h3 id="settings-section-heading">{{ selected.section.label }}</h3>
+                <Fields :fields="selected.section.fields" :values="ensure(draft, selected.key, {})" :root="draft" />
+            </section>
         </div>
-    </div>
+        <footer slot="actions" class="footer">
+            <span class="message" :class="{ 'message--error': failed }" role="status" aria-live="polite">
+                {{ saving ? '正在保存…' : message }}
+            </span>
+            <KimaButton variant="text" @click="dialog!.hide()">关闭</KimaButton>
+            <KimaButton variant="filled" :loading="saving" :disabled="saving" @click="save">保存</KimaButton>
+        </footer>
+    </m3e-dialog>
 </template>
 
 <style scoped>
-.trigger,
-.footer button {
-    padding: 4px 12px;
-    border: 1px solid var(--kima-outline-variant);
-    border-radius: 999px;
-    font: inherit;
-    color: var(--kima-on-surface);
-    background: var(--kima-surface-container);
-    cursor: pointer;
+.settings-dialog {
+    --m3e-dialog-min-width: 0px;
+    --m3e-dialog-max-width: min(1000px, calc(100vw - 32px));
+    --m3e-dialog-max-height: calc(100dvh - 32px);
+    --m3e-dialog-container-color: var(--kima-surface-container-low);
+    --m3e-dialog-content-color: var(--kima-on-surface);
 }
 
-.mask {
-    position: fixed;
-    inset: 0;
-    z-index: 10;
-    display: grid;
-    place-items: center;
-    background: rgb(0 0 0 / 0.25);
+.heading h2 {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 600;
+    letter-spacing: -0.5px;
+}
+
+.heading p {
+    margin: 6px 0 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--kima-on-surface-variant);
 }
 
 .panel {
     display: grid;
-    grid-template-columns: 180px 1fr;
-    grid-template-rows: 1fr auto;
-    width: min(860px, 94vw);
-    height: min(640px, 90vh);
-    border-radius: 28px;
-    background: var(--kima-surface-container-low);
-    overflow: hidden;
+    grid-template-columns: 190px minmax(0, 1fr);
+    gap: 20px;
+    width: min(900px, calc(100vw - 80px));
+    max-width: 100%;
+    min-height: 0;
+    align-self: stretch;
+    align-items: start;
+    max-height: calc(100dvh - 240px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
 }
 
 .nav {
+    position: sticky;
+    top: 0;
+    z-index: 1;
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    padding: 12px 8px;
-    border-right: 1px solid var(--kima-outline-variant);
+    gap: 6px;
+    min-width: 0;
+    padding: 4px;
+    border-radius: 24px;
+    background: var(--kima-surface-container);
 }
 
-.nav button {
-    padding: 8px 10px;
-    border: 0;
-    border-radius: 8px;
-    font: inherit;
+.nav :deep(.kima-button) {
+    justify-content: flex-start;
+    height: auto;
+    min-height: 44px;
+    white-space: normal;
     text-align: left;
-    color: var(--kima-on-surface);
-    background: transparent;
-    cursor: pointer;
-}
-
-.nav button.active {
-    color: var(--kima-on-secondary-container);
-    background: var(--kima-secondary-container);
 }
 
 .body {
-    padding: 16px 20px;
-    overflow-y: auto;
+    min-width: 0;
+    padding: 4px 0 16px;
+    overflow-wrap: anywhere;
+}
+
+.body :deep(.fields) {
+    min-width: 0;
+}
+
+.body h3 {
+    margin: 0 0 24px;
+    font-size: 20px;
+    font-weight: 600;
 }
 
 .footer {
     display: flex;
-    grid-column: 1 / -1;
     align-items: center;
     gap: 8px;
-    padding: 10px 16px;
-    border-top: 1px solid var(--kima-outline-variant);
+    width: 100%;
 }
 
 .message {
     flex: 1;
+    min-width: 0;
+    font-size: 13px;
+    overflow-wrap: anywhere;
     color: var(--kima-on-surface-variant);
 }
 
-.footer .primary {
-    border-color: transparent;
-    color: var(--kima-on-primary);
-    background: var(--kima-primary);
+.message--error {
+    color: var(--kima-error);
+}
+
+@media (max-width: 640px) {
+    .settings-dialog {
+        --m3e-dialog-max-width: calc(100vw - 16px);
+        --m3e-dialog-max-height: calc(100dvh - 16px);
+    }
+
+    .panel {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+        width: calc(100vw - 64px);
+    }
+
+    .body {
+        padding-bottom: 24px;
+    }
+
+    .nav {
+        flex-direction: row;
+        flex-wrap: wrap;
+        border-radius: 20px;
+    }
+
+    .nav :deep(.kima-button) {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+
+    .footer {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+    }
+
+    .message {
+        flex-basis: 100%;
+    }
 }
 </style>

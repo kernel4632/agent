@@ -22,6 +22,7 @@ const entries = computed(() =>
 .fields {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 24px;
+    min-width: 0;
 }
 </style>

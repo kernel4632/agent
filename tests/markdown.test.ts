@@ -3,7 +3,11 @@ markdown 渲染模组的纯函数测试：parse(text) → 渲染段（见 mods/m
 覆盖：普通文本、代码块（语言标签 + 高亮 + 原文）、行内公式、块级公式、表格、xss 消毒、中文、代码块里的公式不被吃。
 */
 
-import { expect, test } from 'bun:test'
+import { afterEach, expect, test } from 'bun:test'
+import { readFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { createRequire } from 'node:module'
 import { parse, type Segment } from '../mods/markdown/frontend/render.ts'
 
 // 取第一条 markdown 段的 html（多数用例只看段落渲染）。
@@ -63,4 +67,205 @@ test('中文：加粗和分段', () => {
     const html = markdownHtml('**中文**\n\n第二段')
     expect(html).toContain('<strong>中文</strong>')
     expect(html).toContain('第二段')
+})
+
+// 编译真实消息组件。按钮仅替换为原生 button，保留插槽、属性和点击事件。
+// Vue 自带内存渲染器即可验证行为，不需要 DOM、浏览器或额外测试依赖。
+const componentPath = fileURLToPath(new URL('../mods/markdown/frontend/Message.vue', import.meta.url))
+const appPath = fileURLToPath(new URL('../frontend/src/app.ts', import.meta.url))
+const frontendRequire = createRequire(new URL('../frontend/package.json', import.meta.url))
+const { compileScript, parse: parseVue } = frontendRequire('vue/compiler-sfc')
+const build = await Bun.build({
+    entrypoints: ['message-test-entry'],
+    target: 'bun',
+    plugins: [
+        {
+            name: 'message-component-test',
+            setup(builder) {
+                builder.onResolve({ filter: /^vue$/ }, () => ({ path: frontendRequire.resolve('vue') }))
+                builder.onResolve({ filter: /^message-test-entry$/ }, () => ({
+                    path: 'entry',
+                    namespace: 'message-test',
+                }))
+                builder.onLoad({ filter: /.*/, namespace: 'message-test' }, () => ({
+                    contents: `export { default as Message } from ${JSON.stringify(componentPath)};
+                    export { chat } from ${JSON.stringify(appPath)};
+                    export { createRenderer, h, nextTick } from 'vue';`,
+                    loader: 'ts',
+                    resolveDir: dirname(appPath),
+                }))
+                builder.onResolve({ filter: /^@kernel4632\/kima$/ }, () => ({
+                    path: 'buttons',
+                    namespace: 'message-buttons',
+                }))
+                builder.onLoad({ filter: /.*/, namespace: 'message-buttons' }, () => ({
+                    contents: `import { h } from 'vue';
+                    export const KimaButton = (props, { slots }) => h('button', props, slots.default?.());
+                    export const KimaIcon = () => h('span');`,
+                    loader: 'js',
+                    resolveDir: dirname(appPath),
+                }))
+                builder.onLoad({ filter: /Message\.vue$/ }, async () => {
+                    const source = await readFile(componentPath, 'utf8')
+                    const { descriptor } = parseVue(source)
+                    return {
+                        contents: compileScript(descriptor, { id: 'message-test', inlineTemplate: true }).content,
+                        loader: 'ts',
+                        resolveDir: dirname(componentPath),
+                    }
+                })
+            },
+        },
+    ],
+})
+if (!build.success) throw new AggregateError(build.logs, '消息组件测试编译失败')
+const runtime = await import(
+    `data:text/javascript;base64,${Buffer.from(await build.outputs[0].text()).toString('base64')}`
+)
+
+type TestNode = { type: string; text: string; props: Record<string, any>; children: TestNode[]; parent?: TestNode }
+const node = (type: string, text = ''): TestNode => ({ type, text, props: {}, children: [] })
+const renderer = runtime.createRenderer({
+    createElement: (type: string) => node(type),
+    createText: (text: string) => node('#text', text),
+    createComment: () => node('#comment'),
+    setText: (target: TestNode, text: string) => {
+        target.text = text
+    },
+    setElementText: (target: TestNode, text: string) => {
+        target.text = text
+        target.children = []
+    },
+    parentNode: (target: TestNode) => target.parent,
+    nextSibling: (target: TestNode) => {
+        const siblings = target.parent?.children ?? []
+        return siblings[siblings.indexOf(target) + 1] ?? null
+    },
+    patchProp: (target: TestNode, key: string, _previous: unknown, value: unknown) => {
+        target.props[key] = value
+    },
+    insert: (child: TestNode, parent: TestNode, anchor?: TestNode) => {
+        if (child.parent) child.parent.children.splice(child.parent.children.indexOf(child), 1)
+        const index = anchor ? parent.children.indexOf(anchor) : -1
+        parent.children.splice(index < 0 ? parent.children.length : index, 0, child)
+        child.parent = parent
+    },
+    remove: (child: TestNode) => {
+        child.parent?.children.splice(child.parent.children.indexOf(child), 1)
+    },
+})
+
+const roots: TestNode[] = []
+const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+afterEach(() => {
+    for (const root of roots.splice(0)) renderer.render(null, root) // 卸载组件并停止 watcher。
+    Object.assign(runtime.chat, { history: [], run: null, draft: '' })
+    if (clipboardDescriptor) Object.defineProperty(navigator, 'clipboard', clipboardDescriptor)
+    else Reflect.deleteProperty(navigator, 'clipboard')
+})
+
+function renderMessage(index: number) {
+    const root = node('root')
+    roots.push(root)
+    renderer.render(runtime.h(runtime.Message, { message: runtime.chat.history[index] }), root)
+    return root
+}
+
+function allNodes(root: TestNode): TestNode[] {
+    return [root, ...root.children.flatMap(allNodes)]
+}
+
+function visibleText(root: TestNode): string {
+    return root.text + root.children.map(visibleText).join('')
+}
+
+function button(root: TestNode, label: string) {
+    return allNodes(root).find(item => item.type === 'button' && visibleText(item) === label)
+}
+
+test('消息组件：纯工具调用可见，混合正文保留工具顺序', () => {
+    runtime.chat.history = [{ role: 'assistant', content: [{ type: 'tool-call', toolName: 'read' }] }]
+    expect(visibleText(renderMessage(0))).toContain('调用工具 read')
+    runtime.chat.history.push({
+        role: 'assistant',
+        content: [
+            { type: 'text', text: '开始' },
+            { type: 'tool-call', toolName: 'search' },
+            { type: 'tool-result', toolName: 'search', output: { value: '找到' } },
+            { type: 'text', text: '结束' },
+        ],
+    })
+    const elements = allNodes(renderMessage(1)).filter(
+        item => item.props.class === 'markdown' || item.props.class === 'tool',
+    )
+    expect(elements.map(item => item.props.innerHTML ?? visibleText(item))).toEqual([
+        '<p>开始</p>\n',
+        '调用工具 search',
+        'search 返回："找到"',
+        '<p>结束</p>\n',
+    ])
+})
+
+test('消息组件：只有最后助手正文显示重试，生成中和新用户消息后隐藏', async () => {
+    runtime.chat.history = [
+        { role: 'user', content: '问题' },
+        { role: 'assistant', content: '旧回复' },
+        { role: 'assistant', content: '最终回复' },
+    ]
+    expect(button(renderMessage(1), '重新生成')).toBeUndefined()
+    const root = renderMessage(2)
+    expect(button(root, '重新生成')).toBeDefined()
+    runtime.chat.run = 1
+    await runtime.nextTick()
+    expect(button(root, '重新生成')).toBeUndefined()
+    runtime.chat.run = null
+    runtime.chat.draft = '正在写'
+    await runtime.nextTick()
+    expect(button(root, '重新生成')).toBeUndefined()
+    runtime.chat.draft = ''
+    runtime.chat.history.push({ role: 'user', content: '新问题' })
+    await runtime.nextTick()
+    expect(button(root, '重新生成')).toBeUndefined()
+})
+
+test('消息组件：相邻正文沿用双换行拼接，代码围栏可以跨 part', () => {
+    const parts = ['```ts\nconst first = 1', 'const second = 2\n```', '- 第一项', '- 第二项']
+    runtime.chat.history = [{ role: 'assistant', content: parts.map(text => ({ type: 'text', text })) }]
+    const root = renderMessage(0)
+    const expected = parse(parts.join('\n\n'))
+    const rendered = allNodes(root).filter(item => item.type === 'code' || item.props.class === 'markdown')
+    expect(rendered.map(item => item.props.innerHTML)).toEqual(expected.map(segment => segment.html))
+    expect(button(root, '复制代码')).toBeDefined()
+})
+
+test('消息组件：复制整条包含工具名，成功与失败均反馈', async () => {
+    const copied: string[] = []
+    Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+            writeText: async (text: string) => {
+                copied.push(text)
+            },
+        },
+    })
+    runtime.chat.history = [
+        {
+            role: 'assistant',
+            content: [
+                { type: 'text', text: '正文' },
+                { type: 'tool-call', toolName: 'read' },
+            ],
+        },
+    ]
+    const root = renderMessage(0)
+    await button(root, '复制')!.props.onClick()
+    await runtime.nextTick()
+    expect(copied).toEqual(['正文\n调用工具 read'])
+    expect(button(root, '已复制')).toBeDefined()
+    navigator.clipboard.writeText = async () => {
+        throw new Error('denied')
+    }
+    await button(root, '已复制')!.props.onClick()
+    await runtime.nextTick()
+    expect(button(root, '复制失败，请重试')).toBeDefined()
 })

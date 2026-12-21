@@ -10,7 +10,9 @@ import SessionList from './SessionList.vue'
 
 <template>
     <div class="home-mod">
-        <KimaButton variant="filled" icon="mdi:plus" @click="createSession()">新草稿</KimaButton>
+        <KimaButton id="sessions-new" variant="filled" icon="mdi:plus" :height="44" @click="createSession()"
+            >新对话</KimaButton
+        >
         <SessionList />
     </div>
 </template>
@@ -21,5 +23,7 @@ import SessionList from './SessionList.vue'
     flex-direction: column;
     gap: 12px;
     width: min(560px, 100%);
+    min-width: 0;
+    margin-inline: auto;
 }
 </style>

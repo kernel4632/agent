@@ -32,6 +32,12 @@ onUnmounted(() => clearInterval(timer))
 <style scoped>
 .clock {
     font-variant-numeric: tabular-nums;
-    color: #6b6b66;
+    color: var(--kima-on-surface-variant);
+}
+
+@media (max-width: 899px) {
+    .clock {
+        display: none;
+    }
 }
 </style>

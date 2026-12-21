@@ -3,15 +3,24 @@
 object 递归画子表单，list 交给 List.vue，custom 换成模组自己的组件。
 -->
 <script setup lang="ts">
-import { computed, ref, watchEffect } from 'vue'
+import { computed, ref, useId, watchEffect } from 'vue'
+import { KimaChoice, KimaInput } from '@kernel4632/kima'
+import '@m3e/web/form-field'
+import '@m3e/web/select'
+import '@m3e/web/option'
+import type { M3eSelectElement } from '@m3e/web/select'
 import { ensure, type Field, type Option, type Values } from '../schema'
 import Fields from './Fields.vue'
 import List from './List.vue'
 
 const props = defineProps<{ name: string; field: Field; values: Values; root: Values }>()
+const id = useId() // 递归表单也使用独立标签与说明，避免同名字段关联到别的条目。
 
 const value = computed({
-    get: () => props.values[props.name] ?? ('default' in props.field ? props.field.default : undefined),
+    get: () =>
+        props.values[props.name] === undefined && 'default' in props.field
+            ? props.field.default
+            : props.values[props.name],
     set: next => {
         if (next === '' || next === undefined || (typeof next === 'number' && Number.isNaN(next))) {
             delete props.values[props.name]
@@ -21,22 +30,42 @@ const value = computed({
 
 // 下拉框的选项可以是函数（比如「当前模型」要从已填的供应商里算），草稿一变就重算。
 const options = ref<Option[]>([])
-watchEffect(async () => {
+watchEffect(async onCleanup => {
     if (props.field.type !== 'select') return
+    let active = true
+    onCleanup(() => {
+        active = false
+    }) // 草稿改变时，旧请求不能覆盖新的选项。
     const source = props.field.options
-    options.value = typeof source === 'function' ? await source(props.root) : source
+    const next = typeof source === 'function' ? await source(props.root) : source
+    if (active) options.value = next
 })
 </script>
 
 <template>
     <div class="field" :class="`field--${field.type}`">
-        <label v-if="field.type !== 'object' && field.type !== 'list'" class="label">
-            <span>{{ field.label }}</span>
-            <input v-if="field.type === 'string'" v-model="value" type="text" />
-            <input v-else-if="field.type === 'secret'" v-model="value" type="password" autocomplete="off" />
-            <textarea v-else-if="field.type === 'text'" v-model="value" rows="3" />
+        <KimaChoice v-if="field.type === 'boolean'" v-model="value" type="switch" class="boolean">
+            <span class="label-text">{{ field.label }}</span>
+            <small v-if="field.hint" class="boolean-hint">{{ field.hint }}</small>
+        </KimaChoice>
+        <m3e-form-field v-else-if="field.type === 'select'" variant="outlined" class="control" hide-subscript="never">
+            <label slot="label" :for="id">{{ field.label }}</label>
+            <m3e-select
+                :id="id"
+                :value.prop="value ?? null"
+                no-data-label="暂无可选项"
+                @change="value = ($event.target as M3eSelectElement).value"
+            >
+                <m3e-option v-for="option in options" :key="option.value" :value="option.value">
+                    {{ option.label ?? option.value }}
+                </m3e-option>
+            </m3e-select>
+            <span v-if="field.hint" slot="hint">{{ field.hint }}</span>
+        </m3e-form-field>
+        <m3e-form-field v-else-if="field.type === 'number'" variant="outlined" class="control" hide-subscript="never">
+            <label slot="label" :for="id">{{ field.label }}</label>
             <input
-                v-else-if="field.type === 'number'"
+                :id="id"
                 :value="value"
                 type="number"
                 :min="field.min"
@@ -44,58 +73,119 @@ watchEffect(async () => {
                 :step="field.step ?? 'any'"
                 @input="value = ($event.target as HTMLInputElement).valueAsNumber"
             />
-            <input v-else-if="field.type === 'boolean'" v-model="value" type="checkbox" />
-            <select v-else-if="field.type === 'select'" v-model="value">
-                <option v-if="value === undefined" :value="undefined" disabled>（未选）</option>
-                <option v-for="option in options" :key="option.value" :value="option.value">
-                    {{ option.label ?? option.value }}
-                </option>
-            </select>
+            <span v-if="field.hint" slot="hint">{{ field.hint }}</span>
+        </m3e-form-field>
+        <label v-else-if="field.type !== 'object' && field.type !== 'list'" class="label">
+            <span class="label-text">{{ field.label }}</span>
+            <KimaInput
+                v-if="field.type === 'string' || field.type === 'secret' || field.type === 'text'"
+                v-model="value"
+                :type="field.type === 'secret' ? 'password' : 'text'"
+                :multiline="field.type === 'text'"
+                :rows="4"
+                :radius="16"
+                focus-ring
+                :autocomplete="field.type === 'secret' ? 'off' : undefined"
+                :described-by="field.hint ? `${id}-hint` : undefined"
+            />
             <component :is="field.component" v-else-if="field.type === 'custom'" v-model="value" :root="root" />
+            <small v-if="field.hint" :id="`${id}-hint`" class="hint">{{ field.hint }}</small>
         </label>
         <fieldset v-else-if="field.type === 'object'" class="group">
             <legend>{{ field.label }}</legend>
             <Fields :fields="field.fields" :values="ensure(values, name, {})" :root="root" />
         </fieldset>
         <List v-else :field="field" :list="ensure(values, name, [])" :parent="values" :root="root" />
-        <small v-if="field.hint" class="hint">{{ field.hint }}</small>
+        <small v-if="field.hint && (field.type === 'object' || field.type === 'list')" class="hint">{{
+            field.hint
+        }}</small>
     </div>
 </template>
 
 <style scoped>
+.field,
+.control {
+    min-width: 0;
+    width: 100%;
+    --m3e-outlined-form-field-container-shape: 16px;
+}
+
 .label {
     display: grid;
-    grid-template-columns: 180px 1fr;
-    align-items: center;
-    gap: 12px;
+    gap: 8px;
+    min-width: 0;
 }
 
-.field--boolean .label input {
-    justify-self: start;
+.label-text {
+    font-weight: 500;
+    line-height: 1.5;
 }
 
-input:not([type='checkbox']),
-textarea,
-select {
-    padding: 6px 10px;
+.label :deep(.kima-input) {
+    min-width: 0;
+    width: 100%;
+    min-height: 48px;
     border: 1px solid var(--kima-outline-variant);
-    border-radius: 8px;
-    font: inherit;
+    border-radius: 16px;
+    background: var(--kima-surface-container-high);
+}
+
+.label :deep(.kima-input:focus-within) {
+    border-color: var(--kima-primary);
+}
+
+.label :deep(.kima-input__field) {
     color: var(--kima-on-surface);
-    background: var(--kima-surface-container-low);
+    caret-color: var(--kima-primary);
+}
+
+.label :deep(.kima-input__field::placeholder) {
+    color: var(--kima-on-surface-variant);
+}
+
+.boolean {
+    min-height: 48px;
+    width: 100%;
+}
+
+.boolean :deep(.kima-choice__label) {
+    min-width: 0;
+    white-space: normal;
+}
+
+.boolean-hint {
+    display: block;
+    margin-top: 4px;
+    font-weight: 400;
+    color: var(--kima-on-surface-variant);
 }
 
 .hint {
     display: block;
-    margin-top: 4px;
-    margin-left: 192px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
     color: var(--kima-on-surface-variant);
 }
 
 .group {
     margin: 0;
-    padding: 10px 14px 14px;
-    border: 1px solid var(--kima-outline-variant);
-    border-radius: 12px;
+    min-width: 0;
+    padding: 16px;
+    border: 0;
+    border-radius: 24px;
+    background: var(--kima-surface-container);
+}
+
+.group legend {
+    padding: 0 8px;
+    font-weight: 600;
+    color: var(--kima-primary);
+}
+
+@media (max-width: 640px) {
+    .group {
+        padding: 16px 12px;
+        border-radius: 20px;
+    }
 }
 </style>
