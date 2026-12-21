@@ -13,21 +13,25 @@ const time = ref(Date.now())
 let timer: ReturnType<typeof setInterval> | undefined
 
 onMounted(async () => {
-  timer = setInterval(() => { time.value = Date.now() + offset.value }, 1000)
-  const { now } = await fetch('/api/clock').then(response => response.json())
-  offset.value = now - Date.now()
+    timer = setInterval(() => {
+        time.value = Date.now() + offset.value
+    }, 1000)
+    const { now } = await fetch('/api/clock').then(response => response.json())
+    offset.value = now - Date.now()
 })
 
 onUnmounted(() => clearInterval(timer))
 </script>
 
 <template>
-  <span class="clock" title="服务器时间">{{ dayjs(time).format(config.clock?.format ?? settings.fields.format.default) }}</span>
+    <span class="clock" title="服务器时间">{{
+        dayjs(time).format(config.clock?.format ?? settings.fields.format.default)
+    }}</span>
 </template>
 
 <style scoped>
 .clock {
-  font-variant-numeric: tabular-nums;
-  color: #6b6b66;
+    font-variant-numeric: tabular-nums;
+    color: #6b6b66;
 }
 </style>

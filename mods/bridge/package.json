@@ -1,0 +1,5 @@
+{
+    "name": "mod-bridge",
+    "private": true,
+    "type": "module"
+}

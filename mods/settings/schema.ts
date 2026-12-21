@@ -31,13 +31,17 @@ interface Base {
 }
 
 export type Field<Value = any> =
-    | Base & { type: 'string' | 'secret' | 'text', default?: string }
-    | Base & { type: 'number', default?: number, min?: number, max?: number, step?: number }
-    | Base & { type: 'boolean', default?: boolean }
-    | Base & { type: 'select', default?: string, options: Option[] | ((root: Values) => Option[] | Promise<Option[]>) }
-    | Base & { type: 'object', fields: Fields<NonNullable<Value>> }
-    | Base & { type: 'list', templates: Record<string, Template>, actions?: Action[] }
-    | Base & { type: 'custom', component: Component }
+    | (Base & { type: 'string' | 'secret' | 'text'; default?: string })
+    | (Base & { type: 'number'; default?: number; min?: number; max?: number; step?: number })
+    | (Base & { type: 'boolean'; default?: boolean })
+    | (Base & {
+          type: 'select'
+          default?: string
+          options: Option[] | ((root: Values) => Option[] | Promise<Option[]>)
+      })
+    | (Base & { type: 'object'; fields: Fields<NonNullable<Value>> })
+    | (Base & { type: 'list'; templates: Record<string, Template>; actions?: Action[] })
+    | (Base & { type: 'custom'; component: Component })
 
 export type Fields<Shape = Values> = { [Key in keyof Shape]?: Field<Shape[Key]> }
 
@@ -50,7 +54,7 @@ export interface Template {
 export interface Action {
     label: string
     // list 是这个列表本身（直接改它），parent 是列表所在的对象，root 是整份草稿。
-    run: (context: { list: Values[], parent: Values, root: Values }) => unknown
+    run: (context: { list: Values[]; parent: Values; root: Values }) => unknown
 }
 
 export interface Section<Shape = Values> {

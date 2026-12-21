@@ -1,0 +1,150 @@
+/*
+后端本体：用 Elysia 把 agent-core 包成一个单会话的网页服务。agent-core 发什么就原样推给网页，后端不加工。
+
+app 上有什么（模组 import 它，直接改字段）：
+    app.config     整份 config.json（读写见 config.ts）
+    app.agent      agent-core 实例，就是这一个会话；还没有模型时是 null，有了模型才创建
+    app.tools      给模型用的工具，直接 push
+    app.http       Elysia 实例，直接 app.http.get('/api/xxx', ...) 加接口
+    app.run        正在跑的那次 send 的编号；没在跑是 null
+    app.stream     推送缓存：epoch（启动标记）、seq（最后序号）、tail、recent（最近的推送）、listeners（连着的网页）、keep（缓存容量）
+    app.options    把一份配置变成交给 agent-core 的参数（默认就是 config.core）。模组包住它，加自己的覆盖（比如选中的模型）
+    app.apply      让一份配置生效：按 app.options 的结果创建或更新 agent
+    app.ask        发一条消息（就是 agent.send）
+    app.onEvent    agent-core 的每个事件先经过这里，再推给网页；模组包住它拦截
+    app.push       推一条事件给所有网页；模组也用它推自己的事件（名字带上模组名，比如 settings:config）
+    app.snapshot() 第一次连上时给网页的完整状态：history、是否有 agent、正在跑的编号、配置、tail
+    app.serve      让配置生效 → 挂网页接口（api.ts 的 routes）→ 开始监听
+
+推给网页的事件：agent-core 的事件原样转发，外加 send() 这次调用本身的开始和结束：
+    { type: 'send', run, text }                         调用了 agent.send
+    { type: 'answer', run, answer }                     send 返回了，answer 是 agent-core 原样的返回值
+    { type: 'error', run, error }                       send 抛错了，error 是 agent-core 的错误（kind、message……）
+    { type: 'ready' }                                   有了模型，agent 创建好了
+
+编号和补发规则（接口在 api.ts）：每条推送带编号「启动标记:序号」，后端留住最近 app.stream.keep 条事件：
+- 重连时网页带上最后收到的编号（?last=），后端只补发它之后的事件；
+- 第一次打开、后端重启过（启动标记 app.stream.epoch 变了）、或漏得太多已经不在缓存里，才发一条 snapshot：
+  agent-core 的 history、是否有 agent、正在跑的编号、配置，以及 tail（这次 send 里最后一条 message 之后的
+  agent-core 事件，history 里还没有的部分）。网页把 tail 按顺序重放一遍，正在写出的回复就回来了。
+
+    import { app } from 'backend'
+    app.serve()
+*/
+
+import { Agent, type Config as CoreConfig, type Event, type Tool } from '@kernel4632/agent-core'
+import { Elysia } from 'elysia'
+import { routes } from './api'
+import { read, type Config } from './config'
+
+export type { CoreConfig }
+
+// 交给 agent-core 的参数：和它的 Config 一样，只是还没有模型时 model 可以不填。
+export type Options = Omit<CoreConfig, 'model'> & { model?: CoreConfig['model'] }
+
+// 推给网页的一条事件：agent-core 的事件，或本项目、模组自己的事件。
+export type Pushed = Event | { type: string; [key: string]: unknown }
+
+// 推送缓存：app.push 往里写，api.ts 的 GET /api/events 读它补发。
+export interface Stream {
+    epoch: string // 启动标记：后端重启后变，网页据此知道缓存里的旧事件没了
+    listeners: Set<() => void> // 每个连着的网页一个唤醒函数
+    recent: { seq: number; event: unknown }[] // 最近的推送，重连时补发
+    keep: number // 缓存容量：最多留这么多条
+    seq: number // 最后一条推送的序号
+    tail: Pushed[] // 这次 send 里、最后一条 message 之后的 agent-core 事件（history 里还没有的部分）
+}
+
+// 第一次连上时给网页的完整状态。
+export interface Snapshot {
+    history: Agent['history']
+    ready: boolean
+    run: number | null
+    config: Config
+    tail: Pushed[]
+}
+
+// app 的形状写在这里：模组换函数时有类型提示，app 自己引用自己时也不用靠推断。
+export interface App {
+    config: Config
+    agent: Agent | null
+    tools: Tool[]
+    http: Elysia
+    run: number | null
+    stream: Stream
+    options(config: Config): Options
+    apply(config: Config): void
+    ask(text: string): Promise<unknown>
+    onEvent(event: Event): unknown
+    push(event: Pushed): void
+    snapshot(): Snapshot
+    serve(port?: number, hostname?: string): Elysia
+}
+
+export const app: App = {
+    config: read(),
+    agent: null,
+    tools: [],
+    http: new Elysia(),
+    run: null,
+    stream: {
+        epoch: Date.now().toString(36), // 启动标记
+        listeners: new Set(),
+        recent: [],
+        keep: 10000,
+        seq: 0,
+        tail: [],
+    },
+
+    options(config: Config): Options {
+        return { ...config.core } // 默认：core 原样交给 agent-core
+    },
+
+    apply(config: Config) {
+        const options = app.options(config)
+        // 有了实例之后只换配置，历史留着。
+        if (app.agent) app.agent.config = options as CoreConfig
+        else if (options.model) {
+            app.agent = Agent.create(options as CoreConfig)
+            app.push({ type: 'ready' })
+        }
+    },
+
+    async ask(text: string) {
+        const agent = app.agent
+        if (!agent) throw new Error('还没有选择模型，没有 agent')
+        agent.tools = app.tools // 工具随时可被模组增删，下一轮生效
+        return agent.send(text, { onEvent: event => app.onEvent(event) })
+    },
+
+    onEvent(event: Event): unknown {
+        app.stream.tail = event.type === 'message' ? [] : [...app.stream.tail, event] // 每写进一条 message，tail 从头开始
+        app.push(event)
+        return undefined
+    },
+
+    // 编号后存进缓存再通知所有连着的网页。
+    push(event: Pushed) {
+        app.stream.recent.push({ seq: ++app.stream.seq, event })
+        if (app.stream.recent.length > app.stream.keep) app.stream.recent.shift()
+        for (const listener of app.stream.listeners) listener()
+    },
+
+    // 第一次连上时给网页的完整状态：history、是否有 agent、正在跑的编号、配置，以及 tail。
+    snapshot(): Snapshot {
+        return {
+            history: app.agent?.history ?? [],
+            ready: app.agent !== null,
+            run: app.run,
+            config: app.config,
+            tail: app.stream.tail,
+        }
+    },
+
+    // 模组加载完才挂路由：模组的 app.http.use() 中间件才拦得住基座的接口。
+    serve(port = app.config.server.port, hostname = app.config.server.hostname) {
+        app.apply(app.config)
+        routes(app)
+        return app.http.listen({ port, hostname, idleTimeout: 0 })
+    },
+}

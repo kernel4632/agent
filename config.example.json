@@ -1,7 +1,7 @@
 {
-  "core": {
-    "loop": { "idleRounds": 1 }
-  },
-  "server": { "port": 3000, "hostname": "0.0.0.0", "devPort": 5173 },
-  "disabled": []
+    "core": {
+        "loop": { "idleRounds": 1 }
+    },
+    "server": { "port": 3000, "hostname": "0.0.0.0", "devPort": 5173 },
+    "disabled": []
 }

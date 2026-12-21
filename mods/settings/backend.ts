@@ -31,27 +31,47 @@ function selected(config: Values) {
 const options = app.options
 app.options = config => ({ ...options(config), ...selected(config) })
 
-app.http.put('/api/settings', ({ body }) => {
-    write(body)
-    app.config = body
-    app.apply(body)
-    app.push({ type: 'settings:config', config: body })
-    return { ok: true }
-}, { body: t.Record(t.String(), t.Any()) })
+app.http.put(
+    '/api/settings',
+    ({ body }) => {
+        write(body)
+        app.config = body
+        app.apply(body)
+        app.push({ type: 'settings:config', config: body })
+        return { ok: true }
+    },
+    { body: t.Record(t.String(), t.Any()) },
+)
 
-app.http.post('/api/settings/models', async ({ body, status }) => {
-    const { baseURL, apiKey, protocol } = body
-    const url = new URL(`${baseURL.replace(/\/$/, '')}/models`)
-    if (protocol === 'gemini' && apiKey) url.searchParams.set('key', apiKey)
-    const headers: Record<string, string> = apiKey ? { Authorization: `Bearer ${apiKey}`, 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' } : {}
-    try {
-        const response = await fetch(url, { headers, signal: AbortSignal.timeout(15000) })
-        if (!response.ok) return status(502, { error: `供应商返回 ${response.status}：${(await response.text()).slice(0, 200)}` })
-        const data = await response.json()
-        // OpenAI / Anthropic 是 data[].id，Gemini 是 models[].name（带 models/ 前缀）。
-        const models: string[] = data.data?.map((item: Values) => item.id) ?? data.models?.map((item: Values) => String(item.name).replace(/^models\//, '')) ?? []
-        return { models: models.sort() }
-    } catch (error) {
-        return status(502, { error: `连不上供应商：${(error as Error).message}` })
-    }
-}, { body: t.Object({ baseURL: t.String({ minLength: 1, error: '先填服务地址' }), apiKey: t.Optional(t.String()), protocol: t.Optional(t.String()) }) })
+app.http.post(
+    '/api/settings/models',
+    async ({ body, status }) => {
+        const { baseURL, apiKey, protocol } = body
+        const url = new URL(`${baseURL.replace(/\/$/, '')}/models`)
+        if (protocol === 'gemini' && apiKey) url.searchParams.set('key', apiKey)
+        const headers: Record<string, string> = apiKey
+            ? { Authorization: `Bearer ${apiKey}`, 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' }
+            : {}
+        try {
+            const response = await fetch(url, { headers, signal: AbortSignal.timeout(15000) })
+            if (!response.ok) {
+                return status(502, { error: `供应商返回 ${response.status}：${(await response.text()).slice(0, 200)}` })
+            }
+            const data = await response.json()
+            // OpenAI / Anthropic 是 data[].id，Gemini 是 models[].name（带 models/ 前缀）。
+            const ids = data.data?.map((item: Values) => item.id)
+            const names = data.models?.map((item: Values) => String(item.name).replace(/^models\//, ''))
+            const models: string[] = ids ?? names ?? []
+            return { models: models.sort() }
+        } catch (error) {
+            return status(502, { error: `连不上供应商：${(error as Error).message}` })
+        }
+    },
+    {
+        body: t.Object({
+            baseURL: t.String({ minLength: 1, error: '先填服务地址' }),
+            apiKey: t.Optional(t.String()),
+            protocol: t.Optional(t.String()),
+        }),
+    },
+)

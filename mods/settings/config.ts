@@ -42,7 +42,7 @@ function provider(label: string, baseURL: string, protocol: string): Template {
 }
 
 // 让后端去问供应商有哪些模型（浏览器直接问会被跨域拦住，也会把密钥露在网页里），把没有的加进列表。
-async function fetchModels({ list, parent }: { list: Values[], parent: Values }) {
+async function fetchModels({ list, parent }: { list: Values[]; parent: Values }) {
     const response = await fetch('/api/settings/models', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -62,8 +62,13 @@ export default {
             type: 'select',
             label: '当前模型',
             hint: '选了就用它的地址、密钥和协议，覆盖「基础」里的同名设置',
-            options: root => (root.settings?.providers ?? []).flatMap((item: Values) =>
-                (item.models ?? []).map((one: Values) => ({ value: `${item.name}/${one.id}`, label: `${item.name} · ${one.name || one.id}` }))),
+            options: root =>
+                (root.settings?.providers ?? []).flatMap((item: Values) =>
+                    (item.models ?? []).map((one: Values) => ({
+                        value: `${item.name}/${one.id}`,
+                        label: `${item.name} · ${one.name || one.id}`,
+                    })),
+                ),
         },
         providers: {
             type: 'list',

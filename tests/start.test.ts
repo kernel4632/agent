@@ -1,8 +1,10 @@
 /*
 端到端验证（不联网）：用假模型跑一遍真实的后端 + 全部模组。假模型和模组走同一个口子：包住 app.options。
-确认：没模型时不创建 agent、模组加载、agent-core 事件原样推给网页、send 的开始和结束带上 agent-core 原样的返回值、
-before-ask 注入、第一次连上发 snapshot、回复到一半刷新能从 tail 重放出草稿、断线重连只补漏掉的事件、
-设置模组保存写回文件并推 settings:config、「当前模型」生效、获取模型列表、模组清单、网页构建带上模组。
+确认：没模型时不创建 agent、模组加载（bridge / clock / settings）、agent-core 事件原样推给网页、
+send 的开始和结束带上 agent-core 原样的返回值、before-ask 注入、第一次连上发 snapshot、
+回复到一半刷新能从 tail 重放出草稿、断线重连只补漏掉的事件、
+设置模组保存写回文件并推 settings:config、「当前模型」生效、获取模型列表、
+bridge 起子进程走 JSON 行通信、网页构建带上模组前端和 settings.push。
 */
 
 import { afterAll, beforeAll, expect, test } from 'bun:test'
@@ -14,11 +16,17 @@ import { simulateReadableStream } from 'ai'
 
 const home = mkdtempSync(join(tmpdir(), 'agent-test-'))
 const configPath = join(home, 'config.json')
-writeFileSync(configPath, JSON.stringify({ core: { loop: { idleRounds: 1 } }, server: { port: 0, devPort: 0 }, disabled: [] }))
+writeFileSync(
+    configPath,
+    JSON.stringify({ core: { loop: { idleRounds: 1 } }, server: { port: 0, devPort: 0 }, disabled: [] }),
+)
 process.env.AGENT_CONFIG = configPath
 
 const prompts: string[] = []
-const usage = { inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 1, text: 1, reasoning: 0 } }
+const usage = {
+    inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+    outputTokens: { total: 1, text: 1, reasoning: 0 },
+}
 // 设了 hold 时，假模型写出「一半」后停住，等 hold 被兑现才写完（用来测回复到一半刷新）。
 let hold: Promise<void> | null = null
 // 第一轮调用 now 工具，之后回答文字。
@@ -38,7 +46,11 @@ const mock = new MockLanguageModelV4({
                         void wait.then(() => {
                             if (options.abortSignal?.aborted) return
                             controller.enqueue({ type: 'text-end', id: 't' })
-                            controller.enqueue({ type: 'finish', finishReason: { unified: 'stop', raw: undefined }, usage })
+                            controller.enqueue({
+                                type: 'finish',
+                                finishReason: { unified: 'stop', raw: undefined },
+                                usage,
+                            })
                             controller.close()
                         })
                     },
@@ -47,22 +59,38 @@ const mock = new MockLanguageModelV4({
         }
         const chunks: any[] = first
             ? [{ type: 'tool-call', toolCallId: 'c1', toolName: 'now', input: '{}' }]
-            : [{ type: 'text-start', id: 't' }, { type: 'text-delta', id: 't', delta: '现在' }, { type: 'text-delta', id: 't', delta: '知道了' }, { type: 'text-end', id: 't' }]
+            : [
+                  { type: 'text-start', id: 't' },
+                  { type: 'text-delta', id: 't', delta: '现在' },
+                  { type: 'text-delta', id: 't', delta: '知道了' },
+                  { type: 'text-end', id: 't' },
+              ]
         chunks.push({ type: 'finish', finishReason: { unified: first ? 'tool-calls' : 'stop', raw: undefined }, usage })
         return { stream: simulateReadableStream({ chunks }) }
     },
-    doGenerate: async () => { throw new Error('只走流式') },
+    doGenerate: async () => {
+        throw new Error('只走流式')
+    },
 })
 
 // 一个假的供应商：只回模型列表，用来测「获取模型列表」。
-const upstream = Bun.serve({ port: 0, fetch: request => new URL(request.url).pathname === '/v1/models' && request.headers.get('authorization') === 'Bearer k'
-    ? Response.json({ data: [{ id: 'b-model' }, { id: 'a-model' }] })
-    : new Response('no', { status: 401 }) })
+const upstream = Bun.serve({
+    port: 0,
+    fetch: request =>
+        new URL(request.url).pathname === '/v1/models' && request.headers.get('authorization') === 'Bearer k'
+            ? Response.json({ data: [{ id: 'b-model' }, { id: 'a-model' }] })
+            : new Response('no', { status: 401 }),
+})
 
-const { app } = await import('../backend/main.ts')
-const { loadBackend, mods, viteConfig } = await import('../start.ts')
+const { app } = await import('../backend/app.ts')
+const { loadBackend, mods } = await import('../load/mods.ts')
+const { viteConfig } = await import('../load/web.ts')
 const base = () => `http://127.0.0.1:${app.http.server!.port}`
-const json = (method: string, body: unknown) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+const json = (method: string, body: unknown) => ({
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+})
 
 // 测试开关：打开后，配置里没选模型时用假模型（和模组一样包住 app.options）。
 let useMock = false
@@ -87,7 +115,11 @@ async function listen(until: (events: any[]) => boolean, during?: () => unknown,
         const blocks = buffer.split('\n\n')
         buffer = blocks.pop()!
         for (const block of blocks) {
-            const lines = Object.fromEntries(block.split('\n').map(line => [line.slice(0, line.indexOf(':')), line.slice(line.indexOf(':') + 1).trim()]))
+            const lines = Object.fromEntries(
+                block
+                    .split('\n')
+                    .map(line => [line.slice(0, line.indexOf(':')), line.slice(line.indexOf(':') + 1).trim()]),
+            )
             if (!lines.data) continue
             const data = JSON.parse(lines.data)
             events.push({ ...(lines.event === 'snapshot' ? { type: 'snapshot', ...data } : data), id: lines.id })
@@ -109,9 +141,21 @@ afterAll(() => {
     upstream.stop(true)
 })
 
-test('启动器找到全部模组，模组改了后端', () => {
-    expect(mods().map(mod => mod.name)).toEqual(['clock', 'settings'])
+test('加载器找到全部模组，模组改了后端', () => {
+    expect(mods().map(mod => mod.name)).toEqual(['bridge', 'clock', 'settings'])
     expect(app.tools.map(tool => tool.name)).toEqual(['now'])
+})
+
+test('bridge：起一个子进程走 JSON 行通信，成功拿返回值，失败被拒绝', async () => {
+    // 子进程是 tests/fixtures/bridge-worker.ts：每行读 stdin 的 { id, name, args }，算完往 stdout 写一行。
+    const { spawn } = await import('../mods/bridge/backend.ts')
+    const { call, kill } = spawn(['bun', 'fixtures/bridge-worker.ts'], import.meta.dir)
+    expect(await call('double', { n: 21 })).toBe(42)
+    // 第二条用 .catch 接再 await：直接写 await expect(call(...)).rejects 会挂（实测 Bun 1.4.5 + Windows，
+    // 第二条调用必挂：父进程读不到子进程 stdout 的第二条回应，promise 永远不 settle；原因没查清）。
+    const failure = call('fail', {}).catch((error: Error) => error.message)
+    expect(await failure).toBe('故意失败')
+    kill()
 })
 
 test('没有模型：不创建 agent，snapshot 里 ready 为 false；硬发消息得到原样的错误', async () => {
@@ -128,7 +172,10 @@ test('没有模型：不创建 agent，snapshot 里 ready 为 false；硬发消�
 
 test('有了模型才创建 agent，推一条 ready', async () => {
     useMock = true
-    const events = await listen(events => events.some(event => event.type === 'ready'), () => app.apply(app.config))
+    const events = await listen(
+        events => events.some(event => event.type === 'ready'),
+        () => app.apply(app.config),
+    )
     expect(events.at(-1).type).toBe('ready')
     expect(app.agent).not.toBeNull()
 })
@@ -145,7 +192,17 @@ test('发一条消息：agent-core 的事件原样到达，结束带上它原样
     )
     const types = events.map(event => event.type)
     expect(types[1]).toBe('send')
-    for (const type of ['before-ask', 'request-start', 'tool-call', 'tool-result', 'text-delta', 'request-end', 'message', 'step']) expect(types).toContain(type)
+    for (const type of [
+        'before-ask',
+        'request-start',
+        'tool-call',
+        'tool-result',
+        'text-delta',
+        'request-end',
+        'message',
+        'step',
+    ])
+        expect(types).toContain(type)
     expect(events.filter(event => event.type === 'text-delta').map(event => event.text)).toEqual(['现在', '知道了'])
     const answer = events.find(event => event.type === 'answer')
     expect(answer.run).toBe(events[1].run)
@@ -159,11 +216,21 @@ test('发一条消息：agent-core 的事件原样到达，结束带上它原样
 
 test('回复到一半刷新：snapshot 带上正在跑的编号和 tail，重放 tail 就是写到一半的回复', async () => {
     let release = () => {}
-    hold = new Promise(resolve => { release = resolve })
-    await listen(events => events.some(event => event.type === 'text-delta'), () => fetch(`${base()}/api/send`, json('POST', { text: '慢慢说' })))
+    hold = new Promise(resolve => {
+        release = resolve
+    })
+    await listen(
+        events => events.some(event => event.type === 'text-delta'),
+        () => fetch(`${base()}/api/send`, json('POST', { text: '慢慢说' })),
+    )
     const [snapshot] = await listen(events => events.length > 0)
     expect(snapshot.run).not.toBeNull()
-    expect(snapshot.tail.filter((event: any) => event.type === 'text-delta').map((event: any) => event.text).join('')).toBe('一半')
+    expect(
+        snapshot.tail
+            .filter((event: any) => event.type === 'text-delta')
+            .map((event: any) => event.text)
+            .join(''),
+    ).toBe('一半')
     expect(snapshot.history.at(-1)).toMatchObject({ role: 'user' })
     // 带编号重连时，没有新事件前后端不回响应头，所以先连上再放行。
     const rest = listen(events => events.some(event => event.type === 'answer'), undefined, snapshot.id)
@@ -174,13 +241,18 @@ test('回复到一半刷新：snapshot 带上正在跑的编号和 tail，重放
 
 test('停止：agent-core 原样的错误（kind: aborted）作为 error 推给网页', async () => {
     let release = () => {}
-    hold = new Promise(resolve => { release = resolve })
+    hold = new Promise(resolve => {
+        release = resolve
+    })
     const events = await listen(
         events => events.some(event => event.type === 'error'),
         async () => {
             await fetch(`${base()}/api/send`, json('POST', { text: '停下' }))
             await Bun.sleep(50)
-            expect(await (await fetch(`${base()}/api/stop`, { method: 'POST' })).json()).toMatchObject({ stopped: true, wasRunning: true })
+            expect(await (await fetch(`${base()}/api/stop`, { method: 'POST' })).json()).toMatchObject({
+                stopped: true,
+                wasRunning: true,
+            })
         },
     )
     hold = null
@@ -211,7 +283,11 @@ test('网页路由：还没构建时说明原因，不能读到 dist 外面的�
 })
 
 test('获取模型列表：后端替网页去问供应商；没填地址被拒', async () => {
-    const ask = (apiKey: string) => fetch(`${base()}/api/settings/models`, json('POST', { baseURL: `http://127.0.0.1:${upstream.port}/v1`, apiKey, protocol: 'chat' }))
+    const ask = (apiKey: string) =>
+        fetch(
+            `${base()}/api/settings/models`,
+            json('POST', { baseURL: `http://127.0.0.1:${upstream.port}/v1`, apiKey, protocol: 'chat' }),
+        )
     expect(await (await ask('k')).json()).toEqual({ models: ['a-model', 'b-model'] })
     expect((await ask('wrong')).status).toBe(502)
     expect((await fetch(`${base()}/api/settings/models`, json('POST', { baseURL: '' }))).status).toBe(422)
@@ -224,7 +300,16 @@ test('保存设置：设置模组写回 config.json，推 settings:config，「�
         core: { system: '新提示词', loop: { idleRounds: 1 } },
         settings: {
             model: 'up/a-model',
-            providers: [{ template: 'openai', name: 'up', baseURL: 'http://up/v1', apiKey: 'k', protocol: 'chat', models: [{ template: 'model', id: 'a-model', context: 64000 }] }],
+            providers: [
+                {
+                    template: 'openai',
+                    name: 'up',
+                    baseURL: 'http://up/v1',
+                    apiKey: 'k',
+                    protocol: 'chat',
+                    models: [{ template: 'model', id: 'a-model', context: 64000 }],
+                },
+            ],
         },
     }
     const events = await listen(
@@ -233,22 +318,43 @@ test('保存设置：设置模组写回 config.json，推 settings:config，「�
     )
     expect(events.find(event => event.type === 'settings:config').config).toEqual(next)
     expect(JSON.parse(readFileSync(configPath, 'utf8'))).toEqual(next)
-    expect(app.agent!.config).toMatchObject({ system: '新提示词', model: 'a-model', baseURL: 'http://up/v1', apiKey: 'k', maxContextTokens: 64000, loop: { idleRounds: 1 } })
+    expect(app.agent!.config).toMatchObject({
+        system: '新提示词',
+        model: 'a-model',
+        baseURL: 'http://up/v1',
+        apiKey: 'k',
+        maxContextTokens: 64000,
+        loop: { idleRounds: 1 },
+    })
     expect(app.agent!.history.length).toBe(history)
 })
 
-test('前端构建：模组的前端和模组清单都打进网页，关掉的模组不进清单', async () => {
+test('前端构建：模组的前端和 settings.push 都打进网页，关掉的模组不进', async () => {
     const build = async (disabled: string[]) => {
         writeFileSync(configPath, JSON.stringify({ ...app.config, disabled }))
         const { build } = await import('vite')
         const outDir = join(home, `dist-${disabled.length}`)
-        await build({ ...await viteConfig(), logLevel: 'error', build: { outDir, emptyOutDir: true } })
+        await build({ ...(await viteConfig()), logLevel: 'error', build: { outDir, emptyOutDir: true } })
         const assets = join(outDir, 'assets')
-        return readdirSync(assets).filter(name => name.endsWith('.js')).map(name => readFileSync(join(assets, name), 'utf8')).join('\n')
+        return readdirSync(assets)
+            .filter(name => name.endsWith('.js'))
+            .map(name => readFileSync(join(assets, name), 'utf8'))
+            .join('\n')
     }
     const all = await build([])
-    for (const text of ['服务器时间', '/api/clock', '获取模型列表', '顶栏显示格式']) expect(all.includes(text)).toBe(true)
+    // 模组前端的字符串 + settings.push 填进去的模组名（加载器生成的 /@mods 脚本进了产物）。
+    for (const text of [
+        '服务器时间',
+        '/api/clock',
+        '获取模型列表',
+        '顶栏显示格式',
+        'name:"clock"',
+        'name:"settings"',
+    ]) {
+        expect(all.includes(text)).toBe(true)
+    }
     const withoutClock = await build(['clock'])
     expect(withoutClock.includes('顶栏显示格式')).toBe(false)
+    expect(withoutClock.includes('name:"clock"')).toBe(false)
     expect(withoutClock.includes('获取模型列表')).toBe(true)
 }, 60000)

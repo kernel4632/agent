@@ -28,10 +28,23 @@ export const core: Section<CoreConfig> = {
             type: 'select',
             label: '历史里的思考',
             default: 'strip',
-            options: [{ value: 'strip', label: '发送前摘掉' }, { value: 'send', label: '原样发回' }],
+            options: [
+                { value: 'strip', label: '发送前摘掉' },
+                { value: 'send', label: '原样发回' },
+            ],
         },
-        includeUsage: { type: 'boolean', label: '请求用量统计', default: true, hint: '不认 stream_options 的中转站关掉' },
-        requireUserEnd: { type: 'boolean', label: '对话必须以用户消息结尾', default: false, hint: '端点要求时打开，末尾自动补占位' },
+        includeUsage: {
+            type: 'boolean',
+            label: '请求用量统计',
+            default: true,
+            hint: '不认 stream_options 的中转站关掉',
+        },
+        requireUserEnd: {
+            type: 'boolean',
+            label: '对话必须以用户消息结尾',
+            default: false,
+            hint: '端点要求时打开，末尾自动补占位',
+        },
         media: {
             type: 'object',
             label: '发给模型的媒体',
@@ -77,7 +90,7 @@ export const core: Section<CoreConfig> = {
     },
 }
 
-export const server: Section<{ port: number, hostname: string, devPort: number }> = {
+export const server: Section<{ port: number; hostname: string; devPort: number }> = {
     label: '服务',
     fields: {
         port: { type: 'number', label: '端口', hint: '重启后生效；启动时 --port 优先' },

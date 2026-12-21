@@ -7,16 +7,27 @@
 ## 目录
 
 ```text
-backend/     后端：用 Elysia 把 agent-core 包成网页服务（单会话）
-frontend/    前端：Vue 聊天界面（单会话）
-mods/        模组，一个文件夹一个
-  clock/       示例：给模型加查时间工具，顶栏显示时间，带一个设置项
-  settings/    设置页：可视化修改 config.json，自带「供应商 / 模型」管理
-start.ts     启动器：加载模组，起服务，打开浏览器
+load/         加载器：全项目唯一知道模组存在的地方
+  run.ts        入口 + CLI：bun start / dev / backend / serve，解析 --port --hostname，起服务
+  mods.ts       mods() 扫描并排加载顺序，loadBackend() 依次 import 各模组的 backend.ts
+  web.ts        Vite 配置：/@mods 虚拟脚本 + viteConfig()
+backend/      后端：用 Elysia 把 agent-core 包成网页服务（单会话）
+  app.ts        app 对象 + agent-core 桥 + 事件缓存（编号 / 补发）+ snapshot + serve
+  api.ts        四个网页接口：/api/events（推送）、/api/send、/api/stop、其余路径给前端页面
+  config.ts     config.json 的路径、读、写
+frontend/     前端：Vue 聊天界面（单会话）
+  src/App.vue     聊天界面本体：顶栏、消息列表、输入框、右侧栏
+  src/app.ts      ui、settings、chat、config、replaceConfig
+  src/stream.ts   SSE 连接：断线重连、snapshot 整份替换、tail 重放
+  src/main.ts     挂载 + connect()
+mods/         模组，一个文件夹一个
+  bridge/       跨语言桥：起任何语言的子进程，JSON 行通信
+  clock/        示例：给模型加查时间工具，顶栏显示时间，带一个设置项
+  settings/     设置页：可视化修改 config.json，自带「供应商 / 模型」管理
 ```
 
 后端和前端**不知道模组存在**，里面没有一行为模组写的代码，就按最简单的方式写。
-全项目只有启动器 `start.ts` 知道模组。
+全项目只有加载器 `load/` 知道模组。
 
 ## 启动
 
@@ -87,8 +98,13 @@ mods/clock/
 ```ts
 import { app } from 'backend'
 
-app.tools.push({ name: 'now', description: '查时间', parameters: { type: 'object', properties: {} }, run: () => new Date().toString() })
-app.http.get('/api/clock', () => ({ now: Date.now() }))      // app.http 就是 Elysia 实例
+app.tools.push({
+    name: 'now',
+    description: '查时间',
+    parameters: { type: 'object', properties: {} },
+    run: () => new Date().toString(),
+})
+app.http.get('/api/clock', () => ({ now: Date.now() })) // app.http 就是 Elysia 实例
 
 // 换掉一个函数：先存下原来的，新函数里再调用它
 const onEvent = app.onEvent
@@ -100,8 +116,10 @@ app.onEvent = event => {
 
 `app` 上有：`config`（整份 config.json）、`agent`（agent-core 实例，还没有模型时是 `null`）、`tools`、`http`（Elysia）、
 `run`（正在跑的那次 send 的编号，没在跑是 `null`）、
+`stream`（推送缓存：编号、序号、tail、最近的推送、连着的网页）、
 `options()`（把配置变成交给 agent-core 的参数，模组包住它加自己的覆盖）、`apply()`（按 `options()` 创建或更新 agent）、
-`ask()`（就是 `agent.send`）、`onEvent()`（agent-core 的每个事件先经过它）、`push()`（推一条事件给网页）、`serve()`。
+`ask()`（就是 `agent.send`）、`onEvent()`（agent-core 的每个事件先经过它）、`push()`（推一条事件给网页）、
+`snapshot()`（第一次连上时给网页的完整状态）、`serve()`。
 
 模组推自己的事件用 `app.push({ type: '模组名:事件名', ... })`，名字带上模组名，一看就知道不是 agent-core 发的。
 
@@ -117,10 +135,10 @@ app.onEvent = event => {
 import { ui, chat, config } from 'frontend'
 import Clock from './Clock.vue'
 
-ui.header.push(Clock)     // 顶栏右侧
-ui.aside.push(Panel)      // 右侧栏（为空时不显示）
-chat.history              // agent-core 的 history；chat.draft 正在写出的回复；chat.run 正在跑的编号；chat.ready 有没有 agent
-config.clock?.format      // 整份 config.json
+ui.header.push(Clock) // 顶栏右侧
+ui.aside.push(Panel) // 右侧栏（为空时不显示）
+chat.history // agent-core 的 history；chat.draft 正在写出的回复；chat.run 正在跑的编号；chat.ready 有没有 agent
+config.clock?.format // 整份 config.json
 
 // 每条推送都经过 chat.receive，包住它处理自己的事件或拦截
 const receive = chat.receive
@@ -140,36 +158,42 @@ chat.receive = event => {
 export default {
     label: '时钟',
     fields: {
-        format: { type: 'select', label: '格式', default: 'HH:mm:ss', options: [{ value: 'HH:mm:ss' }, { value: 'HH:mm' }] },
+        format: {
+            type: 'select',
+            label: '格式',
+            default: 'HH:mm:ss',
+            options: [{ value: 'HH:mm:ss' }, { value: 'HH:mm' }],
+        },
     },
 }
 ```
 
-| 类型 | 界面 | 额外写法 |
-| --- | --- | --- |
-| `string` / `secret` / `text` | 一行文字 / 密码 / 多行文字 | `default` |
-| `number` / `boolean` | 数字 / 开关 | `min` `max` `step` |
-| `select` | 下拉框 | `options` 可以是数组，也可以是函数（拿整份草稿算选项） |
-| `object` | 一组字段 | `fields` |
-| `list` | 可重复添加的条目 | `templates`（几种模板）、`actions`（列表上方的按钮，里面写任意逻辑） |
-| `custom` | 自己写的 Vue 组件 | `component`，用 `v-model` 读写值 |
+| 类型                         | 界面                       | 额外写法                                                             |
+| ---------------------------- | -------------------------- | -------------------------------------------------------------------- |
+| `string` / `secret` / `text` | 一行文字 / 密码 / 多行文字 | `default`                                                            |
+| `number` / `boolean`         | 数字 / 开关                | `min` `max` `step`                                                   |
+| `select`                     | 下拉框                     | `options` 可以是数组，也可以是函数（拿整份草稿算选项）               |
+| `object`                     | 一组字段                   | `fields`                                                             |
+| `list`                       | 可重复添加的条目           | `templates`（几种模板）、`actions`（列表上方的按钮，里面写任意逻辑） |
+| `custom`                     | 自己写的 Vue 组件          | `component`，用 `v-model` 读写值                                     |
 
 留空的项不写进文件，用默认值。类型定义见 `mods/settings/schema.ts`，别的模组用 `import type { Section } from 'mod-settings/schema'` 引用。
 
 `Section<Shape>` 可以带类型参数：字段名必须是 `Shape` 里真有的。设置页里 agent-core 的那组设置就是 `Section<CoreConfig>`，agent-core 改了字段名，类型检查会报错。
 
-设置页按启动器给的模组清单（`import { mods } from 'virtual:mods'`）找每个模组的 `config.ts`，被关掉的模组不显示。
+加载器把每个模组的 `config.ts` 填进前端的 settings 数组（`import { settings } from 'frontend'`），设置页照着它画分组，被关掉的模组不在里面。
 
 ### 依赖和开关
 
 - 自己的库写在模组的 `package.json` 里，根目录 `bun install` 一起装好。
-- 依赖别的模组：`mod.json` 写 `"requires": ["别的模组"]`，启动器先加载它。缺了或循环依赖会直接报错。
+- import 别的模组：在 `package.json` 里写依赖，管 import 解析。比如 clock 模组写了 `"mod-settings": "workspace:*"`，才能 `import type { Section } from 'mod-settings/schema'`；要用 bridge 就写 `"mod-bridge": "workspace:*"`。
+- 加载顺序：`mod.json` 写 `"requires": ["别的模组"]`，加载器先加载被依赖的模组。这只管顺序，不管 import 解析，两件事都要写。缺了或循环依赖会直接报错。
 - 关掉模组：`config.json` 写 `"disabled": ["模组名"]`，重启后生效。
 
 ### 两个模组换了同一个函数
 
 后加载的套在外层：`后加载的 → 先加载的 → 原来的`。只要每层都调用前一个函数，所有模组都生效。
-如果有一层忘了调用，里面那层会悄悄失效。启动器会打印谁换了什么，出现「前面已有」时要检查：
+如果有一层忘了调用，里面那层会悄悄失效。加载器会打印谁换了什么，出现「前面已有」时要检查：
 
 ```text
 [mods] clock    换了 app.onEvent
@@ -178,24 +202,62 @@ export default {
 
 ### 生效方式
 
-| 改了什么 | 怎么生效 |
-| --- | --- |
-| 模组的 `.vue` 组件 | `bun run dev` 下立刻热更新，页面不刷新 |
-| 模组的 `frontend/index.ts` | 自动刷新整页 |
-| 后端或模组的 `backend.ts` | 后端自动重启，网页自己重连 |
-| 开关模组 | 重启后生效，运行中不能撤销 |
+| 改了什么                   | 怎么生效                               |
+| -------------------------- | -------------------------------------- |
+| 模组的 `.vue` 组件         | `bun run dev` 下立刻热更新，页面不刷新 |
+| 模组的 `frontend/index.ts` | 自动刷新整页                           |
+| 后端或模组的 `backend.ts`  | 后端自动重启，网页自己重连             |
+| 开关模组                   | 重启后生效，运行中不能撤销             |
 
-### 别的语言
+### 别的语言：bridge 桥
 
-前端只能是 JS / TS。后端模组的 `backend.ts` 可以起一个别的语言写的程序，自己和它通信，再把结果包成工具或接口放进 `app`。
+前端只能是 JS / TS；改 app / ui / chat 的胶水也只能用 TS。重活（算法、训练、爬数据……）可以用任何语言写，
+用 bridge 模组（`mods/bridge`）起子进程跑，两边只认 JSON 行：
+
+```ts
+import { spawn } from 'mod-bridge'
+
+const { call, kill } = spawn(['python', 'main.py'], import.meta.dir) // 起子进程，cwd 是传的目录
+const weather = await call('forecast', { city: '杭州' }) // 调子进程里的函数，拿返回值
+```
+
+`kill()` 是不要这个子进程了；宿主进程退出时子进程也会自动被带上，不会留孤儿。
+
+一个 Python 模组长这样：
+
+```text
+mods/weather/
+  mod.json             { "requires": ["bridge"] }   加载顺序：bridge 先加载
+  package.json         "mod-bridge": "workspace:*"   import 解析：不写就 import 不到
+  backend.ts           三行胶水：起子进程、把结果包成工具
+  main.py              重活，任何语言都行
+```
+
+`backend.ts`：
+
+```ts
+import { app } from 'backend'
+import { spawn } from 'mod-bridge'
+
+const { call, kill } = spawn(['python', 'main.py'], import.meta.dir)
+app.tools.push({
+    name: 'forecast',
+    description: '查天气',
+    parameters: { type: 'object', properties: { city: { type: 'string' } } },
+    run: args => call('forecast', args),
+})
+```
+
+`main.py` 做的事：从 stdin 每行读一个 JSON `{ id, name, args }`，算完往 stdout 写一行：
+成功 `{ id, value }`（value 是返回值），失败 `{ id, error }`。桥只认 JSON 行，子进程用什么语言都一样。
 
 ## 接口和连接
 
-| 接口 | 作用 |
-| --- | --- |
+| 接口              | 作用                                                               |
+| ----------------- | ------------------------------------------------------------------ |
 | `GET /api/events` | 推送（SSE）。每条带编号；第一次连上先发一条 `snapshot`，之后发增量 |
-| `POST /api/send` | `{ text }` 调用 `agent.send`，马上返回 `{ run }`；结果从推送里来 |
-| `POST /api/stop` | 调用 `agent.stop()`，原样返回它的结果 |
+| `POST /api/send`  | `{ text }` 调用 `agent.send`，马上返回 `{ run }`；结果从推送里来   |
+| `POST /api/stop`  | 调用 `agent.stop()`，原样返回它的结果                              |
 
 网页只收一条推送。**第一次打开**收一条 snapshot 整份替换，之后只收增量。每条推送都有编号，网页记下最后一个。
 
@@ -206,14 +268,14 @@ export default {
 
 推送的内容：
 
-| 事件 | 谁发的 | 内容 |
-| --- | --- | --- |
-| agent-core 的全部事件 | agent-core | 原样转发（`text-delta`、`message`、`tool-call`、`request-error`……） |
-| `send` | 基座 | `{ run, text }`：调用了 `agent.send` |
-| `answer` | 基座 | `{ run, answer }`：`agent.send` 返回了，`answer` 是 agent-core 原样的返回值 |
-| `error` | 基座 | `{ run, error }`：`agent.send` 抛错了，`error` 是 agent-core 原样的错误（用户停止时 `kind` 是 `aborted`） |
-| `ready` | 基座 | 有了模型，agent 创建好了 |
-| `模组名:事件名` | 模组 | 模组自己定，比如设置模组的 `settings:config` |
+| 事件                  | 谁发的     | 内容                                                                                                      |
+| --------------------- | ---------- | --------------------------------------------------------------------------------------------------------- |
+| agent-core 的全部事件 | agent-core | 原样转发（`text-delta`、`message`、`tool-call`、`request-error`……）                                       |
+| `send`                | 基座       | `{ run, text }`：调用了 `agent.send`                                                                      |
+| `answer`              | 基座       | `{ run, answer }`：`agent.send` 返回了，`answer` 是 agent-core 原样的返回值                               |
+| `error`               | 基座       | `{ run, error }`：`agent.send` 抛错了，`error` 是 agent-core 原样的错误（用户停止时 `kind` 是 `aborted`） |
+| `ready`               | 基座       | 有了模型，agent 创建好了                                                                                  |
+| `模组名:事件名`       | 模组       | 模组自己定，比如设置模组的 `settings:config`                                                              |
 
 agent-core 一个实例一次只跑一件事，新的 `send` 会先停掉上一次，所以 `send` / `answer` / `error` 都带编号 `run`，网页按编号认结束。
 

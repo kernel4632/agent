@@ -6,20 +6,22 @@ import { computed } from 'vue'
 import type { Field as FieldType, Fields, Values } from '../schema'
 import Field from './Field.vue'
 
-const props = defineProps<{ fields: Fields, values: Values, root: Values }>()
-const entries = computed(() => Object.entries(props.fields).filter((entry): entry is [string, FieldType] => entry[1] !== undefined))
+const props = defineProps<{ fields: Fields; values: Values; root: Values }>()
+const entries = computed(() =>
+    Object.entries(props.fields).filter((entry): entry is [string, FieldType] => entry[1] !== undefined),
+)
 </script>
 
 <template>
-  <div class="fields">
-    <Field v-for="[name, field] in entries" :key="name" :name="name" :field="field" :values="values" :root="root" />
-  </div>
+    <div class="fields">
+        <Field v-for="[name, field] in entries" :key="name" :name="name" :field="field" :values="values" :root="root" />
+    </div>
 </template>
 
 <style scoped>
 .fields {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
 }
 </style>
