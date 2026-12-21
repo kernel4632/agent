@@ -33,7 +33,7 @@ export const slash = (path: string) => path.replaceAll('\\', '/') // Windows 反
 
 // 读 mods/ 下开着的模组，按 requires 排出加载顺序：被依赖的先加载。缺依赖或循环依赖直接报错。
 export function mods(): Mod[] {
-    const disabled = new Set<string>(read().disabled) // config.json 里关掉的模组
+    const disabled = new Set<string>(read().disabled ?? []) // config.json 里关掉的模组
     const found = new Map<string, Mod>()
     for (const name of existsSync(modsDir) ? readdirSync(modsDir).sort() : []) {
         const dir = join(modsDir, name)

@@ -23,11 +23,10 @@ frontend/     前端：Vue 聊天界面（单会话），网页和终端 TUI 共
   src/main.ts     挂载 + connect()
 cli/          终端客户端：一次性 CLI 和全屏 TUI，和 frontend 平级，复用同一份 chat 状态
   run.ts        runOnce()：发一条消息、流式打印答案、退出
-  tui/          vue-tui 全屏聊天界面（顶栏 / 消息 ScrollBox / 输入框 / 状态行），鼠标滚轮滚动
-    main.ts       createApp().mount({ mode: 'fullscreen' }) + connect()
-    App.vue       界面本体，状态全部来自 frontend 的 chat
-    mouse.ts      SGR 鼠标序列解析 + 开关（vue-tui 把鼠标撤出了核心，这块自己写）
-    base.ts       要连的后端地址（启动器经 AGENT_BASE 传入）
+  demo-tui.ts   演示启动器：带一个假模型起后端，再拉起 TUI
+  tui/          vue-termui 全屏聊天界面（顶栏 / 消息区 / 输入行 / 状态行），模组可经 tui 槽位改它
+    build.ts    buildTui() 打成单文件；devTui() Vite 开发服务器 + 终端内热更新
+    src/        main.ts 入口、App.vue 界面本体、slots.ts 的 tui 槽位、base.ts 后端地址
 mods/         模组，一个文件夹一个
   bridge/       跨语言桥：起任何语言的子进程，JSON 行通信
   clock/        示例：给模型加查时间工具，顶栏显示时间，带一个设置项
@@ -47,7 +46,8 @@ bun start                            # 像 opencode web：构建网页 → 加�
 bun start serve                      # 像 opencode serve：同上，但不打开浏览器，部署到服务器用
 bun start serve --port 8080          # 指定端口；--hostname 127.0.0.1 指定监听地址。只管这次启动，不写进配置
 bun start run "问题"                 # 一次性：问一句、流式打印答案、退出（问题也可以从管道输进来：echo 问题 | bun start run）
-bun start tui                        # 终端里的全屏聊天界面（vue-tui），像 opencode 的 TUI
+bun start tui                        # 终端里的全屏聊天界面（vue-termui），像 opencode 的 TUI
+bun start tui-dev                    # 同 tui，但走 Vite 开发服务器：改 TUI 的 SFC 界面立刻热更新
 bun run dev                          # 开发：网页热更新，后端改了自动重启
 bun test                             # 不联网的端到端测试
 ```

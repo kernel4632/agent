@@ -10,11 +10,18 @@ config.json 的形状：
     其余每块   名字是模组文件夹名，里面写什么由模组定
 */
 
+import type { Config as CoreConfig } from '@kernel4632/agent-core'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 
-export type Config = Record<string, any>
+// config.json 的形状：已知三块锁住类型，其余块归各模组（名字是模组文件夹名，形状由模组自己定）。
+export interface Config {
+    core?: Partial<CoreConfig> // 原样交给 agent-core；空的项用 agent-core 自己的默认值，model 没填 = 还没创建 agent
+    server: { port: number; hostname?: string; devPort: number } // hostname 没填时 Elysia 用默认（0.0.0.0）
+    disabled?: string[] // 关掉的模组名
+    [block: string]: any
+}
 
 export const path = process.env.AGENT_CONFIG ?? join(homedir(), '.agent', 'config.json')
 

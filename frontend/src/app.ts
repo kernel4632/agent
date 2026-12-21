@@ -18,6 +18,7 @@
 */
 
 import { reactive, shallowReactive, type Component } from 'vue'
+import type { Config } from 'backend/config'
 
 export interface Message {
     id?: string
@@ -50,7 +51,8 @@ export const ui = {
 // 设置页的分组：每项是 { name, section }，section 的形状由填它的模组自己定。
 export const settings = shallowReactive<{ name: string; section: any }[]>([])
 
-export const config = reactive<Record<string, any>>({})
+// 第一次 snapshot 到来前是空的，所以用空对象占位；之后由 replaceConfig 整份换掉。
+export const config = reactive({} as Config)
 
 export const chat = reactive({
     history: [] as Message[],
@@ -92,7 +94,7 @@ export const chat = reactive({
 })
 
 // 整份换掉 config：先清空再赋值，保持响应式对象本身不变。
-export function replaceConfig(next: Record<string, any>) {
+export function replaceConfig(next: Config) {
     for (const key of Object.keys(config)) delete config[key]
     Object.assign(config, next)
 }

@@ -6,6 +6,7 @@ model / compact / output / provider 这几项是函数或对象，不在表单�
 */
 
 import type { CoreConfig } from 'backend'
+import type { Config } from 'backend/config'
 import type { Section } from './schema'
 
 const protocols = [
@@ -94,7 +95,7 @@ export const core: Section<CoreConfig> = {
     },
 }
 
-export const server: Section<{ port: number; hostname: string; devPort: number }> = {
+export const server: Section<Config['server']> = {
     label: '服务',
     fields: {
         port: { type: 'number', label: '端口', hint: '重启后生效；启动时 --port 优先' },

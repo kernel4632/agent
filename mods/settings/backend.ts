@@ -6,13 +6,13 @@
 */
 
 import { app } from 'backend'
-import { write } from 'backend/config'
+import { write, type Config } from 'backend/config'
 import { t } from 'elysia'
 
 type Values = Record<string, any>
 
 // config.settings.model 形如「供应商名/模型 ID」；找到就返回要覆盖的连接设置，找不到返回空对象。
-function selected(config: Values) {
+function selected(config: Config) {
     const settings: Values = config.settings ?? {}
     const [name, id] = String(settings.model ?? '').split(/\/(.*)/)
     const provider = (settings.providers ?? []).find((item: Values) => item.name === name)
@@ -41,7 +41,17 @@ app.http.put(
         app.push({ type: 'settings:config', config: body })
         return { ok: true }
     },
-    { body: t.Record(t.String(), t.Any()) },
+    {
+        // 整份 config.json：已知三块锁住类型（缺 server 直接 422），其余块归各模组，形状不限。
+        body: t.Object(
+            {
+                core: t.Optional(t.Record(t.String(), t.Any())),
+                server: t.Object({ port: t.Number(), hostname: t.Optional(t.String()), devPort: t.Number() }),
+                disabled: t.Optional(t.Array(t.String())),
+            },
+            { additionalProperties: true },
+        ),
+    },
 )
 
 app.http.post(

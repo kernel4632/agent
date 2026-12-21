@@ -7,6 +7,7 @@
     bun load/run.ts dev          dev：网页热更新（Vite），后端改了自动重启
     bun load/run.ts run "问题"   run：一次性——问一句、流式打印答案、退出（问题也可以从管道输进来）
     bun load/run.ts tui          tui：终端里的全屏聊天界面（vue-termui，见 cli/tui/）
+    bun load/run.ts tui-dev      tui-dev：同 tui，但走 Vite 开发服务器——改 SFC 界面立刻热更新，不用重新构建
     --port 8080                  端口，只管这次启动，不写进配置
     --hostname 127.0.0.1         监听地址，只管这次启动；默认 0.0.0.0，谁都能连
 
@@ -29,14 +30,15 @@ import { buildTui } from '../cli/tui/build.ts'
 export { buildTui }
 
 // 把服务起起来：import 后端的 app → 加载模组（让它们先改 app）→ 挂路由、开始监听。
-async function start(port: number, hostname: string) {
+// hostname 可缺省（配置里没填），Elysia 用默认监听地址。
+async function start(port: number, hostname: string | undefined) {
     const { app } = await import('../backend/app.ts')
     await loadBackend(app)
     app.serve(port, hostname)
 }
 
 // run / tui 的智能判断：端口上有服务在听就直接连（和网页同一个会话）；没有就在本进程把后端带起来。返回要连的地址。
-async function ensureBackend(port: number, hostname: string) {
+async function ensureBackend(port: number, hostname: string | undefined) {
     const base = `http://127.0.0.1:${port}`
     const alive = await fetch(base, { signal: AbortSignal.timeout(500) }).then(
         () => true,
@@ -99,6 +101,11 @@ if (import.meta.main) {
             env: { ...process.env, AGENT_BASE: base },
         })
         await child.exited
+    } else if (mode === 'tui-dev') {
+        // dev：Vite 开发服务器在进程内拉起 TUI（热更新），后端照常智能判断。
+        const base = await ensureBackend(port, hostname)
+        const { devTui } = await import('../cli/tui/build.ts')
+        await devTui(base)
     } else {
         const { build } = await import('vite')
         await build(await viteConfig()) // web / serve：先构建网页到 frontend/dist
