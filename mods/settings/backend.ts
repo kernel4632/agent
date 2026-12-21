@@ -23,8 +23,9 @@ function selected(config: Values) {
         apiKey: provider.apiKey,
         protocol: provider.protocol,
         model: model.id,
-        textTools: model.textTools,
         ...(model.context ? { maxContextTokens: model.context } : {}),
+        // agent-core 1.15 把 textTools 挪进了 request；选中模型时覆盖它，保留 core 里 request 的其余设置。
+        request: { ...(config.core?.request ?? {}), textTools: model.textTools },
     }
 }
 

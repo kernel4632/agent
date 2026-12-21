@@ -8,6 +8,6 @@
         "./sse": "./src/sse.ts"
     },
     "dependencies": {
-        "vue": "^3.5.0"
+        "vue": "^3.5.48"
     }
 }

@@ -22,29 +22,6 @@ export const core: Section<CoreConfig> = {
         apiKey: { type: 'secret', label: '密钥', hint: '同上' },
         protocol: { type: 'select', label: '协议', default: 'chat', options: protocols, hint: '同上' },
         system: { type: 'text', label: '系统提示词' },
-        stream: { type: 'boolean', label: '流式输出', default: true },
-        textTools: { type: 'boolean', label: '用文字模拟工具调用', default: false, hint: '给不支持原生工具的模型' },
-        reasoning: {
-            type: 'select',
-            label: '历史里的思考',
-            default: 'strip',
-            options: [
-                { value: 'strip', label: '发送前摘掉' },
-                { value: 'send', label: '原样发回' },
-            ],
-        },
-        includeUsage: {
-            type: 'boolean',
-            label: '请求用量统计',
-            default: true,
-            hint: '不认 stream_options 的中转站关掉',
-        },
-        requireUserEnd: {
-            type: 'boolean',
-            label: '对话必须以用户消息结尾',
-            default: false,
-            hint: '端点要求时打开，末尾自动补占位',
-        },
         media: {
             type: 'object',
             label: '发给模型的媒体',
@@ -55,17 +32,44 @@ export const core: Section<CoreConfig> = {
                 file: { type: 'boolean', label: '文件', default: false },
             },
         },
-        maxTokens: { type: 'number', label: '单次最大输出 token' },
-        maxToolOutput: { type: 'number', label: '单个工具结果最多字符', hint: '留空不截断' },
-        maxContextTokens: { type: 'number', label: '上下文预算 token', default: 128000 },
-        compactThreshold: { type: 'number', label: '自动压缩阈值', default: 0.8, min: 0, max: 1, step: 0.05 },
-        context: {
+        request: {
             type: 'object',
-            label: '压缩后保留',
+            label: '请求',
             fields: {
-                head: { type: 'number', label: '开场用户回合', default: 0 },
-                beforeSummary: { type: 'number', label: '总结前用户回合', default: 10 },
-                budget: { type: 'number', label: '保留部分占预算', default: 0.3, step: 0.05 },
+                stream: { type: 'boolean', label: '流式输出', default: true },
+                maxTokens: { type: 'number', label: '单次最大输出 token' },
+                includeUsage: {
+                    type: 'boolean',
+                    label: '请求用量统计',
+                    default: true,
+                    hint: '不认 stream_options 的中转站关掉',
+                },
+                reasoning: {
+                    type: 'select',
+                    label: '历史里的思考',
+                    default: 'strip',
+                    options: [
+                        { value: 'strip', label: '发送前摘掉' },
+                        { value: 'send', label: '原样发回' },
+                    ],
+                },
+                textTools: {
+                    type: 'boolean',
+                    label: '用文字模拟工具调用',
+                    default: false,
+                    hint: '给不支持原生工具的模型',
+                },
+            },
+        },
+        maxToolOutput: { type: 'number', label: '单个工具结果最多字符', hint: '留空不截断' },
+        parallelTools: { type: 'boolean', label: '并行调用工具', default: false },
+        maxContextTokens: { type: 'number', label: '上下文预算 token', default: 128000 },
+        compact: {
+            type: 'object',
+            label: '压缩',
+            fields: {
+                threshold: { type: 'number', label: '自动压缩阈值', default: 0.8, min: 0, max: 1, step: 0.05 },
+                front: { type: 'number', label: '压缩后保留的开场回合', default: 0 },
             },
         },
         loop: {
@@ -76,7 +80,6 @@ export const core: Section<CoreConfig> = {
                 idleReminder: { type: 'text', label: '结束前的提醒' },
             },
         },
-        requestTimeout: { type: 'number', label: '单次请求超时（毫秒）', hint: '留空不限' },
         retry: {
             type: 'object',
             label: '重试',
@@ -85,6 +88,7 @@ export const core: Section<CoreConfig> = {
                 maxElapsed: { type: 'number', label: '重试总时长上限（毫秒）', hint: '留空不限' },
                 baseDelay: { type: 'number', label: '退避基数（毫秒）', default: 5000 },
                 maxDelay: { type: 'number', label: '单次退避上限（毫秒）', default: 600000 },
+                timeout: { type: 'number', label: '单次请求超时（毫秒）', hint: '留空不限' },
             },
         },
     },

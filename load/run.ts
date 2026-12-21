@@ -6,7 +6,7 @@
     bun load/run.ts backend      backend：只起后端，不构建网页（dev 内部用）
     bun load/run.ts dev          dev：网页热更新（Vite），后端改了自动重启
     bun load/run.ts run "问题"   run：一次性——问一句、流式打印答案、退出（问题也可以从管道输进来）
-    bun load/run.ts tui          tui：终端里的全屏聊天界面（vue-tui，见 cli/tui/）
+    bun load/run.ts tui          tui：终端里的全屏聊天界面（vue-termui，见 cli/tui/）
     --port 8080                  端口，只管这次启动，不写进配置
     --hostname 127.0.0.1         监听地址，只管这次启动；默认 0.0.0.0，谁都能连
 
@@ -24,6 +24,9 @@ import open from 'open'
 import { read } from '../backend/config'
 import { loadBackend, root } from './mods'
 import { viteConfig } from './web'
+import { buildTui } from '../cli/tui/build.ts'
+
+export { buildTui }
 
 // 把服务起起来：import 后端的 app → 加载模组（让它们先改 app）→ 挂路由、开始监听。
 async function start(port: number, hostname: string) {
@@ -44,35 +47,6 @@ async function ensureBackend(port: number, hostname: string) {
     await loadBackend(app)
     await app.serve(port, hostname)
     return base
-}
-
-// 把 TUI 构建成单文件 node ESM（SFC 在构建期编译成客户端 render 函数，vue-tui 的自定义渲染器要的正是这个），
-// 和 web 模式先构建网页是一个对称。只有 cli/tui 自己的源码进产物，其余依赖全部 external，运行时由 Bun 从 node_modules 解析。
-export async function buildTui() {
-    const vue = (await import('@vitejs/plugin-vue')).default
-    const { build } = await import('vite')
-    await build({
-        root: join(root, 'cli', 'tui'),
-        plugins: [vue()],
-        logLevel: 'warn',
-        // 浏览器构建默认把 process.env 换成 {}，AGENT_BASE 就读不到了；define 回 process.env 本身，Bun 里有真的。
-        define: { 'process.env': 'process.env' },
-        build: {
-            outDir: 'dist',
-            emptyOutDir: true,
-            rollupOptions: {
-                input: join(root, 'cli', 'tui', 'main.ts'),
-                output: { entryFileNames: 'main.js' },
-                // 点开头的相对导入、带文件扩展名的（入口 main.ts、解析后的源码路径）、带 cli/tui 的进产物，
-                // 其余裸包名（vue、@vue-tui/runtime、frontend、backend/config）一律 external。
-                external: id =>
-                    !id.startsWith('.') &&
-                    !/\.[a-z]+$/i.test(id) &&
-                    !id.includes('cli/tui') &&
-                    !id.includes('cli\\tui'),
-            },
-        },
-    })
 }
 
 // 读全部 stdin（给 run 管道问题用）；终端里跑没有管道内容。

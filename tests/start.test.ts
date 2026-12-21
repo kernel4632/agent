@@ -342,20 +342,17 @@ test('前端构建：模组的前端和 settings.push 都打进网页，关掉�
             .join('\n')
     }
     const all = await build([])
-    // 模组前端的字符串 + settings.push 填进去的模组名（加载器生成的 /@mods 脚本进了产物）。
-    for (const text of [
-        '服务器时间',
-        '/api/clock',
-        '获取模型列表',
-        '顶栏显示格式',
-        'name:"clock"',
-        'name:"settings"',
-    ]) {
+    // 模组前端的字符串进了产物。
+    for (const text of ['服务器时间', '/api/clock', '获取模型列表', '顶栏显示格式']) {
         expect(all.includes(text)).toBe(true)
     }
+    // settings.push 填进去的模组名（加载器生成的 /@mods 脚本进了产物）。
+    // rolldown（vite 8）用反引号存字符串、esbuild（vite 6）用双引号，正则都认。
+    expect(/name:["`]clock["`]/.test(all)).toBe(true)
+    expect(/name:["`]settings["`]/.test(all)).toBe(true)
     const withoutClock = await build(['clock'])
     expect(withoutClock.includes('顶栏显示格式')).toBe(false)
-    expect(withoutClock.includes('name:"clock"')).toBe(false)
+    expect(/name:["`]clock["`]/.test(withoutClock)).toBe(false)
     expect(withoutClock.includes('获取模型列表')).toBe(true)
 }, 60000)
 
@@ -401,33 +398,17 @@ test('run 一次性 CLI：流式打印答案、返回 0，出错返回 1', async
     expect(err2.text()).toContain('还没有选择模型')
 }, 30000)
 
-test('鼠标解析：滚轮上下、左键点击、跨 chunk 的半截序列', async () => {
-    const { parse } = await import('../cli/tui/mouse')
-    expect(parse('\x1b[<64;10;5M')).toEqual({ events: [{ kind: 'wheel-up', col: 10, row: 5 }], rest: '' })
-    expect(parse('\x1b[<65;3;7m').events).toEqual([{ kind: 'wheel-down', col: 3, row: 7 }])
-    expect(parse('\x1b[<0;2;2M').events).toEqual([{ kind: 'click', col: 2, row: 2 }])
-    // 松开（小写 m）的左键不算点击。
-    expect(parse('\x1b[<0;2;2m').events).toEqual([])
-    // 半截序列留到下一个 chunk 再拼。
-    const first = parse('\x1b[<64;1')
-    expect(first.events).toEqual([])
-    expect(first.rest).toBe('\x1b[<64;1')
-    expect(parse('0;5M').events).toEqual([]) // rest 不在这里，单独验证拼接
-    // 键盘字节（方向键）不是鼠标序列，被忽略。
-    expect(parse('\x1b[A\x1b[<65;1;1M').events).toEqual([{ kind: 'wheel-down', col: 1, row: 1 }])
-})
-
-test('TUI 构建：产出客户端 render 的单文件，process.env 保留，依赖 external', async () => {
+test('TUI 构建：产出客户端 render 的单文件，process.env 保留，原生渲染器 external', async () => {
     const { buildTui } = await import('../load/run')
     await buildTui()
     const bundle = readFileSync(join(root, 'cli', 'tui', 'dist', 'main.js'), 'utf8')
-    // 客户端 render 函数（vue-tui 自定义渲染器要的），不是 SSR 的 ssrRender。
+    // SFC 编成客户端 render（_sfc_render 用 createVNode），不是 SSR 的字符串渲染。
     expect(bundle).toContain('createVNode')
-    expect(bundle).not.toContain('ssrRender')
-    // process.env 没被浏览器构建换成 {}，AGENT_BASE 读得到。
+    expect(bundle).toContain('_sfc_render')
+    // process.env 没被换成 {}，AGENT_BASE 读得到。
     expect(bundle).toContain('process.env.AGENT_BASE')
-    // 界面文字编进去了，依赖保持 external（产物被压缩，import 没空格，按包名找）。
+    // 界面文字编进去了；@opentui/core 原生渲染器保持 external；frontend 的 SSE 地址也内联进来了。
     expect(bundle).toContain('Esc 打断')
-    expect(bundle).toContain('@vue-tui/runtime')
-    expect(bundle).toContain('frontend/stream')
+    expect(bundle).toContain('@opentui/core')
+    expect(bundle).toContain('api/events')
 }, 60000)

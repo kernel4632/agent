@@ -14,17 +14,17 @@
         "start": "bun load/run.ts",
         "dev": "bun load/run.ts dev",
         "test": "bun test",
-        "check": "vue-tsc --noEmit",
+        "check": "vue-tsc --noEmit && vue-tsc --noEmit -p cli/tui/tsconfig.json",
         "format": "prettier --write ."
     },
     "devDependencies": {
-        "@types/bun": "^1.3.0",
-        "@vitejs/plugin-vue": "^5.2.0",
-        "ai": "^7.0.169",
+        "@types/bun": "^1.5.0",
+        "@vitejs/plugin-vue": "^6.1.2",
+        "ai": "^7.1.16",
         "open": "^11.0.4",
         "prettier": "^3.10.3",
-        "typescript": "^5.6.0",
-        "vite": "^6.0.0",
-        "vue-tsc": "^2.2.0"
+        "typescript": "^6.0.3",
+        "vite": "^8.4.5",
+        "vue-tsc": "^3.4.4"
     }
 }

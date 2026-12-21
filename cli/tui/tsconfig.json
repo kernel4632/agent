@@ -1,0 +1,16 @@
+{
+    "extends": "../../tsconfig.json",
+    "compilerOptions": {
+        "paths": {
+            "vue": ["../node_modules/vue-termui"],
+            "vue/*": ["../node_modules/vue-termui/*"]
+        }
+    },
+    "include": [
+        ".",
+        "../../frontend/src/app.ts",
+        "../../frontend/src/stream.ts",
+        "../../frontend/src/sse.ts",
+        "../../backend/config.ts"
+    ]
+}

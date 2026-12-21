@@ -7,8 +7,8 @@
     },
     "dependencies": {
         "backend": "workspace:*",
-        "elysia": "^1.4.32",
+        "elysia": "^1.4.34",
         "frontend": "workspace:*",
-        "vue": "^3.5.0"
+        "vue": "^3.5.48"
     }
 }
