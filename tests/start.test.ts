@@ -144,7 +144,7 @@ afterAll(() => {
 })
 
 test('加载器找到全部模组，模组改了后端', () => {
-    expect(mods().map(mod => mod.name)).toEqual(['bridge', 'clock', 'settings'])
+    expect(mods().map(mod => mod.name)).toEqual(['bridge', 'clock', 'markdown', 'settings', 'usage'])
     expect(app.tools.map(tool => tool.name)).toEqual(['now'])
 })
 
