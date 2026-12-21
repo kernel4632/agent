@@ -85,6 +85,9 @@ const upstream = Bun.serve({
 const { app } = await import('../backend/app.ts')
 const { loadBackend, mods, root } = await import('../load/mods.ts')
 const { viteConfig } = await import('../load/web.ts')
+// 真正生效的配置文件路径：backend/config.ts 只在首次 import 时读一次 AGENT_CONFIG。
+// 单独跑本文件时就是上面的 configPath；和 approve.test.ts 一起跑时它先 import，路径被它定下。
+const { path: activeConfig } = await import('../backend/config')
 const base = () => `http://127.0.0.1:${app.http.server!.port}`
 const json = (method: string, body: unknown) => ({
     method,
@@ -144,7 +147,17 @@ afterAll(() => {
 })
 
 test('加载器找到全部模组，模组改了后端', () => {
-    expect(mods().map(mod => mod.name)).toEqual(['bridge', 'clock', 'markdown', 'settings', 'usage'])
+    // config 路径由最先 import 后端的测试文件定下（合并跑时是 approve.test.ts 的临时 config，disabled 为空），
+    // 所以这里看到的是全部模组，包括 sessions（它的 backend 也可能已被 loadBackend 或它自己的测试文件加载）。
+    expect(mods().map(mod => mod.name)).toEqual([
+        'approve',
+        'bridge',
+        'clock',
+        'markdown',
+        'sessions',
+        'settings',
+        'usage',
+    ])
     expect(app.tools.map(tool => tool.name)).toEqual(['now'])
 })
 
@@ -187,17 +200,25 @@ test('模组新加的接口能访问', async () => {
     expect(Math.abs(now - Date.now())).toBeLessThan(5000)
 })
 
-test('发一条消息：agent-core 的事件原样到达，结束带上它原样的返回值', async () => {
-    const events = await listen(
-        events => events.some(event => event.type === 'answer'),
+test('发一条消息：agent-core 的事件原样到达，工具经审批后跑，结束带上它原样的返回值', async () => {
+    // now 工具调用被 approve 模组拦下等审批：先等到 approve:request，再允许，再等结束。
+    const first = await listen(
+        events => events.some(event => event.type === 'approve:request'),
         async () => expect((await fetch(`${base()}/api/send`, json('POST', { text: '几点了' }))).status).toBe(202),
     )
+    const request = first.find(event => event.type === 'approve:request')
+    // 带编号重连时，后端攒到第一条新事件才回响应头：先把 listen 挂上，再放行审批。
+    const rest = listen(events => events.some(event => event.type === 'answer'), undefined, first.at(-1).id)
+    await fetch(`${base()}/api/approve`, json('POST', { toolCallId: request.toolCallId, allow: true }))
+    const events = [...first, ...(await rest)]
     const types = events.map(event => event.type)
     expect(types[1]).toBe('send')
     for (const type of [
         'before-ask',
         'request-start',
         'tool-call',
+        'approve:request',
+        'tool-run',
         'tool-result',
         'text-delta',
         'request-end',
@@ -319,7 +340,7 @@ test('保存设置：设置模组写回 config.json，推 settings:config，「�
         () => fetch(`${base()}/api/settings`, json('PUT', next)),
     )
     expect(events.find(event => event.type === 'settings:config').config).toEqual(next)
-    expect(JSON.parse(readFileSync(configPath, 'utf8'))).toEqual(next)
+    expect(JSON.parse(readFileSync(activeConfig, 'utf8'))).toEqual(next)
     expect(app.agent!.config).toMatchObject({
         system: '新提示词',
         model: 'a-model',
@@ -333,7 +354,7 @@ test('保存设置：设置模组写回 config.json，推 settings:config，「�
 
 test('前端构建：模组的前端和 settings.push 都打进网页，关掉的模组不进', async () => {
     const build = async (disabled: string[]) => {
-        writeFileSync(configPath, JSON.stringify({ ...app.config, disabled }))
+        writeFileSync(activeConfig, JSON.stringify({ ...app.config, disabled }))
         const { build } = await import('vite')
         const outDir = join(home, `dist-${disabled.length}`)
         await build({ ...(await viteConfig()), logLevel: 'error', build: { outDir, emptyOutDir: true } })
