@@ -50,7 +50,11 @@ export async function viteConfig() {
     const vue = (await import('@vitejs/plugin-vue')).default
     return {
         root: join(root, 'frontend'), // 前端工程根目录
-        plugins: [vue(), modsPlugin()],
+        // m3 前缀的标签（m3e-theme 等）是 Lit web components，Vue 不当组件编译，原样当自定义元素渲染。
+        plugins: [
+            vue({ template: { compilerOptions: { isCustomElement: tag => tag.startsWith('m3') } } }),
+            modsPlugin(),
+        ],
         resolve: { dedupe: ['vue'] },
         logLevel: 'warn' as const,
     }

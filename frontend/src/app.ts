@@ -1,20 +1,32 @@
 /*
 前端里可以直接改的东西。都是 Vue 响应式对象，改了界面马上跟着变（终端 TUI 也在用 chat，见 cli/tui/）：
-    ui.header / ui.aside   顶栏右侧 / 右侧栏放的组件，直接 push；aside 为空时不显示右侧栏
-    settings               设置页的分组：每项是 { name, section }，section 的形状由填它的模组自己定
-                           （加载器按加载顺序 push 进来，被关掉的模组不在里面）
-    chat                   这一个会话，内容都来自 agent-core，网页不改动：
-                           history（agent-core 的 history）、draft（正在写出的回复，网页把 text-delta 接起来显示）、
-                           run（正在跑的那次 send 的编号，null = 没在跑）、ready（有没有 agent，false = 还没选模型）、
-                           error（最后一次 send 抛的错，原样）、send()、stop()
-                           receive(event)  每条推送都经过它；模组包住它，处理自己的事件或拦截
-                           send / stop 的 base 参数是后端地址：网页不传（同源相对路径），终端 TUI 传 http://127.0.0.1:端口
-    config                 整个 config.json（只读；第一次连上时来自 snapshot，之后由改配置的模组更新）
-    replaceConfig(next)    整份换掉 config（后端推来新配置时用）
-    messageText(message)   把一条消息给人看的部分拼成文字（正文、工具调用、工具结果），网页和 TUI 共用
+    ui                             界面槽位：每项都是组件数组，模组 push 组件进来，基座按位置渲染（为空不占位）。
+                                   header / aside        顶栏右侧 / 右侧栏（旧槽位，时钟、设置模组在 header）
+                                   sidebar              左侧栏内容（会话列表）
+                                   tabs                 顶部标签条（顶部标签模式才显示）
+                                   title                顶栏中间的标题区
+                                   topbar               顶栏右侧动作区
+                                   home                 没打开会话时的主区域（history 和 draft 都空时显示）
+                                   message              单条消息的渲染组件，拿到 message prop；没填回落 messageText 纯文本
+                                   messageFooter        每条消息下方的附加区，拿到 message prop
+                                   compose              输入岛底行工具区（附件、模型选择）
+                                   approvals            输入岛上方的审批卡片区
+                                   message / messageFooter 填多个时基座只用第一个。
+    settings                       设置页的分组：每项是 { name, section }，section 的形状由填它的模组自己定
+                                   （加载器按加载顺序 push 进来，被关掉的模组不在里面）
+    chat                           这一个会话，内容都来自 agent-core，网页不改动：
+                                   history（agent-core 的 history）、draft（正在写出的回复，网页把 text-delta 接起来显示）、
+                                   run（正在跑的那次 send 的编号，null = 没在跑）、ready（有没有 agent，false = 还没选模型）、
+                                   error（最后一次 send 抛的错，原样）、send()、stop()
+                                   receive(event)  每条推送都经过它；模组包住它，处理自己的事件或拦截
+                                   send / stop 的 base 参数是后端地址：网页不传（同源相对路径），终端 TUI 传 http://127.0.0.1:端口
+    config                         整个 config.json（只读；第一次连上时来自 snapshot，之后由改配置的模组更新）
+    replaceConfig(next)            整份换掉 config（后端推来新配置时用）
+    messageText(message)           把一条消息给人看的部分拼成文字（正文、工具调用、工具结果），网页和 TUI 共用
 
     import { ui, chat, config } from 'frontend'
     ui.header.push(MyButton)
+    ui.sidebar.push(SessionList)
 */
 
 import { reactive, shallowReactive, type Component } from 'vue'
@@ -44,8 +56,17 @@ export function messageText(message: Message) {
 }
 
 export const ui = {
-    header: shallowReactive<Component[]>([]),
-    aside: shallowReactive<Component[]>([]),
+    header: shallowReactive<Component[]>([]), // 顶栏右侧动作区（旧槽位：时钟、设置模组在这里）
+    aside: shallowReactive<Component[]>([]), // 右侧栏（为空时不显示）
+    sidebar: shallowReactive<Component[]>([]), // 左侧栏内容（会话列表）
+    tabs: shallowReactive<Component[]>([]), // 顶部标签条（顶部标签模式才显示）
+    title: shallowReactive<Component[]>([]), // 顶栏中间的标题区
+    topbar: shallowReactive<Component[]>([]), // 顶栏右侧动作区
+    home: shallowReactive<Component[]>([]), // 没打开会话时的主区域（history 和 draft 都空时显示）
+    message: shallowReactive<Component[]>([]), // 单条消息的渲染组件，拿到 message prop；没填回落 messageText 纯文本
+    messageFooter: shallowReactive<Component[]>([]), // 每条消息下方的附加区，拿到 message prop
+    compose: shallowReactive<Component[]>([]), // 输入岛底行工具区（附件、模型选择）
+    approvals: shallowReactive<Component[]>([]), // 输入岛上方的审批卡片区
 }
 
 // 设置页的分组：每项是 { name, section }，section 的形状由填它的模组自己定。
