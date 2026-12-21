@@ -1,6 +1,6 @@
 # 给接手的人
 
-本仓库是 agent 基座：`backend/` 和 `frontend/` 只把 agent-core 包成单会话聊天，`mods/` 里的模组直接改它们，`start.ts` 是唯一知道模组的启动器。写法说明见 `README.md`。
+本仓库是 agent 基座：`backend/` 和 `frontend/` 只把 agent-core 包成单会话聊天，`mods/` 里的模组直接改它们，`load/run.ts` 是唯一知道模组的启动器。写法说明见 `README.md`。
 
 ## 铁律
 
