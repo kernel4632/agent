@@ -4,16 +4,14 @@
 app 上有什么（模组 import 它，直接改字段）：
     app.config     整份 config.json（读写见 config.ts）
     app.agent      agent-core 实例，就是这一个会话；还没有模型时是 null，有了模型才创建
-    app.tools      给模型用的工具，直接 push
     app.http       Elysia 实例，直接 app.http.get('/api/xxx', ...) 加接口
     app.run        正在跑的那次 send 的编号；没在跑是 null
     app.stream     推送缓存：epoch（启动标记）、seq（最后序号）、tail、recent（最近的推送）、listeners（连着的网页）、keep（缓存容量）、deliver()（补发规则）
-    app.options    把一份配置变成交给 agent-core 的参数（默认就是 config.core）。模组包住它，加自己的覆盖（比如选中的模型）
-    app.apply      让一份配置生效：按 app.options 的结果创建或更新 agent
+    app.apply      让一份配置生效：按 config.core 创建或更新 agent
     app.ask        发一条消息（就是 agent.send）
     app.onEvent    agent-core 的每个事件先经过这里，再推给网页；模组包住它拦截
     app.push       推一条事件给所有网页；模组也用它推自己的事件（名字带上模组名，比如 settings:config）
-    app.snapshot() 第一次连上时给网页的完整状态：history、是否有 agent、正在跑的编号、配置、tail
+    app.snapshot() 第一次连上时给网页的完整状态：history、是否有 agent、正在跑的编号、tail
     app.serve      让配置生效 → 挂网页接口（api.ts 的 routes）→ 开始监听
 
 推给网页的事件：agent-core 的事件原样转发，外加 send() 这次调用本身的开始和结束：
@@ -25,22 +23,19 @@ app 上有什么（模组 import 它，直接改字段）：
 编号和补发规则（接口在 api.ts）：每条推送带编号「启动标记:序号」，后端留住最近 app.stream.keep 条事件：
 - 重连时网页带上最后收到的编号（标准 Last-Event-ID 请求头），后端只补发它之后的事件；
 - 第一次打开、后端重启过（启动标记 app.stream.epoch 变了）、或漏得太多已经不在缓存里，才发一条 snapshot：
-  agent-core 的 history、是否有 agent、正在跑的编号、配置，以及 tail（这次 send 里最后一条 message 之后的
+  agent-core 的 history、是否有 agent、正在跑的编号，以及 tail（这次 send 里最后一条 message 之后的
   agent-core 事件，history 里还没有的部分）。网页把 tail 按顺序重放一遍，正在写出的回复就回来了。
 
     import { app } from 'backend'
     app.serve()
 */
 
-import { Agent, type Config as CoreConfig, type Event, type Tool } from '@kernel4632/agent-core'
+import { Agent, type Config as CoreConfig, type Event } from '@kernel4632/agent-core'
 import { Elysia } from 'elysia'
 import { routes } from './api'
 import { read, type Config } from './config'
 
 export type { CoreConfig }
-
-// 交给 agent-core 的参数：和它的 Config 一样，只是还没有模型时 model 可以不填。
-export type Options = Omit<CoreConfig, 'model'> & { model?: CoreConfig['model'] }
 
 // 推给网页的一条事件：agent-core 的事件，或本项目、模组自己的事件。
 export type Pushed = Event | { type: string; [key: string]: unknown }
@@ -68,7 +63,6 @@ export interface Snapshot {
     history: Agent['history']
     ready: boolean
     run: number | null
-    config: Config
     tail: Pushed[]
 }
 
@@ -76,11 +70,9 @@ export interface Snapshot {
 export interface App {
     config: Config
     agent: Agent | null
-    tools: Tool[]
     http: Elysia
     run: number | null
     stream: Stream
-    options(config: Config): Options
     apply(config: Config): void
     ask(text: string): Promise<unknown>
     onEvent(event: Event): unknown
@@ -92,7 +84,6 @@ export interface App {
 export const app: App = {
     config: read(),
     agent: null,
-    tools: [],
     http: new Elysia(),
     run: null,
     stream: {
@@ -140,16 +131,12 @@ export const app: App = {
         },
     },
 
-    options(config: Config): Options {
-        return { ...config.core } // 默认：core 原样交给 agent-core
-    },
-
     apply(config: Config) {
-        const options = app.options(config)
+        const options = { ...config.core } as CoreConfig
         // 有了实例之后只换配置，历史留着。
-        if (app.agent) app.agent.config = options as CoreConfig
+        if (app.agent) app.agent.config = options
         else if (options.model) {
-            app.agent = Agent.create(options as CoreConfig)
+            app.agent = Agent.create(options)
             app.push({ type: 'ready' })
         }
     },
@@ -157,7 +144,6 @@ export const app: App = {
     async ask(text: string) {
         const agent = app.agent
         if (!agent) throw new Error('还没有选择模型，没有 agent')
-        agent.tools = app.tools // 工具随时可被模组增删，下一轮生效
         return agent.send(text, { onEvent: event => app.onEvent(event) })
     },
 
@@ -178,13 +164,12 @@ export const app: App = {
         for (const listener of app.stream.listeners) listener()
     },
 
-    // 第一次连上时给网页的完整状态：history、是否有 agent、正在跑的编号、配置，以及 tail。
+    // 第一次连上时给网页的完整状态：history、是否有 agent、正在跑的编号，以及 tail。
     snapshot(): Snapshot {
         return {
             history: app.agent?.history ?? [],
             ready: app.agent !== null,
             run: app.run,
-            config: app.config,
             tail: app.stream.tail,
         }
     },

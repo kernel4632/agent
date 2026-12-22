@@ -3,7 +3,7 @@
 假模型把你问的问题回显出来，一个字一个字流式吐（每字 50ms），看着像真模型在思考。
 跑法：bun cli/demo-tui.ts
 
-用一份临时配置（不碰你真实的 ~/.agent/config.json）：写个模型名让顶栏显示得像选好了模型；
+用一份临时配置（不碰你真实的 ~/.agent/config.json）；模型由假模型顶上。
 clock 模组开着（顶栏有它的 TUI 时钟），它提问前注入的「现在是 …」由回显函数跳过，不污染回显。
 */
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -20,7 +20,6 @@ writeFileSync(
         core: { loop: { idleRounds: 1 } },
         server: { port: 34580, hostname: '127.0.0.1', devPort: 34581 },
         disabled: [],
-        settings: { model: 'demo/假模型' },
     }),
 )
 process.env.AGENT_CONFIG = cfgPath
@@ -77,11 +76,8 @@ const mock = new MockLanguageModelV4({
 })
 
 // 假模型顶上：不管配置里有没有选模型，都用它。
-const baseOptions = app.options
-app.options = config => ({ ...baseOptions(config), model: mock })
-
 await loadBackend(app)
-app.apply(app.config)
+app.config.core = { ...app.config.core, model: mock }
 app.serve(34580, '127.0.0.1')
 console.log('[demo] 假模型后端起在 34580，构建 TUI…')
 

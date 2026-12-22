@@ -1,6 +1,5 @@
 /*
-TUI 的槽位：模组 push vue-termui 组件进来，App.vue 在对应位置渲染。
-和网页前端的 ui.header / ui.aside（frontend/src/app.ts）一个套路，区别是组件用 vue-termui 的 Box / Text 写。
+TUI 的槽位：模组 push vue-termui 组件进来，App.vue 在对应位置渲染，组件用 vue-termui 的 Box / Text 写。
 
     import { tui } from 'cli'
     import MyBar from './MyBar.vue'

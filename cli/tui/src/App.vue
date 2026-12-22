@@ -9,7 +9,7 @@ onKeyDown 把可打印字符追加进 input，用 <Text> 显示。Enter 发送�
 -->
 <script setup lang="ts">
 import { Box, Text, computed, onKeyDown, ref, useTerminalSize } from 'vue-termui'
-import { chat, config, messageText } from 'frontend'
+import { chat, messageText } from 'frontend'
 import { base } from './base'
 import { tui } from './slots'
 
@@ -60,9 +60,9 @@ onKeyDown(key => {
 
 // 状态行：错误 > 正在跑 > 没选模型 > 快捷键提示。
 const status = computed(() => {
-    if (chat.error && !chat.error.kind) return chat.error.message
+    if (chat.error) return chat.error.message
     if (chat.run !== null) return '正在思考… Esc 打断'
-    if (!chat.ready) return '还没有选择模型，先去网页的设置里选一个'
+    if (!chat.ready) return '还没有选择模型，先在 config.json 里填好模型'
     return 'Enter 发送 · Ctrl+C 退出'
 })
 </script>
@@ -71,7 +71,7 @@ const status = computed(() => {
     <Box flexDirection="column" :width="width" :height="height">
         <Box flexDirection="row" :paddingX="1" :gap="1">
             <Text bold>Agent</Text>
-            <Text dim>{{ config.settings?.model ?? '未选择模型' }}</Text>
+            <Text v-if="!chat.ready" dim>未选择模型</Text>
             <component :is="item" v-for="(item, index) in tui.header" :key="'h' + index" />
         </Box>
         <Box

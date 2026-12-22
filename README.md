@@ -16,8 +16,8 @@ backend/      后端：用 Elysia 把 agent-core 包成网页服务（单会话�
   api.ts        四个网页接口：/api/events（推送）、/api/send、/api/stop、其余路径给前端页面
   config.ts     config.json 的路径、读、写
 frontend/     前端：Vue 聊天界面（单会话），网页和终端 TUI 共用同一份 chat 状态
-  src/App.vue     聊天界面本体：顶栏、消息列表、输入框、右侧栏
-  src/app.ts      ui、settings、chat、config、replaceConfig、messageText
+  src/App.vue     聊天界面本体：消息列表、输入框、发送/停止
+  src/app.ts      chat、messageText
   src/stream.ts   SSE 连接：snapshot 整份替换、tail 重放、事件喂给 chat.receive
   src/sse.ts      SSE 客户端：fetch + ReadableStream（浏览器和 Bun 都能跑），断线带编号重连
   src/main.ts     挂载 + connect()
@@ -128,15 +128,24 @@ mods/clock/
 ```ts
 import { app } from 'backend'
 
-app.tools.push({
-    name: 'now',
-    description: '查时间',
-    parameters: { type: 'object', properties: {} },
-    run: () => new Date().toString(),
-})
 app.http.get('/api/clock', () => ({ now: Date.now() })) // app.http 就是 Elysia 实例
 
 // 换掉一个函数：先存下原来的，新函数里再调用它
+const apply = app.apply
+app.apply = config => {
+    apply(config)
+    if (app.agent) {
+        app.agent.tools = [
+            {
+                name: 'now',
+                description: '查时间',
+                parameters: { type: 'object', properties: {} },
+                run: () => new Date().toString(),
+            },
+        ]
+    }
+}
+
 const onEvent = app.onEvent
 app.onEvent = event => {
     if (event.type === 'before-ask') event.inject('额外告诉模型的话')
@@ -144,36 +153,34 @@ app.onEvent = event => {
 }
 ```
 
-`app` 上有：`config`（整份 config.json）、`agent`（agent-core 实例，还没有模型时是 `null`）、`tools`、`http`（Elysia）、
+`app` 上有：`config`（整份 config.json）、`agent`（agent-core 实例，还没有模型时是 `null`）、`http`（Elysia）、
 `run`（正在跑的那次 send 的编号，没在跑是 `null`）、
 `stream`（推送缓存：编号、序号、tail、最近的推送、连着的网页）、
-`options()`（把配置变成交给 agent-core 的参数，模组包住它加自己的覆盖）、`apply()`（按 `options()` 创建或更新 agent）、
+`apply()`（按 `config.core` 创建或更新 agent）、
 `ask()`（就是 `agent.send`）、`onEvent()`（agent-core 的每个事件先经过它）、`push()`（推一条事件给网页）、
 `snapshot()`（第一次连上时给网页的完整状态）、`serve()`。
 
 模组推自己的事件用 `app.push({ type: '模组名:事件名', ... })`，名字带上模组名，一看就知道不是 agent-core 发的。
 
-**没有模型就不创建 agent。** 网页的发送按钮是灰的，输入框提示「先去设置里选一个」。
+**没有模型就不创建 agent。** 网页的发送按钮是灰的，输入框提示「请先选择模型」。
 选好模型后才创建（推一条 `ready`）；之后换模型只更新配置，聊天记录留着。
 后端不替 agent-core 做检查：硬发消息，`agent.send` 抛什么错就原样推给网页。
 
 ### 改前端
 
-前端导出几个响应式对象。模组 `import` 它们，直接改：
+前端导出 `chat` 和 `messageText`。模组 `import` 它们，直接改：
 
 ```ts
-import { ui, chat, config } from 'frontend'
-import Clock from './Clock.vue'
+import { chat } from 'frontend'
 
-ui.header.push(Clock) // 顶栏右侧
-ui.aside.push(Panel) // 右侧栏（为空时不显示）
 chat.history // agent-core 的 history；chat.draft 正在写出的回复；chat.run 正在跑的编号；chat.ready 有没有 agent
-config.clock?.format // 整份 config.json
 
 // 每条推送都经过 chat.receive，包住它处理自己的事件或拦截
 const receive = chat.receive
 chat.receive = event => {
-    if (event.type === 'settings:config') replaceConfig(event.config)
+    if (event.type === '模组名:事件名') {
+        // 自己的事件
+    }
     return receive(event)
 }
 ```
@@ -211,8 +218,6 @@ export default {
 
 `Section<Shape>` 可以带类型参数：字段名必须是 `Shape` 里真有的。设置页里 agent-core 的那组设置就是 `Section<CoreConfig>`，agent-core 改了字段名，类型检查会报错。
 
-加载器把每个模组的 `config.ts` 填进前端的 settings 数组（`import { settings } from 'frontend'`），设置页照着它画分组，被关掉的模组不在里面。
-
 ### 依赖和开关
 
 - 自己的库写在模组的 `package.json` 里，根目录 `bun install` 一起装好。
@@ -242,7 +247,7 @@ export default {
 
 ### 别的语言：bridge 桥
 
-前端只能是 JS / TS；改 app / ui / chat 的胶水也只能用 TS。重活（算法、训练、爬数据……）可以用任何语言写，
+前端只能是 JS / TS；改 app / chat 的胶水也只能用 TS。重活（算法、训练、爬数据……）可以用任何语言写，
 用 bridge 模组（`mods/bridge`）起子进程跑，两边只认 JSON 行：
 
 ```ts
@@ -271,12 +276,17 @@ import { app } from 'backend'
 import { spawn } from 'mod-bridge'
 
 const { call, kill } = spawn(['python', 'main.py'], import.meta.dir)
-app.tools.push({
+const tool = {
     name: 'forecast',
     description: '查天气',
     parameters: { type: 'object', properties: { city: { type: 'string' } } },
     run: args => call('forecast', args),
-})
+}
+const apply = app.apply
+app.apply = config => {
+    apply(config)
+    if (app.agent && !app.agent.tools.includes(tool)) app.agent.tools.push(tool)
+}
 ```
 
 `main.py` 做的事：从 stdin 每行读一个 JSON `{ id, name, args }`，算完往 stdout 写一行：
@@ -310,7 +320,7 @@ app.tools.push({
 
 agent-core 一个实例一次只跑一件事，新的 `send` 会先停掉上一次，所以 `send` / `answer` / `error` 都带编号 `run`，网页按编号认结束。
 
-`snapshot` 只放 agent-core 的原始数据：`history`、`ready`、`run`、`config`，以及 `tail`——这次 send 里最后一条 `message` 之后的 agent-core 事件（history 里还没有的部分）。
+`snapshot` 只放 agent-core 的原始数据：`history`、`ready`、`run`，以及 `tail`——这次 send 里最后一条 `message` 之后的 agent-core 事件（history 里还没有的部分）。
 回复到一半刷新时，网页把 `tail` 重放一遍，写到一半的回复就回来了。拼接文字只在网页里做，那是显示，不改数据。
 
 模组用 `app.http.get / post / put(...)` 加接口。其余路径返回构建好的前端页面。

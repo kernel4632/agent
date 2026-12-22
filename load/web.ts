@@ -5,10 +5,8 @@
     const { build } = await import('vite')
     await build(await viteConfig())                                // 构建到 frontend/dist
 
-模组插件往网页注入一个 /@mods 脚本（排在前端自己的入口 /src/main.ts 前面）：
-先 import 前端的 settings 数组，再按加载顺序 import 每个模组的 frontend/index.ts；
-有 config.ts 的模组同时 import 它，然后 settings.push({ name: 模组名, section: config 默认导出 })，
-设置页照着这个数组画分组。被关掉的模组不在里面。
+模组插件往网页注入一个 /@mods 脚本（排在前端自己的入口 /src/main.ts 前面），按加载顺序 import 每个模组的 frontend/index.ts。
+被关掉的模组不在里面。
 */
 
 import { join } from 'node:path'
@@ -23,21 +21,12 @@ function modsPlugin(): Plugin {
         resolveId: source => (source === scripts ? scripts : undefined),
         load(source) {
             if (source !== scripts) return
-            // 第一条 import settings（设置页分组数组），之后按加载顺序是各模组的前端和设置项说明。
-            const imports = [
-                `import { settings } from ${JSON.stringify(slash(join(root, 'frontend', 'src', 'app.ts')))}`,
-            ]
-            const pushes: string[] = []
-            for (const [index, mod] of mods().entries()) {
+            const imports: string[] = []
+            for (const mod of mods()) {
                 const frontend = entry(join(mod.dir, 'frontend'), 'index')
-                if (frontend) imports.push(`import ${JSON.stringify(slash(frontend))}`) // 模组直接改前端
-                const config = entry(mod.dir, 'config')
-                if (config) {
-                    imports.push(`import config${index} from ${JSON.stringify(slash(config))}`)
-                    pushes.push(`settings.push({ name: ${JSON.stringify(mod.name)}, section: config${index} })`) // 填进设置页分组
-                }
+                if (frontend) imports.push(`import ${JSON.stringify(slash(frontend))}`)
             }
-            return `${imports.join('\n')}\n${pushes.join('\n')}` // import 都在前，push 都在后
+            return imports.join('\n')
         },
         transformIndexHtml: {
             order: 'pre',
