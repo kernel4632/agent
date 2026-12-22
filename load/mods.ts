@@ -31,7 +31,7 @@ export const entry = (dir: string, base: string) =>
     ['ts', 'js'].map(ext => join(dir, `${base}.${ext}`)).find(existsSync)
 export const slash = (path: string) => path.replaceAll('\\', '/') // Windows 反斜杠换成正斜杠，写进网页的 import 里
 
-// 读 mods/ 下开着的模组，按 requires 排出加载顺序：被依赖的先加载。缺依赖或循环依赖直接报错。
+// 用户关闭的能力连同依赖它的模组一起停用。真正缺失的依赖和循环依赖仍报错。
 export function mods(): Mod[] {
     const disabled = new Set<string>(read().disabled ?? []) // config.json 里关掉的模组
     const found = new Map<string, Mod>()
@@ -43,16 +43,19 @@ export function mods(): Mod[] {
     const order: Mod[] = []
     const visiting = new Set<string>()
     const visit = (mod: Mod) => {
-        if (order.includes(mod)) return // 排过了，不重复排
+        if (disabled.has(mod.name) || order.includes(mod)) return
         if (visiting.has(mod.name)) throw new Error(`模组循环依赖：${mod.name}`)
         visiting.add(mod.name)
         for (const name of mod.requires) {
+            if (disabled.has(name)) continue
             const need = found.get(name)
-            if (!need) throw new Error(`模组 ${mod.name} 需要 ${name}，但它不存在或被关掉了`)
-            visit(need) // 被依赖的先加载
+            if (!need) throw new Error(`模组 ${mod.name} 需要 ${name}，但它不存在`)
+            visit(need)
         }
         visiting.delete(mod.name)
-        order.push(mod)
+        // 依赖已全部排过，任何一个停用都会沿依赖链传递。
+        if (mod.requires.some(name => disabled.has(name))) disabled.add(mod.name)
+        else order.push(mod)
     }
     for (const mod of found.values()) visit(mod)
     return order
