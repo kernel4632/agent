@@ -6,11 +6,8 @@ m3e 组件读 --md-sys-color-*（m3e-theme 从种子色生成），都跟随系�
 -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { applyKimaTheme, KimaButton, KimaIcon, KimaInput } from '@kernel4632/kima'
-import '@m3e/web/menu'
-import type { M3eMenuElement } from '@m3e/web/menu'
+import { applyKimaTheme, KimaButton, KimaInput } from '@kernel4632/kima'
 import '@m3e/web/theme' // 注册 m3e-theme 元素：给里面的 m3e 组件生成 --md-sys-color-* 变量
-import '@m3e/web/app-bar' // 顶栏直接跟随消息区滚动
 import '@m3e/web/drawer-container' // 模态抽屉提供遮罩、焦点约束和背景 inert
 import type { M3eDrawerContainerElement } from '@m3e/web/drawer-container'
 import { chat, messageText, ui } from './app'
@@ -36,8 +33,6 @@ watch(collapsed, value => localStorage.setItem('agent:sidebar', value ? 'collaps
 watch(preferredMode, value => localStorage.setItem('agent:nav', value))
 
 // 窄屏开合是临时状态，不覆盖桌面折叠偏好。抽屉中的槽位始终只有一份。
-const more = ref<M3eMenuElement>()
-const expanded = ref(false)
 const panelWidth = 256 // 计算和渲染使用同一栏宽。
 const mainWidth = 600
 const width = ref(window.innerWidth)
@@ -195,12 +190,9 @@ watch(
 <template>
     <m3e-theme :color="SEED" scheme="auto" motion="expressive">
         <div ref="shell" class="shell">
-            <!-- 旋转屏幕时移动现有标签，保留排序、菜单和滚动状态。 -->
-            <Teleport v-if="mode === 'tabs' && ui.tabs.length" defer to="#bar-title" :disabled="!inlineTabs">
-                <nav class="tabs" aria-label="会话标签">
-                    <component :is="item" v-for="(item, index) in ui.tabs" :key="index" />
-                </nav>
-            </Teleport>
+            <nav v-if="mode === 'tabs' && ui.tabs.length" class="tabs" aria-label="会话标签">
+                <component :is="item" v-for="(item, index) in ui.tabs" :key="index" />
+            </nav>
             <m3e-drawer-container
                 ref="drawer"
                 class="body"
@@ -235,64 +227,6 @@ watch(
                     </div>
                 </aside>
                 <main class="main">
-                    <!-- 低频操作收入更多菜单，标题独占中间的剩余空间。 -->
-                    <m3e-app-bar :for="showHome ? 'home' : 'messages'" :centered="!inlineTabs">
-                        <div slot="leading" class="topbar__side">
-                            <KimaButton
-                                v-if="mode === 'sidebar' && ui.sidebar.length"
-                                variant="text"
-                                :icon="sidebarOpen ? 'hugeicons:sidebar-left' : 'hugeicons:menu-01'"
-                                :title="sidebarOpen ? '收起侧栏' : '展开侧栏'"
-                                :aria-label="sidebarOpen ? '收起侧栏' : '展开侧栏'"
-                                :aria-expanded="sidebarOpen"
-                                aria-controls="navigation"
-                                @click="toggleDrawer($event, 'navigation')"
-                            />
-                            <KimaButton
-                                v-if="detailsOver && ui.aside.length"
-                                variant="text"
-                                icon="hugeicons:sidebar-right"
-                                title="打开详情"
-                                aria-label="打开详情"
-                                :aria-expanded="asideOpen"
-                                aria-controls="details"
-                                @click="toggleDrawer($event, 'details')"
-                            />
-                        </div>
-                        <div id="bar-title" slot="title" class="topbar__title">
-                            <component :is="item" v-for="(item, index) in ui.title" :key="index" />
-                        </div>
-                        <div slot="trailing" class="topbar__side">
-                            <component :is="item" v-for="(item, index) in ui.header" :key="index" />
-                            <component :is="item" v-for="(item, index) in ui.topbar" :key="index" />
-                            <template v-if="ui.menu.length || (ui.tabs.length && ui.sidebar.length)">
-                                <KimaButton
-                                    variant="text"
-                                    icon="hugeicons:more-horizontal"
-                                    title="更多"
-                                    aria-label="更多"
-                                    aria-haspopup="menu"
-                                    aria-controls="more"
-                                    :aria-expanded="expanded"
-                                    @click="more?.toggle($event.currentTarget as HTMLElement)"
-                                />
-                                <m3e-menu id="more" ref="more" @toggle="expanded = more?.isOpen ?? false">
-                                    <m3e-menu-item
-                                        v-if="ui.tabs.length && ui.sidebar.length"
-                                        @click="preferredMode = mode === 'sidebar' ? 'tabs' : 'sidebar'"
-                                    >
-                                        <KimaIcon
-                                            slot="icon"
-                                            :icon="mode === 'sidebar' ? 'hugeicons:browser' : 'hugeicons:sidebar-left'"
-                                            :size="20"
-                                        />
-                                        {{ mode === 'sidebar' ? '切换到顶部标签页' : '切换到侧栏' }}
-                                    </m3e-menu-item>
-                                    <component :is="item" v-for="(item, index) in ui.menu" :key="index" />
-                                </m3e-menu>
-                            </template>
-                        </div>
-                    </m3e-app-bar>
                     <!-- 主区域：消息区占据剩余高度，输入区自然位于底部。 -->
                     <div class="stage">
                         <div v-if="!showHome" id="messages" ref="list" class="messages" @scroll="onScroll">
@@ -494,31 +428,6 @@ m3e-theme {
     height: 100%;
     overflow: hidden;
     container-type: inline-size;
-}
-
-.topbar__side {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-}
-
-.topbar__title {
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-}
-
-.topbar__title:has(.tabs) {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-}
-
-.topbar__title .tabs {
-    order: -1;
-    flex: 1;
-    padding: 0;
 }
 
 .stage {
