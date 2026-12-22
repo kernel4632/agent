@@ -31,6 +31,14 @@ mods/         模组，一个文件夹一个
   bridge/       跨语言桥：起任何语言的子进程，JSON 行通信
   clock/        示例：给模型加查时间工具，顶栏显示时间，带一个设置项
   settings/     设置页：可视化修改 config.json，自带「供应商 / 模型」管理
+  model-picker/ 输入区选择模型，复用设置的选项与保存逻辑
+  sessions/     多会话存盘、切换与元数据
+  session-list/ 普通会话列表
+  session-groups/ 日期分组和置顶
+  session-hide/ 按期限隐藏会话
+  session-actions/ 会话标题、新建、改名和删除操作
+  session-tabs/ 顶部标签、预览、排序与重开
+  session-home/ 没有打开会话时的首页
 ```
 
 后端和前端**不知道模组存在**，里面没有一行为模组写的代码，就按最简单的方式写。
@@ -88,7 +96,7 @@ agent-core 和每个模组各占一块，互不干扰。第一次启动没有它
 
 ## 设置页
 
-设置模组 `mods/settings` 在顶栏加一个「设置」按钮。左边是分组，右边是表单；点「保存」整份写回 `config.json`，
+设置模组 `mods/settings` 在顶栏「更多」菜单中加入「设置」。分组在表单左边或上方，点「保存」整份写回 `config.json`，
 再推一条 `settings:config` 给所有打开的网页。`core` 改了立即生效，模组的设置看模组自己怎么读（时钟模组改了格式立刻变）。
 
 它自带「模型」分组，同时是写法示例：
@@ -209,7 +217,8 @@ export default {
 
 - 自己的库写在模组的 `package.json` 里，根目录 `bun install` 一起装好。
 - import 别的模组：在 `package.json` 里写依赖，管 import 解析。比如 clock 模组写了 `"mod-settings": "workspace:*"`，才能 `import type { Section } from 'mod-settings/schema'`；要用 bridge 就写 `"mod-bridge": "workspace:*"`。
-- 加载顺序：`mod.json` 写 `"requires": ["别的模组"]`，加载器先加载被依赖的模组。这只管顺序，不管 import 解析，两件事都要写。缺了或循环依赖会直接报错。
+- 加载顺序：`mod.json` 写 `"requires": ["别的模组"]`，加载器先加载被依赖的模组。跨模组 import 还要声明工作区依赖。缺失或循环依赖会直接报错。
+- 关闭一个模组时，加载器一并停用依赖它的模组，不改配置和已保存的数据。比如关闭 `session-groups` 仍能使用普通会话列表，关闭 `sessions` 则同时停用依赖多会话的功能。
 - 关掉模组：`config.json` 写 `"disabled": ["模组名"]`，重启后生效。
 
 ### 两个模组换了同一个函数

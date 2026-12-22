@@ -1,7 +1,8 @@
 /*
 前端里可以直接改的东西。都是 Vue 响应式对象，改了界面马上跟着变（终端 TUI 也在用 chat，见 cli/tui/）：
     ui                             界面槽位：每项都是组件数组，模组 push 组件进来，基座按位置渲染（为空不占位）。
-                                   header / aside        顶栏右侧 / 右侧栏（旧槽位，时钟、设置模组在 header）
+                                   header / aside        顶栏右侧 / 右侧栏
+                                   menu                 更多菜单内的 m3e-menu-item
                                    sidebar              左侧栏内容（会话列表）
                                    tabs                 顶部标签条（顶部标签模式才显示）
                                    title                顶栏中间的标题区
@@ -9,7 +10,7 @@
                                    home                 没打开会话时的主区域（history 和 draft 都空时显示）
                                    message              单条消息的渲染组件，拿到 message prop；没填回落 messageText 纯文本
                                    messageFooter        每条消息下方的附加区，拿到 message prop
-                                   compose              输入岛底行工具区（附件、模型选择）
+                                    composerLayout       输入岛布局组件，接收 input / submit 两个具名插槽
                                    approvals            输入岛上方的审批卡片区
                                    message / messageFooter 填多个时基座只用第一个。
     settings                       设置页的分组：每项是 { name, section }，section 的形状由填它的模组自己定
@@ -56,7 +57,8 @@ export function messageText(message: Message) {
 }
 
 export const ui = {
-    header: shallowReactive<Component[]>([]), // 顶栏右侧动作区（旧槽位：时钟、设置模组在这里）
+    header: shallowReactive<Component[]>([]), // 顶栏右侧动作区
+    menu: shallowReactive<Component[]>([]), // 更多菜单中的低频操作
     aside: shallowReactive<Component[]>([]), // 右侧栏（为空时不显示）
     sidebar: shallowReactive<Component[]>([]), // 左侧栏内容（会话列表）
     tabs: shallowReactive<Component[]>([]), // 顶部标签条（顶部标签模式才显示）
@@ -65,7 +67,7 @@ export const ui = {
     home: shallowReactive<Component[]>([]), // 没打开会话时的主区域（history 和 draft 都空时显示）
     message: shallowReactive<Component[]>([]), // 单条消息的渲染组件，拿到 message prop；没填回落 messageText 纯文本
     messageFooter: shallowReactive<Component[]>([]), // 每条消息下方的附加区，拿到 message prop
-    compose: shallowReactive<Component[]>([]), // 输入岛底行工具区（附件、模型选择）
+    composerLayout: shallowReactive<Component[]>([]), // 输入岛布局组件；为空时使用基本单行布局
     approvals: shallowReactive<Component[]>([]), // 输入岛上方的审批卡片区
 }
 

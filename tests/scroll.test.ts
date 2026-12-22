@@ -6,18 +6,26 @@ import { compileSetup } from './vue-setup'
 const runtime = await compileSetup(fileURLToPath(new URL('../frontend/src/App.vue', import.meta.url)))
 
 test('消息滚动跟随底部，上翻暂停，回到最新恢复，80px 为边界', async () => {
-    const globals = ['window', 'localStorage'].map(
+    const globals = ['window', 'localStorage', 'ResizeObserver'].map(
         key => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const,
     )
     Object.defineProperty(globalThis, 'window', {
         configurable: true,
         value: {
-            matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+            innerWidth: 1200,
+            innerHeight: 800,
             addEventListener() {},
             removeEventListener() {},
         },
     })
     Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => null } })
+    Object.defineProperty(globalThis, 'ResizeObserver', {
+        configurable: true,
+        value: class {
+            observe() {}
+            disconnect() {}
+        },
+    })
     const { state, unmount } = runtime.mount()
     let calls = 0
     const element = {
@@ -36,6 +44,27 @@ test('消息滚动跟随底部，上翻暂停，回到最新恢复，80px 为边
         await runtime.nextTick()
     }
     try {
+        state.ui.sidebar.push({})
+        expect(state.detailsOver.value).toBe(false)
+        state.width.value = 1000
+        expect(state.detailsOver.value).toBe(true)
+        expect(state.navigationOver.value).toBe(false)
+        state.width.value = 500
+        expect(state.navigationOver.value).toBe(true)
+        state.height.value = 400
+        expect(state.short.value).toBe(true)
+        expect(state.inputLimit.value).toBe(108)
+        expect(state.inlineTabs.value).toBe(false)
+        state.ui.tabs.push({})
+        state.ui.sidebar.pop()
+        state.width.value = 720
+        state.height.value = 320
+        expect(state.inlineTabs.value).toBe(true)
+        state.width.value = 320
+        state.height.value = 568
+        expect(state.inlineTabs.value).toBe(false)
+        state.ui.tabs.pop()
+        state.ui.sidebar.push({})
         state.onScroll({ target: element })
         await update()
         expect(calls).toBe(1)
@@ -61,6 +90,7 @@ test('消息滚动跟随底部，上翻暂停，回到最新恢复，80px 为边
             expect(calls).toBe(before + Number(follows))
         }
     } finally {
+        state.ui.sidebar.pop()
         unmount()
         runtime.chat.draft = ''
         for (const [key, descriptor] of globals) {

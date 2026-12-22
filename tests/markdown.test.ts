@@ -72,6 +72,8 @@ test('中文：加粗和分段', () => {
 // 编译真实消息组件。按钮仅替换为原生 button，保留插槽、属性和点击事件。
 // Vue 自带内存渲染器即可验证行为，不需要 DOM、浏览器或额外测试依赖。
 const componentPath = fileURLToPath(new URL('../mods/markdown/frontend/Message.vue', import.meta.url))
+const outputPath = fileURLToPath(new URL('../mods/tool-output/frontend/ToolOutput.vue', import.meta.url))
+const toolsPath = fileURLToPath(new URL('../mods/markdown/frontend/tools.ts', import.meta.url))
 const appPath = fileURLToPath(new URL('../frontend/src/app.ts', import.meta.url))
 const frontendRequire = createRequire(new URL('../frontend/package.json', import.meta.url))
 const { compileScript, parse: parseVue } = frontendRequire('vue/compiler-sfc')
@@ -83,12 +85,20 @@ const build = await Bun.build({
             name: 'message-component-test',
             setup(builder) {
                 builder.onResolve({ filter: /^vue$/ }, () => ({ path: frontendRequire.resolve('vue') }))
+                // 内存渲染器保留 Web Component 标签和插槽，只跳过浏览器注册。
+                builder.onResolve({ filter: /^@m3e\/web\/(card|expansion-panel)$/ }, ({ path }) => ({
+                    path: frontendRequire.resolve(path),
+                    namespace: 'm3e',
+                }))
+                builder.onLoad({ filter: /.*/, namespace: 'm3e' }, () => ({ contents: '', loader: 'js' }))
                 builder.onResolve({ filter: /^message-test-entry$/ }, () => ({
                     path: 'entry',
                     namespace: 'message-test',
                 }))
                 builder.onLoad({ filter: /.*/, namespace: 'message-test' }, () => ({
                     contents: `export { default as Message } from ${JSON.stringify(componentPath)};
+                    export { default as ToolOutput } from ${JSON.stringify(outputPath)};
+                    export { toolView } from ${JSON.stringify(toolsPath)};
                     export { chat } from ${JSON.stringify(appPath)};
                     export { createRenderer, h, nextTick } from 'vue';`,
                     loader: 'ts',
@@ -105,13 +115,18 @@ const build = await Bun.build({
                     loader: 'js',
                     resolveDir: dirname(appPath),
                 }))
-                builder.onLoad({ filter: /Message\.vue$/ }, async () => {
-                    const source = await readFile(componentPath, 'utf8')
-                    const { descriptor } = parseVue(source)
+                builder.onLoad({ filter: /\.vue$/ }, async ({ path }) => {
+                    const source = await readFile(path, 'utf8')
+                    const compilerOptions = { isCustomElement: (tag: string) => tag.startsWith('m3e-') }
+                    const { descriptor } = parseVue(source, { templateParseOptions: compilerOptions })
                     return {
-                        contents: compileScript(descriptor, { id: 'message-test', inlineTemplate: true }).content,
+                        contents: compileScript(descriptor, {
+                            id: 'message-test',
+                            inlineTemplate: true,
+                            templateOptions: { compilerOptions },
+                        }).content,
                         loader: 'ts',
-                        resolveDir: dirname(componentPath),
+                        resolveDir: dirname(path),
                     }
                 })
             },
@@ -159,6 +174,7 @@ const roots: TestNode[] = []
 const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
 afterEach(() => {
     for (const root of roots.splice(0)) renderer.render(null, root) // 卸载组件并停止 watcher。
+    runtime.toolView.value = undefined
     Object.assign(runtime.chat, { history: [], run: null, draft: '' })
     if (clipboardDescriptor) Object.defineProperty(navigator, 'clipboard', clipboardDescriptor)
     else Reflect.deleteProperty(navigator, 'clipboard')
@@ -204,6 +220,51 @@ test('消息组件：纯工具调用可见，混合正文保留工具顺序', ()
         'search 返回："找到"',
         '<p>结束</p>\n',
     ])
+})
+
+test('工具输出：并发逆序、缺失结果、错误、原文复制、关闭回落', async () => {
+    runtime.toolView.value = runtime.ToolOutput
+    const text = '  <script>\n' + '长输出'.repeat(2000)
+    const call = (toolCallId: string) => ({ type: 'tool-call', toolName: 'read', toolCallId, input: toolCallId })
+    runtime.chat.history = [{ role: 'assistant', content: [call('a'), call('b'), call('c')] }]
+    const calls = renderMessage(0)
+    expect(allNodes(calls).some(item => item.props.class === 'actions')).toBe(false)
+    runtime.chat.history.push({
+        role: 'tool',
+        content: [
+            { ...call('b'), type: 'tool-result', output: { type: 'error-text', value: text } },
+            { ...call('a'), type: 'tool-result', output: { type: 'text', value: 'ok' } },
+        ],
+    })
+    await runtime.nextTick()
+    expect(visibleText(calls)).toContain('#3 · 调用 · 暂无结果')
+    const results = renderMessage(1)
+    expect(visibleText(results)).toBe('')
+    const panels = allNodes(calls).filter(item => item.type === 'm3e-expansion-panel')
+    expect(panels.map(item => item.props.open)).toEqual([undefined, undefined, undefined])
+    expect(visibleText(panels[1])).toContain('#2 · 错误')
+    expect(visibleText(panels[0])).toContain('#1 · 输出')
+    expect(
+        allNodes(panels[1])
+            .filter(item => item.type === 'pre')
+            .map(item => item.text),
+    ).toEqual(['b', text])
+    let copied = ''
+    Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+            writeText: async (value: string) => {
+                copied = value
+            },
+        },
+    })
+    await button(panels[1], '复制参数')!.props.onClick()
+    expect(copied).toBe('b')
+    await button(panels[1], '复制输出')!.props.onClick()
+    expect(copied).toBe(text)
+    runtime.toolView.value = undefined
+    await runtime.nextTick()
+    expect(visibleText(results)).toContain('read 返回："ok"')
 })
 
 test('消息组件：只有最后助手正文显示重试，生成中和新用户消息后隐藏', async () => {

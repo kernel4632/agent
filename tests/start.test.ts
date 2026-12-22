@@ -8,7 +8,7 @@ bridge 起子进程走 JSON 行通信、网页构建带上模组前端和 settin
 */
 
 import { afterAll, beforeAll, expect, test } from 'bun:test'
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { MockLanguageModelV4 } from 'ai/test'
@@ -149,7 +149,9 @@ afterAll(() => {
 test('加载器找到全部模组，模组改了后端', () => {
     // config 路径由最先 import 后端的测试文件定下（合并跑时是 approve.test.ts 的临时 config，disabled 为空），
     // 所以这里看到的是全部模组，包括 sessions（它的 backend 也可能已被 loadBackend 或它自己的测试文件加载）。
-    expect(mods().map(mod => mod.name)).toEqual([
+    const loaded = mods()
+    const names = loaded.map(mod => mod.name)
+    for (const name of [
         'approve',
         'bridge',
         'clock',
@@ -157,8 +159,86 @@ test('加载器找到全部模组，模组改了后端', () => {
         'sessions',
         'settings',
         'usage',
-    ])
+        'session-list',
+        'session-groups',
+        'session-tabs',
+        'model-picker',
+        'plus',
+        'toolbar-slot',
+        'composer-layout',
+        'plan-build',
+    ]) {
+        expect(names).toContain(name)
+    }
+    expect(new Set(names).size).toBe(names.length)
+    for (const [index, mod] of loaded.entries()) {
+        for (const dependency of mod.requires) expect(names.slice(0, index)).toContain(dependency)
+    }
     expect(app.tools.map(tool => tool.name)).toEqual(['now'])
+})
+
+test('plus 的真实消费者按 requires 加载，关闭 plus 会停用消费者', () => {
+    const consumer = join(root, 'mods', 'plus-test-consumer')
+    mkdirSync(consumer)
+    writeFileSync(join(consumer, 'mod.json'), JSON.stringify({ requires: ['plus'] }))
+    writeFileSync(
+        join(consumer, 'package.json'),
+        JSON.stringify({ name: 'mod-plus-test-consumer', dependencies: { 'mod-plus': 'workspace:*' } }),
+    )
+    const original = readFileSync(activeConfig, 'utf8')
+    try {
+        writeFileSync(activeConfig, JSON.stringify({ ...JSON.parse(original), disabled: [] }))
+        const enabled = mods()
+        expect(enabled.map(mod => mod.name).indexOf('plus-test-consumer')).toBeGreaterThan(
+            enabled.map(mod => mod.name).indexOf('plus'),
+        )
+        writeFileSync(activeConfig, JSON.stringify({ ...JSON.parse(original), disabled: ['plus'] }))
+        expect(mods().map(mod => mod.name)).not.toContain('plus-test-consumer')
+    } finally {
+        writeFileSync(activeConfig, original)
+        rmSync(consumer, { recursive: true })
+    }
+})
+
+test('关闭会话子功能保留基础能力，关闭基础能力自动停用依赖项', () => {
+    const original = readFileSync(activeConfig, 'utf8')
+    const enabledWithout = (...disabled: string[]) => {
+        writeFileSync(activeConfig, JSON.stringify({ ...JSON.parse(original), disabled }))
+        return mods().map(mod => mod.name)
+    }
+    try {
+        const plain = enabledWithout('session-groups')
+        expect(plain).toContain('session-list')
+        expect(plain).not.toContain('session-groups')
+        const single = enabledWithout('sessions')
+        expect(single).not.toContain('session-list')
+        expect(single).not.toContain('session-groups')
+        expect(single).not.toContain('session-tabs')
+        expect(single).toContain('markdown')
+        expect(enabledWithout('settings')).not.toContain('model-picker')
+        const basicComposer = enabledWithout('composer-layout')
+        expect(basicComposer).not.toContain('composer-layout')
+        expect(basicComposer).toContain('plus')
+        expect(basicComposer).toContain('toolbar-slot')
+        expect(basicComposer).toContain('model-picker')
+        const withoutToolbar = enabledWithout('toolbar-slot')
+        expect(withoutToolbar).not.toContain('toolbar-slot')
+        expect(withoutToolbar).not.toContain('composer-layout')
+        expect(withoutToolbar).not.toContain('model-picker')
+        expect(withoutToolbar).not.toContain('plan-build')
+        expect(withoutToolbar).not.toContain('usage')
+        expect(withoutToolbar).toContain('plus')
+        const withoutPlus = enabledWithout('plus')
+        expect(withoutPlus).not.toContain('plus')
+        expect(withoutPlus).not.toContain('composer-layout')
+        expect(withoutPlus).toContain('toolbar-slot')
+        expect(withoutPlus).toContain('model-picker')
+        const withoutModelSettings = enabledWithout('settings')
+        expect(withoutModelSettings).not.toContain('model-picker')
+        expect(withoutModelSettings).toContain('toolbar-slot')
+    } finally {
+        writeFileSync(activeConfig, original)
+    }
 })
 
 test('bridge：起一个子进程走 JSON 行通信，成功拿返回值，失败被拒绝', async () => {
@@ -353,10 +433,18 @@ test('保存设置：设置模组写回 config.json，推 settings:config，「�
 })
 
 test('前端构建：模组的前端和 settings.push 都打进网页，关掉的模组不进', async () => {
+    const { readFileSync: readSource } = await import('node:fs')
+    const { plusMenu } = await import('../mods/plus/frontend/plus')
+    const menuItem = { name: 'Plus 测试菜单项目', render: () => null }
+    plusMenu.push(menuItem)
+    expect(plusMenu).toContain(menuItem)
+    expect(readSource(join(root, 'mods/plus/frontend/Plus.vue'), 'utf8')).toContain(
+        '<component :is="item" v-for="(item, index) in plusMenu"',
+    )
     const build = async (disabled: string[]) => {
         writeFileSync(activeConfig, JSON.stringify({ ...app.config, disabled }))
         const { build } = await import('vite')
-        const outDir = join(home, `dist-${disabled.length}`)
+        const outDir = join(home, `dist-${disabled.join('-')}`)
         await build({ ...(await viteConfig()), logLevel: 'error', build: { outDir, emptyOutDir: true } })
         const assets = join(outDir, 'assets')
         return readdirSync(assets)
@@ -377,6 +465,23 @@ test('前端构建：模组的前端和 settings.push 都打进网页，关掉�
     expect(withoutClock.includes('顶栏显示格式')).toBe(false)
     expect(/name:["`]clock["`]/.test(withoutClock)).toBe(false)
     expect(withoutClock.includes('获取模型列表')).toBe(true)
+    // 同时验证实际打包的模块图，避免普通列表静态导入已停用的分组功能。
+    const plain = await build(['session-groups'])
+    expect(plain).toContain('/api/sessions')
+    expect(plain).not.toContain('取消置顶')
+    const single = await build(['sessions'])
+    expect(single).not.toContain('/api/sessions')
+    expect(single).toContain('获取模型列表')
+    const plainComposer = await build(['composer-layout'])
+    expect(plainComposer).toContain('plus-sign')
+    expect(plainComposer).toContain('获取模型列表')
+    const noToolbar = await build(['toolbar-slot'])
+    expect(noToolbar).toContain('发送消息')
+    const noPlus = await build(['plus'])
+    expect(noPlus).toContain('获取模型列表')
+    const noPlanBuild = await build(['plan-build'])
+    expect(noPlanBuild).toContain('获取模型列表')
+    writeFileSync(activeConfig, JSON.stringify(app.config))
 }, 60000)
 
 test('run 一次性 CLI：流式打印答案、返回 0，出错返回 1', async () => {

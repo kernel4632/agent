@@ -17,6 +17,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { MockLanguageModelV4 } from 'ai/test'
 import { simulateReadableStream } from 'ai'
+import { list } from '../mods/session-list/frontend/list'
+import { groupSessions } from '../mods/session-groups/frontend/groups'
 
 const home = mkdtempSync(join(tmpdir(), 'agent-sessions-test-'))
 const configPath = join(home, 'config.json')
@@ -147,6 +149,25 @@ test('新建会话并切换：文件建好，app.agent 指向它', async () => {
     expect(existsSync(join(dir, `${id}.json`))).toBe(true)
     expect(app.agent?.id).toBe(id)
     expect(stored(id)).toMatchObject({ id, title: '', pinned: false, hidden: null, history: [] })
+})
+
+test('普通列表保留旧置顶数据与顺序，分组只改变展示，关闭后没有组名和图标', () => {
+    const date = (day: number) => new Date(2026, 5, day).getTime()
+    const items = [10, 9, 4, 3, 2].map(day => ({
+        id: String(day),
+        title: '',
+        createdAt: date(day),
+        updatedAt: date(day),
+        pinned: day === 2,
+        hidden: null,
+    }))
+    const groups = groupSessions(items, date(10))
+    expect(groups.map(group => group.label)).toEqual(['置顶', '今天', '昨天', '七天内', '更早'])
+    expect(groups.flatMap(group => group.items.map(item => item.id))).toEqual(['2', '10', '9', '4', '3'])
+    expect(list.sections(items)).toEqual([{ items }])
+    expect(items[4].pinned).toBe(true)
+    expect(list.sections([])).toEqual([])
+    expect(groupSessions([])).toEqual([])
 })
 
 test('发消息：history 写回文件，标题取第一条用户消息前 30 字', async () => {

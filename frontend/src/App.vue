@@ -6,8 +6,11 @@ m3e 组件读 --md-sys-color-*（m3e-theme 从种子色生成），都跟随系�
 -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { applyKimaTheme, KimaButton, KimaInput } from '@kernel4632/kima'
+import { applyKimaTheme, KimaButton, KimaIcon, KimaInput } from '@kernel4632/kima'
+import '@m3e/web/menu'
+import type { M3eMenuElement } from '@m3e/web/menu'
 import '@m3e/web/theme' // 注册 m3e-theme 元素：给里面的 m3e 组件生成 --md-sys-color-* 变量
+import '@m3e/web/app-bar' // 顶栏直接跟随消息区滚动
 import '@m3e/web/drawer-container' // 模态抽屉提供遮罩、焦点约束和背景 inert
 import type { M3eDrawerContainerElement } from '@m3e/web/drawer-container'
 import { chat, messageText, ui } from './app'
@@ -18,101 +21,111 @@ applyKimaTheme(SEED) // 写入 --kima-* 颜色变量；系统切换亮暗时 kim
 
 const input = ref('')
 const list = ref<HTMLElement>()
-const floated = ref(false) // 顶栏胶囊背景：消息区滚过顶栏下方才浮现
 const following = ref(true) // 用户上翻后保持阅读位置，由“回到最新”恢复跟随
 
 // 侧栏折叠和导航模式（sidebar = 左侧栏 / tabs = 顶部标签页）：基座记住，存 localStorage。
 const collapsed = ref(localStorage.getItem('agent:sidebar') === 'collapsed')
-const mode = ref<'sidebar' | 'tabs'>(localStorage.getItem('agent:nav') === 'tabs' ? 'tabs' : 'sidebar')
+// 仅一种导航可用时直接展示，保留用户偏好供两种导航恢复后使用。
+const preferredMode = ref<'sidebar' | 'tabs'>(localStorage.getItem('agent:nav') === 'tabs' ? 'tabs' : 'sidebar')
+const mode = computed(() => {
+    if (!ui.tabs.length) return 'sidebar'
+    if (!ui.sidebar.length) return 'tabs'
+    return preferredMode.value
+})
 watch(collapsed, value => localStorage.setItem('agent:sidebar', value ? 'collapsed' : 'expanded'))
-watch(mode, value => localStorage.setItem('agent:nav', value))
+watch(preferredMode, value => localStorage.setItem('agent:nav', value))
 
 // 窄屏开合是临时状态，不覆盖桌面折叠偏好。抽屉中的槽位始终只有一份。
-const compactViewport = window.matchMedia('(max-width: 899px)')
-const compact = ref(compactViewport.matches)
-const navigationOpen = ref(false)
-const detailsOpen = ref(false)
+const more = ref<M3eMenuElement>()
+const expanded = ref(false)
+const panelWidth = 256 // 计算和渲染使用同一栏宽。
+const mainWidth = 600
+const width = ref(window.innerWidth)
+const height = ref(window.innerHeight)
+const navigationOver = computed(() => width.value < mainWidth + panelWidth)
+const navigationPinned = computed(
+    () => mode.value === 'sidebar' && ui.sidebar.length && !collapsed.value && !navigationOver.value,
+)
+const detailsOver = computed(() => width.value < mainWidth + panelWidth * (navigationPinned.value ? 2 : 1))
+const short = computed(() => height.value < 540)
+const inlineTabs = computed(() => short.value && mode.value === 'tabs' && ui.tabs.length > 0)
+const shell = ref<HTMLElement>()
+const inputLimit = computed(() => Math.min(200, Math.round(height.value * 0.27)))
+const activeDrawer = ref<'navigation' | 'details' | null>(null)
 const drawer = ref<M3eDrawerContainerElement>()
 const navigation = ref<HTMLElement>()
 const details = ref<HTMLElement>()
 let drawerTrigger: HTMLElement | null = null
 const sidebarOpen = computed(
-    () => mode.value === 'sidebar' && (compact.value ? navigationOpen.value : !collapsed.value),
+    () =>
+        mode.value === 'sidebar' &&
+        ui.sidebar.length > 0 &&
+        (navigationOver.value ? activeDrawer.value === 'navigation' : !collapsed.value),
 )
-const asideOpen = computed(() => ui.aside.length > 0 && (!compact.value || detailsOpen.value))
+const asideOpen = computed(() => ui.aside.length > 0 && (!detailsOver.value || activeDrawer.value === 'details'))
 
-function onViewportChange(event: MediaQueryListEvent) {
-    compact.value = event.matches // 断点变化时关闭临时抽屉，避免遮住新尺寸的内容
-    navigationOpen.value = false
-    detailsOpen.value = false
-}
+let observer: ResizeObserver
+watch([navigationOver, detailsOver], closeDrawers)
 
-async function openDrawer(target: HTMLElement, panel: 'navigation' | 'details') {
-    if ((panel === 'navigation' && navigationOpen.value) || (panel === 'details' && detailsOpen.value)) {
-        await closeDrawers() // 再次点开按钮时按关闭处理
+function toggleDrawer(event: MouseEvent, panel: 'navigation' | 'details') {
+    if (panel === 'navigation' && !navigationOver.value) {
+        collapsed.value = !collapsed.value // 桌面只有导航栏可折叠。
         return
     }
-    drawerTrigger = target // 关闭时回到实际打开抽屉的按钮
-    navigationOpen.value = panel === 'navigation'
-    detailsOpen.value = panel === 'details'
-    await nextTick()
-    await drawer.value?.updateComplete // 等待 m3e 解除焦点陷阱的禁用状态
-    if (navigationOpen.value || detailsOpen.value) {
-        const element = panel === 'navigation' ? navigation.value : details.value
-        element?.querySelector<HTMLButtonElement>('.drawer__header button')?.focus()
-    }
-}
-
-function toggleSidebar(event: MouseEvent) {
-    if (compact.value) {
-        void openDrawer(event.currentTarget as HTMLElement, 'navigation')
-    } else collapsed.value = !collapsed.value // 桌面继续保存用户折叠偏好
-}
-
-function toggleDetails(event: MouseEvent) {
-    void openDrawer(event.currentTarget as HTMLElement, 'details')
+    drawerTrigger = event.currentTarget as HTMLElement
+    activeDrawer.value = activeDrawer.value === panel ? null : panel
 }
 
 function onDrawerChange(event: Event) {
     const element = event.currentTarget as M3eDrawerContainerElement
-    if (!compact.value) return // 桌面开合由持久化偏好控制
-    if (!element.start && !element.end && (navigationOpen.value || detailsOpen.value)) {
-        void closeDrawers() // 遮罩已先关闭 m3e 状态，再同步 Vue 并归还焦点
-    } else if ((element.start && navigationOpen.value) || (element.end && detailsOpen.value)) {
-        const panel = element.start ? navigation.value : details.value
-        panel?.querySelector<HTMLButtonElement>('.drawer__header button')?.focus()
-    }
+    if (activeDrawer.value === 'navigation' ? !element.start : !element.end) closeDrawers()
 }
 
-async function closeDrawers() {
-    if (!navigationOpen.value && !detailsOpen.value) return
-    navigationOpen.value = false
-    detailsOpen.value = false
-    const trigger = drawerTrigger
-    drawerTrigger = null
-    await nextTick()
-    await drawer.value?.updateComplete // 等待 m3e 移除主区域 inert 后再恢复焦点
-    if (!navigationOpen.value && !detailsOpen.value) trigger?.focus()
+function closeDrawers() {
+    activeDrawer.value = null
 }
+
+// 所有开关路径共用焦点规则。等 Vue 和 m3e 都更新后，目标才可聚焦。
+watch(activeDrawer, async panel => {
+    await nextTick()
+    await drawer.value?.updateComplete
+    if (activeDrawer.value !== panel) return
+    if (panel) {
+        const element = panel === 'navigation' ? navigation.value : details.value
+        element?.querySelector<HTMLButtonElement>('.drawer__header button')?.focus()
+    } else {
+        drawerTrigger?.focus()
+        drawerTrigger = null
+    }
+})
 
 // 抽屉展开时焦点可能暂时落在 body。让内层菜单和对话框优先处理 Escape。
 function onEscape(event: KeyboardEvent) {
-    if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector(':modal, :popover-open')) return
-    void closeDrawers()
+    if (
+        !activeDrawer.value ||
+        event.key !== 'Escape' ||
+        event.defaultPrevented ||
+        document.querySelector(':modal, :popover-open')
+    )
+        return
+    closeDrawers()
 }
 
 onMounted(() => {
-    compactViewport.addEventListener('change', onViewportChange)
+    observer = new ResizeObserver(([entry]) => {
+        // 量整个窗口，避免标签移入顶栏后高度增加、反复触发换行。
+        width.value = entry.contentRect.width
+        height.value = entry.contentRect.height
+    })
+    observer.observe(shell.value!)
     window.addEventListener('keydown', onEscape)
 })
 onBeforeUnmount(() => {
-    compactViewport.removeEventListener('change', onViewportChange)
+    observer.disconnect()
     window.removeEventListener('keydown', onEscape)
 })
 watch(mode, closeDrawers) // 切换导航模式后不遗留遮罩
 
-// 空对话：没有历史也没有草稿（输入岛因此垂直居中）。
-const empty = computed(() => !chat.history.length && !chat.draft)
 // home：没打开会话（chat.current 为空）且 sessions 模组填了 home 组件时，由它接管主区域。
 const showHome = computed(() => chat.current === '' && ui.home.length > 0)
 
@@ -142,12 +155,16 @@ function enter(event: KeyboardEvent) {
 // kima 输入框的 modelValue 类型是 string | number | boolean | null，统一转成字符串存。
 function onInput(value: string | number | boolean | null) {
     input.value = value == null ? '' : String(value)
+    const textarea = document.activeElement instanceof HTMLTextAreaElement ? document.activeElement : null
+    if (textarea?.classList.contains('composer-textarea')) {
+        textarea.style.height = 'auto'
+        textarea.style.height = `${Math.min(textarea.scrollHeight, inputLimit.value)}px`
+    }
 }
 
-// 消息开始滚动后加强顶栏层级，距离底部 80px 内继续跟随。
+// 距离底部 80px 内继续跟随。
 function onScroll(event: Event) {
     const element = event.target as HTMLElement
-    floated.value = element.scrollTop > 8
     following.value = element.scrollHeight - element.scrollTop - element.clientHeight < 80
 }
 
@@ -169,8 +186,7 @@ watch(
 watch(
     () => chat.current,
     () => {
-        void closeDrawers() // 切换会话后收起手机导航
-        floated.value = false // 切换会话从该会话最新内容开始
+        closeDrawers() // 切换会话后收起手机导航
         void nextTick(scrollToLatest)
     },
 )
@@ -178,18 +194,21 @@ watch(
 
 <template>
     <m3e-theme :color="SEED" scheme="auto" motion="expressive">
-        <div class="shell">
-            <!-- 顶部标签模式：顶栏上方一条标签栏（sessions 模组填）；这个模式侧栏隐藏，照 opencode。 -->
-            <nav v-if="mode === 'tabs' && ui.tabs.length" class="tabs" aria-label="会话标签">
-                <component :is="item" v-for="(item, index) in ui.tabs" :key="index" />
-            </nav>
+        <div ref="shell" class="shell">
+            <!-- 旋转屏幕时移动现有标签，保留排序、菜单和滚动状态。 -->
+            <Teleport v-if="mode === 'tabs' && ui.tabs.length" defer to="#bar-title" :disabled="!inlineTabs">
+                <nav class="tabs" aria-label="会话标签">
+                    <component :is="item" v-for="(item, index) in ui.tabs" :key="index" />
+                </nav>
+            </Teleport>
             <m3e-drawer-container
                 ref="drawer"
                 class="body"
                 :start="sidebarOpen"
                 :end="asideOpen"
-                :start-mode="compact ? 'over' : 'side'"
-                :end-mode="compact ? 'over' : 'side'"
+                :style="{ '--panel-width': `${panelWidth}px` }"
+                :start-mode="navigationOver ? 'over' : 'side'"
+                :end-mode="detailsOver ? 'over' : 'side'"
                 @change.self="onDrawerChange"
             >
                 <!-- 完整收起侧栏，避免把模组的文字和可聚焦按钮裁成半截。 -->
@@ -201,11 +220,11 @@ watch(
                     class="sidebar"
                     aria-label="侧栏导航"
                 >
-                    <div v-if="compact" class="drawer__header">
+                    <div v-if="navigationOver" class="drawer__header">
                         <span>导航</span>
                         <KimaButton
                             variant="text"
-                            icon="mdi:close"
+                            icon="hugeicons:cancel-01"
                             title="关闭导航"
                             aria-label="关闭导航"
                             @click="closeDrawers"
@@ -216,134 +235,166 @@ watch(
                     </div>
                 </aside>
                 <main class="main">
-                    <!-- 顶栏独立占单行，标题省略，额外操作横向滚动。 -->
-                    <header class="topbar" :class="{ 'topbar--floated': floated }">
-                        <div class="topbar__inner">
-                            <div class="topbar__side">
-                                <KimaButton
-                                    v-if="mode === 'sidebar' && ui.sidebar.length"
-                                    variant="text"
-                                    :icon="sidebarOpen ? 'mdi:menu-open' : 'mdi:menu'"
-                                    :title="sidebarOpen ? '收起侧栏' : '展开侧栏'"
-                                    :aria-label="sidebarOpen ? '收起侧栏' : '展开侧栏'"
-                                    :aria-expanded="sidebarOpen"
-                                    aria-controls="navigation"
-                                    @click="toggleSidebar"
-                                />
-                                <KimaButton
-                                    v-if="ui.tabs.length && ui.sidebar.length"
-                                    variant="text"
-                                    :icon="mode === 'sidebar' ? 'mdi:tab' : 'mdi:view-column'"
-                                    :title="mode === 'sidebar' ? '切换到顶部标签页' : '切换到侧栏'"
-                                    :aria-label="mode === 'sidebar' ? '切换到顶部标签页' : '切换到侧栏'"
-                                    @click="mode = mode === 'sidebar' ? 'tabs' : 'sidebar'"
-                                />
-                                <KimaButton
-                                    v-if="compact && ui.aside.length"
-                                    variant="text"
-                                    icon="mdi:dock-right"
-                                    title="打开详情"
-                                    aria-label="打开详情"
-                                    :aria-expanded="asideOpen"
-                                    aria-controls="details"
-                                    @click="toggleDetails"
-                                />
-                            </div>
-                            <div v-if="ui.title.length" class="topbar__title">
-                                <component :is="item" v-for="(item, index) in ui.title" :key="index" />
-                            </div>
-                            <div v-if="ui.header.length || ui.topbar.length" class="topbar__side topbar__side--right">
-                                <component :is="item" v-for="(item, index) in ui.header" :key="index" />
-                                <component :is="item" v-for="(item, index) in ui.topbar" :key="index" />
-                            </div>
+                    <!-- 低频操作收入更多菜单，标题独占中间的剩余空间。 -->
+                    <m3e-app-bar :for="showHome ? 'home' : 'messages'" :centered="!inlineTabs">
+                        <div slot="leading" class="topbar__side">
+                            <KimaButton
+                                v-if="mode === 'sidebar' && ui.sidebar.length"
+                                variant="text"
+                                :icon="sidebarOpen ? 'hugeicons:sidebar-left' : 'hugeicons:menu-01'"
+                                :title="sidebarOpen ? '收起侧栏' : '展开侧栏'"
+                                :aria-label="sidebarOpen ? '收起侧栏' : '展开侧栏'"
+                                :aria-expanded="sidebarOpen"
+                                aria-controls="navigation"
+                                @click="toggleDrawer($event, 'navigation')"
+                            />
+                            <KimaButton
+                                v-if="detailsOver && ui.aside.length"
+                                variant="text"
+                                icon="hugeicons:sidebar-right"
+                                title="打开详情"
+                                aria-label="打开详情"
+                                :aria-expanded="asideOpen"
+                                aria-controls="details"
+                                @click="toggleDrawer($event, 'details')"
+                            />
                         </div>
-                    </header>
-                    <!-- 主区域：三行网格。平时消息 1fr、输入岛 auto、底部垫层 0；
-                         空对话且没有 home 时底部垫层变 1fr，把输入岛顶到垂直居中，行高过渡就是弹簧动效。 -->
-                    <div class="stage" :class="{ 'stage--empty': empty && !showHome }">
-                        <div v-if="!showHome" ref="list" class="messages" @scroll="onScroll">
+                        <div id="bar-title" slot="title" class="topbar__title">
+                            <component :is="item" v-for="(item, index) in ui.title" :key="index" />
+                        </div>
+                        <div slot="trailing" class="topbar__side">
+                            <component :is="item" v-for="(item, index) in ui.header" :key="index" />
+                            <component :is="item" v-for="(item, index) in ui.topbar" :key="index" />
+                            <template v-if="ui.menu.length || (ui.tabs.length && ui.sidebar.length)">
+                                <KimaButton
+                                    variant="text"
+                                    icon="hugeicons:more-horizontal"
+                                    title="更多"
+                                    aria-label="更多"
+                                    aria-haspopup="menu"
+                                    aria-controls="more"
+                                    :aria-expanded="expanded"
+                                    @click="more?.toggle($event.currentTarget as HTMLElement)"
+                                />
+                                <m3e-menu id="more" ref="more" @toggle="expanded = more?.isOpen ?? false">
+                                    <m3e-menu-item
+                                        v-if="ui.tabs.length && ui.sidebar.length"
+                                        @click="preferredMode = mode === 'sidebar' ? 'tabs' : 'sidebar'"
+                                    >
+                                        <KimaIcon
+                                            slot="icon"
+                                            :icon="mode === 'sidebar' ? 'hugeicons:browser' : 'hugeicons:sidebar-left'"
+                                            :size="20"
+                                        />
+                                        {{ mode === 'sidebar' ? '切换到顶部标签页' : '切换到侧栏' }}
+                                    </m3e-menu-item>
+                                    <component :is="item" v-for="(item, index) in ui.menu" :key="index" />
+                                </m3e-menu>
+                            </template>
+                        </div>
+                    </m3e-app-bar>
+                    <!-- 主区域：消息区占据剩余高度，输入区自然位于底部。 -->
+                    <div class="stage">
+                        <div v-if="!showHome" id="messages" ref="list" class="messages" @scroll="onScroll">
                             <template v-for="(message, index) in visible" :key="message.id ?? index">
                                 <component :is="renderMessage" v-if="renderMessage" :message="message" />
-                                <div v-else class="message" :class="`message--${message.role}`">
+                                <div v-else class="message" :class="{ 'message--user': message.role === 'user' }">
                                     {{ messageText(message) }}
                                 </div>
                                 <component :is="renderFooter" v-if="renderFooter" :message="message" />
                             </template>
                             <template v-if="draft">
-                                <component :is="renderMessage" v-if="renderMessage" :message="draft" />
-                                <div v-else class="message message--assistant">{{ chat.draft }}</div>
+                                <component :is="renderMessage" v-if="renderMessage" :message="draft" draft />
+                                <div v-else class="message">{{ chat.draft }}</div>
                             </template>
                             <p v-if="chat.error && !chat.error.kind" class="error">{{ chat.error.message }}</p>
                         </div>
                         <!-- 没打开会话且 ui.home 填了组件：home 接管主区域（sessions 模组填）。 -->
-                        <div v-else class="home">
+                        <div v-else id="home" class="home">
                             <component :is="item" v-for="(item, index) in ui.home" :key="index" />
                         </div>
-                        <!-- 输入岛：审批卡片（ui.approvals）在上，岛卡片在下。 -->
+                        <!-- 审批在输入框上方，发送和停止位于工具行末尾。 -->
                         <div v-if="!showHome" class="dock">
                             <KimaButton
                                 v-if="!following"
                                 class="latest"
                                 variant="tonal"
-                                icon="mdi:arrow-down"
+                                icon="hugeicons:arrow-down-02"
                                 @click="scrollToLatest"
                                 >回到最新</KimaButton
                             >
                             <div v-if="ui.approvals.length" class="approvals">
                                 <component :is="item" v-for="(item, index) in ui.approvals" :key="index" />
                             </div>
-                            <form class="composer" @submit.prevent="submit">
-                                <KimaInput
-                                    class="composer__input"
-                                    multiline
-                                    grow
-                                    :rows="2"
-                                    :max-height="200"
-                                    :model-value="input"
-                                    :placeholder="
-                                        chat.ready
-                                            ? '输入消息，Enter 发送，Shift+Enter 换行'
-                                            : '还没有选择模型，先去设置里选一个'
-                                    "
-                                    @update:model-value="onInput"
-                                    @keydown.enter="enter"
-                                />
-                                <div class="composer__bar">
-                                    <div class="composer__tools">
-                                        <component :is="item" v-for="(item, index) in ui.compose" :key="index" />
-                                    </div>
-                                    <!-- 基座仅有的两个业务按钮：在跑 = 停止（错误色），有文字且 ready = 发送（主色），其余禁用。 -->
+                            <form @submit.prevent="submit">
+                                <component v-if="ui.composerLayout[0]" :is="ui.composerLayout[0]">
+                                    <template #input>
+                                        <textarea
+                                            class="composer-textarea"
+                                            :value="input"
+                                            :placeholder="chat.ready ? '输入消息' : '请先选择模型'"
+                                            rows="1"
+                                            @input="onInput(($event.target as HTMLTextAreaElement).value)"
+                                            @keydown.enter="enter"
+                                        />
+                                    </template>
+                                    <template #submit>
+                                        <KimaButton
+                                            v-if="chat.run !== null"
+                                            variant="filled"
+                                            danger
+                                            icon="hugeicons:stop"
+                                            title="停止"
+                                            aria-label="停止生成"
+                                            @click="chat.stop()"
+                                        />
+                                        <KimaButton
+                                            v-else
+                                            type="submit"
+                                            variant="filled"
+                                            icon="hugeicons:arrow-up-01"
+                                            title="发送"
+                                            aria-label="发送消息"
+                                            :disabled="!input.trim() || !chat.ready"
+                                        />
+                                    </template>
+                                </component>
+                                <template v-else>
+                                    <KimaInput
+                                        :model-value="input"
+                                        :placeholder="chat.ready ? '输入消息' : '请先选择模型'"
+                                        @update:model-value="onInput"
+                                        @keydown.enter="enter"
+                                    />
                                     <KimaButton
                                         v-if="chat.run !== null"
                                         variant="filled"
                                         danger
-                                        icon="mdi:stop"
+                                        icon="hugeicons:stop"
                                         title="停止"
                                         aria-label="停止生成"
                                         @click="chat.stop()"
                                     />
                                     <KimaButton
                                         v-else
-                                        class="composer__send"
                                         type="submit"
                                         variant="filled"
-                                        icon="mdi:send"
+                                        icon="hugeicons:sent"
                                         title="发送"
                                         aria-label="发送消息"
                                         :disabled="!input.trim() || !chat.ready"
                                     />
-                                </div>
+                                </template>
                             </form>
                         </div>
-                        <div class="stage__fill"></div>
                     </div>
                 </main>
                 <aside v-if="ui.aside.length" id="details" ref="details" slot="end" class="aside" aria-label="会话详情">
-                    <div v-if="compact" class="drawer__header">
+                    <div v-if="detailsOver" class="drawer__header">
                         <span>会话详情</span>
                         <KimaButton
                             variant="text"
-                            icon="mdi:close"
+                            icon="hugeicons:cancel-01"
                             title="关闭详情"
                             aria-label="关闭详情"
                             @click="closeDrawers"
@@ -359,13 +410,6 @@ watch(
 <style>
 * {
     box-sizing: border-box;
-}
-
-:root {
-    /* M3 动效 token：空间弹簧（带过冲，给侧栏、输入岛停靠这类位置变化），
-       标准缓动（给颜色和文字，200ms）。按钮按压的动效 kima 组件自带。 */
-    --spring-spatial: cubic-bezier(0.34, 1.56, 0.64, 1);
-    --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 }
 
 body {
@@ -393,6 +437,12 @@ body {
 </style>
 
 <style scoped>
+.composer-textarea {
+    display: block;
+    height: 52px;
+    overflow-y: auto;
+}
+
 m3e-theme {
     display: block;
     height: 100vh;
@@ -405,7 +455,6 @@ m3e-theme {
     flex-direction: column;
     height: 100%;
     min-width: 0;
-    background: var(--kima-surface);
 }
 
 .tabs {
@@ -420,9 +469,7 @@ m3e-theme {
 .body {
     flex: 1;
     min-height: 0;
-    --m3e-drawer-container-width: 256px;
-    --m3e-drawer-container-color: var(--kima-surface-container-low);
-    --m3e-modal-drawer-container-color: var(--kima-surface-container);
+    --m3e-drawer-container-width: min(var(--panel-width), calc(100vw - 56px));
 }
 
 .sidebar {
@@ -440,147 +487,75 @@ m3e-theme {
 }
 
 .main {
-    position: relative;
     display: flex;
     flex: 1;
     flex-direction: column;
     min-width: 0;
     height: 100%;
     overflow: hidden;
-    border: 1px solid var(--kima-outline-variant);
-    border-bottom: 0;
-    border-radius: 24px 24px 0 0;
-    background: var(--kima-surface);
-}
-
-.topbar {
-    position: relative;
-    flex-shrink: 0;
-    z-index: 2;
-    padding: 4px 16px;
-}
-
-.topbar__inner {
-    display: grid;
-    grid-template-columns: 1fr minmax(0, 36%) 1fr;
-    align-items: center;
-    gap: 8px;
-    height: 48px;
-    padding: 0 8px;
-    border-radius: 24px;
-    transition: background-color 200ms var(--ease-standard);
-}
-
-/* 消息滚到顶栏下方，胶囊背景才浮现（surfaceContainerLow）。 */
-.topbar--floated .topbar__inner {
-    background: var(--kima-surface-container-low);
+    container-type: inline-size;
 }
 
 .topbar__side {
     display: flex;
     align-items: center;
     gap: 4px;
-    min-width: 0;
-}
-
-.topbar__side--right {
-    grid-column: 3;
-    justify-content: flex-end;
-    justify-self: end;
-    overflow-x: auto;
-    scrollbar-width: thin;
-}
-
-.topbar__side :deep(button) {
-    flex-shrink: 0;
-}
-
-.topbar__side--right > :deep(*) {
-    flex-shrink: 0;
 }
 
 .topbar__title {
-    grid-column: 2;
-    display: flex;
-    justify-self: center;
-    align-items: center;
-    justify-content: center;
     min-width: 0;
-    max-width: 100%;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    font-size: 15px;
-    font-weight: 600;
-    line-height: 1.4;
 }
 
-.topbar__title > :deep(*) {
-    min-width: 0;
-    max-width: 100%;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+.topbar__title:has(.tabs) {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.topbar__title .tabs {
+    order: -1;
+    flex: 1;
+    padding: 0;
 }
 
 .stage {
-    display: grid;
+    --gutter: max(clamp(12px, 4cqi, 32px), (100cqi - 752px) / 2);
+    display: flex;
     flex: 1;
+    flex-direction: column;
     min-height: 0;
-    grid-template-rows: 1fr auto 0fr;
-    transition: grid-template-rows 450ms var(--spring-spatial);
-}
-
-/* 空对话且没有 home：底部垫层占一半，输入岛垂直居中。 */
-.stage--empty {
-    grid-template-rows: 1fr auto 1fr;
 }
 
 .messages {
     display: flex;
+    flex: 1;
     flex-direction: column;
     gap: 20px;
     width: 100%;
     min-height: 0;
     margin: 0 auto;
-    padding: 20px max(24px, calc((100% - 752px) / 2)) 24px;
+    padding: 20px var(--gutter) 24px;
     overflow-y: auto;
     overscroll-behavior: contain;
-    scrollbar-gutter: stable;
+    scrollbar-width: thin;
     overflow-wrap: anywhere;
 }
 
-/* 模组消息组件是槽位根节点，固定自然高度，长消息由消息区滚动承载。 */
-.messages > :deep(*) {
-    flex: 0 0 auto;
+/* 模组根节点保留自然高度，长消息由列表滚动。 */
+.messages > * {
+    flex-shrink: 0;
 }
 
 .message {
-    flex-shrink: 0;
-    max-width: 75%;
-    padding: 8px 14px;
-    border-radius: 16px;
     white-space: pre-wrap;
-    line-height: 1.6;
 }
 
 .message--user {
     align-self: flex-end;
-    color: var(--kima-on-primary-container);
-    background: var(--kima-primary-container);
-}
-
-.message--assistant {
-    align-self: stretch;
-    max-width: 100%;
-    padding: 0;
-    border-radius: 0;
-}
-
-.message--tool {
-    align-self: flex-start;
-    font-size: 13px;
-    color: var(--kima-on-surface-variant);
+    max-width: 75%;
 }
 
 .error {
@@ -597,87 +572,39 @@ m3e-theme {
     overflow-y: auto;
 }
 
-/* 输入岛停靠位：审批卡片在上，岛卡片在下，和消息区同宽居中。 */
+/* 输入区和消息区同宽居中。 */
 .dock {
-    position: relative;
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    width: min(800px, 100%);
-    margin: 0 auto;
-    padding: 0 24px max(20px, env(safe-area-inset-bottom));
+    margin-inline: var(--gutter);
+    padding-bottom: max(clamp(6px, 2dvh, 20px), env(safe-area-inset-bottom));
     min-height: 0;
     max-height: 100%;
     overflow-y: auto;
 }
 
+.dock :deep(form) {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
 .latest {
+    margin-bottom: 8px;
     align-self: center;
     flex-shrink: 0;
 }
 
-.approvals {
+.approvals:has(> *) {
+    margin-bottom: 8px;
     min-height: 0;
     overflow-y: auto;
-}
-
-.composer {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 12px;
-    border: 1px solid var(--kima-outline-variant);
-    border-radius: 28px; /* 容器级大圆角 */
-    background: var(--kima-surface-container);
-    transition:
-        border-color 200ms var(--ease-standard),
-        box-shadow 200ms var(--ease-standard);
-}
-
-.composer:focus-within {
-    border-color: var(--kima-primary);
-    box-shadow: 0 0 0 1px var(--kima-primary);
-}
-
-/* 输入框嵌在岛里：去掉它自带的边框和底色，容器外观由岛提供。 */
-.composer :deep(.kima-input) {
-    background: transparent;
-    border: 0;
-    box-shadow: none;
-}
-
-.composer__input :deep(textarea) {
-    font-size: 1rem;
-    line-height: 1.6;
-}
-
-.composer__bar {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.composer__send:disabled {
-    color: var(--kima-on-surface-variant);
-    background: var(--kima-surface-container-highest);
-    opacity: 0.72;
-}
-
-.composer__tools {
-    display: flex;
-    flex: 1;
-    align-items: center;
-    gap: 4px;
-    min-width: 0;
-    flex-wrap: wrap;
 }
 
 .aside {
     width: var(--m3e-drawer-container-width);
     padding: 16px;
-    border-left: 1px solid var(--kima-outline-variant);
     overflow-y: auto;
-    background: var(--kima-surface-container-low);
 }
 
 .drawer__header {
@@ -687,63 +614,5 @@ m3e-theme {
     justify-content: space-between;
     gap: 12px;
     padding: 12px 16px 4px;
-    font-size: 16px;
-    font-weight: 600;
-}
-
-@media (max-width: 899px) {
-    .main {
-        border: 0;
-        border-radius: 0;
-    }
-
-    .sidebar,
-    .aside {
-        width: min(320px, calc(100vw - 56px));
-    }
-
-    .body {
-        --m3e-drawer-container-width: min(320px, calc(100vw - 56px));
-    }
-
-    .topbar {
-        padding: 4px 8px;
-    }
-
-    .topbar__inner {
-        grid-template-columns: auto minmax(0, 1fr) auto;
-        gap: 4px 8px;
-        padding: 0;
-    }
-
-    .topbar__side :deep(.kima-button) {
-        min-width: 44px;
-        min-height: 44px;
-    }
-
-    .topbar__title {
-        justify-content: flex-start;
-    }
-
-    .messages {
-        padding: 16px 16px 20px;
-    }
-
-    .dock {
-        padding: 0 12px max(12px, env(safe-area-inset-bottom));
-    }
-
-    .composer {
-        border-radius: 24px;
-        padding: 8px;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .stage,
-    .topbar__inner,
-    .composer {
-        transition: none;
-    }
 }
 </style>

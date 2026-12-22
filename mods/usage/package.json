@@ -1,9 +1,0 @@
-{
-    "name": "mod-usage",
-    "private": true,
-    "type": "module",
-    "dependencies": {
-        "frontend": "workspace:*",
-        "vue": "^3.5.48"
-    }
-}

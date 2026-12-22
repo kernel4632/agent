@@ -23,7 +23,7 @@ export async function compileSetup(componentPath: string) {
                     }))
                     builder.onLoad({ filter: /.*/, namespace: 'test-controls' }, () => ({
                         contents:
-                            'export default {}; export const KimaChoice = {}, KimaInput = {}, KimaButton = {}; export function applyKimaTheme() {}',
+                            'export default {}; export const KimaChoice = {}, KimaInput = {}, KimaButton = {}, KimaIcon = {}; export function applyKimaTheme() {}',
                         loader: 'js',
                     }))
                     builder.onLoad({ filter: /\.vue$/ }, async ({ path }) => ({
