@@ -4,17 +4,16 @@
 -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { applyKimaTheme, KimaButton } from '@kernel4632/kima'
+import { applyKimaTheme, KimaButton, KimaHint, KimaInput } from '@kernel4632/kima'
 import '@m3e/web/theme' // 注册 m3e-theme 元素：给里面的 m3e 组件生成 --md-sys-color-* 变量
 import { chat, messageReasoning, messageText, type RequestRecord, type Usage } from './app'
 
-// 主题种子色：kima（--kima-*）和 m3e（--md-sys-color-*）共用这一个来源。
-const SEED = '#6750a4'
+// 主题种子色（kima 1.8 的默认靛蓝）：kima（--kima-*）和 m3e（--md-sys-color-*）共用这一个来源。
+const SEED = '#596fd5'
 applyKimaTheme(SEED) // 写入 --kima-* 颜色变量；系统切换亮暗时 kima 自己重算
 
 const input = ref('')
 const list = ref<HTMLElement>()
-const box = ref<HTMLTextAreaElement>()
 const shell = ref<HTMLElement>()
 const following = ref(true) // 用户上翻后保持阅读位置，由“回到最新”恢复跟随
 const height = ref(window.innerHeight)
@@ -54,14 +53,17 @@ function compactReason(reason?: string) {
 }
 
 function seconds(ms: number) {
+    if (!Number.isFinite(ms)) return ''
     return ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(1)}s`
 }
 
-function requestMeta(request?: RequestRecord) {
+function requestMeta(request?: { model?: string; first?: number; duration?: number; usage?: RequestRecord['usage'] }) {
     if (!request) return ''
-    const parts = [request.model]
-    if (request.first !== undefined) parts.push(`首字 ${seconds(request.first)}`)
-    parts.push(`耗时 ${seconds(request.duration)}`)
+    const parts: string[] = []
+    if (request.model) parts.push(request.model)
+    if (request.first !== undefined && Number.isFinite(request.first)) parts.push(`首字 ${seconds(request.first)}`)
+    if (request.duration !== undefined && Number.isFinite(request.duration))
+        parts.push(`耗时 ${seconds(request.duration)}`)
     if (request.usage) {
         const tokens: string[] = []
         if (request.usage.input !== undefined) tokens.push(`输入 ${request.usage.input}`)
@@ -101,7 +103,6 @@ function submit() {
     const text = input.value.trim()
     if (!text || chat.run !== null || !chat.ready) return
     input.value = ''
-    void nextTick(resize)
     void chat.send(text)
 }
 
@@ -112,17 +113,8 @@ function enter(event: KeyboardEvent) {
     submit()
 }
 
-// 输入框随内容长高，最高到 inputLimit。
-function resize() {
-    const element = box.value
-    if (!element) return
-    element.style.height = 'auto'
-    element.style.height = `${Math.min(element.scrollHeight, inputLimit.value)}px`
-}
-
-function onInput(event: Event) {
-    input.value = (event.target as HTMLTextAreaElement).value
-    resize()
+function onInput(value: string | number | boolean | null) {
+    input.value = value == null ? '' : String(value)
 }
 
 // 距离底部 80px 内继续跟随。
@@ -178,7 +170,14 @@ watch(
                                 </details>
                                 <div v-if="message.role === 'compact'" class="compact__title">上下文已压缩</div>
                                 <div v-if="messageText(message)">{{ messageText(message) }}</div>
-                                <div v-if="message.request" class="meta">{{ requestMeta(message.request) }}</div>
+                                <div
+                                    v-if="
+                                        (message.role === 'assistant' || message.role === 'compact') && message.request
+                                    "
+                                    class="meta"
+                                >
+                                    {{ requestMeta(message.request) }}
+                                </div>
                             </div>
                         </template>
                         <details v-if="chat.reasoning" class="reasoning reasoning--live" open>
@@ -235,33 +234,37 @@ watch(
                             </div>
                         </div>
                         <form class="composer" @submit.prevent="submit">
-                            <textarea
-                                ref="box"
-                                class="composer-textarea"
-                                :value="input"
+                            <KimaInput
+                                multiline
+                                grow
+                                :rows="1"
+                                :max-height="inputLimit"
+                                background="transparent"
+                                :model-value="input"
                                 :placeholder="chat.ready ? '输入消息' : '请先选择模型'"
-                                rows="1"
-                                @input="onInput"
+                                @update:model-value="onInput"
                                 @keydown.enter="enter"
                             />
-                            <KimaButton
-                                v-if="chat.run !== null"
-                                variant="filled"
-                                danger
-                                icon="hugeicons:stop"
-                                title="停止"
-                                aria-label="停止生成"
-                                @click="chat.stop()"
-                            />
-                            <KimaButton
-                                v-else
-                                type="submit"
-                                variant="filled"
-                                icon="hugeicons:arrow-up-01"
-                                title="发送"
-                                aria-label="发送消息"
-                                :disabled="!input.trim() || !chat.ready"
-                            />
+                            <KimaHint v-if="chat.run !== null" text="停止" placement="top">
+                                <KimaButton
+                                    variant="filled"
+                                    danger
+                                    :padding="12"
+                                    icon="hugeicons:stop"
+                                    aria-label="停止生成"
+                                    @click="chat.stop()"
+                                />
+                            </KimaHint>
+                            <KimaHint v-else text="发送" placement="top">
+                                <KimaButton
+                                    type="submit"
+                                    variant="filled"
+                                    :padding="12"
+                                    icon="hugeicons:arrow-up-01"
+                                    aria-label="发送消息"
+                                    :disabled="!input.trim() || !chat.ready"
+                                />
+                            </KimaHint>
                         </form>
                     </div>
                 </div>
@@ -467,10 +470,11 @@ m3e-theme {
     overflow-wrap: anywhere;
 }
 
-/* 输入区和消息区同宽居中。 */
+/* 输入区和消息区同宽，左右居中。 */
 .dock {
     display: flex;
     flex-direction: column;
+    align-items: center;
     margin-inline: var(--gutter);
     padding-bottom: max(clamp(6px, 2dvh, 20px), env(safe-area-inset-bottom));
     min-height: 0;
@@ -488,6 +492,7 @@ m3e-theme {
     display: flex;
     flex-direction: column;
     gap: 8px;
+    width: 100%;
     margin-bottom: 8px;
 }
 
@@ -513,37 +518,21 @@ m3e-theme {
     display: flex;
     align-items: flex-end;
     gap: 8px;
+    width: 100%;
     min-width: 0;
-    padding: 12px 12px 12px 16px;
-    border: 1px solid color-mix(in srgb, var(--kima-on-surface) 9%, transparent);
+    padding: 10px 10px 10px 14px;
+    border: 0;
     border-radius: 26px;
-    background: color-mix(in srgb, var(--kima-on-surface) 5%, var(--kima-surface));
-    transition: border-color 120ms ease;
+    background: var(--kima-surface-container);
 }
 
-.composer:focus-within {
-    border-color: color-mix(in srgb, var(--kima-on-surface) 22%, transparent);
-}
-
-.composer-textarea {
-    display: block;
+.composer :deep(.kima-input) {
     flex: 1;
     min-width: 0;
-    min-height: 52px;
-    max-height: 200px;
-    padding: 2px;
-    border: 0;
-    outline: 0;
-    resize: none;
-    color: var(--kima-on-surface);
-    background: transparent;
-    font: inherit;
-    font-size: 17px;
-    line-height: 1.5;
-    overflow-y: auto;
+    padding: 0;
 }
 
-.composer-textarea::placeholder {
-    color: color-mix(in srgb, var(--kima-on-surface) 55%, transparent);
+.composer :deep(.kima-hint) {
+    flex: none;
 }
 </style>

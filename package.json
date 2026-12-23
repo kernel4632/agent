@@ -18,7 +18,7 @@
         "format": "prettier --write ."
     },
     "dependencies": {
-        "@kernel4632/kima": "^1.4.0",
+        "@kernel4632/kima": "^1.8.0",
         "@m3e/web": "^2.15.1",
         "lit": "^3.3.0",
         "tslib": "^2.8.1"

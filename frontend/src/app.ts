@@ -23,7 +23,8 @@ export interface Message {
     id?: string
     role: string
     content: unknown
-    request?: RequestRecord
+    // assistant / compact 带请求记录；error 带的是错误信息（kind、model、protocol、attempt）。
+    request?: Partial<RequestRecord> & { kind?: string; protocol?: string; attempt?: number }
 }
 
 // agent-core 挂到 assistant / compact 消息上的请求记录（request-end 事件里也有一份）。
