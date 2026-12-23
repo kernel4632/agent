@@ -1,10 +1,11 @@
 /*
-网页接口：四个，由 backend/app.ts 的 serve() 在模组加载完后挂上（routes(app)）。
+网页接口：五个，由 backend/app.ts 的 serve() 在模组加载完后挂上（routes(app)）。
 
     GET  /api/events   推送（SSE）。每条带编号「启动标记:序号」；补发规则（snapshot 还是逐条补发）只在 app.stream.deliver 决定，
                        重连编号走标准 Last-Event-ID 请求头。
     POST /api/send     { text } 调用 agent.send，马上返回 { run }；agent-core 的事件和这次调用的开始结束都从推送里来。
     POST /api/stop     调用 agent.stop()，原样返回它的结果。
+    POST /api/approve  { toolCallId, allow, reason? } 对等待中的工具审批做决定。
     GET  /*            前端页面：返回 frontend/dist 里的文件，找不到的回首页。
 
     import { routes } from './api'
@@ -30,12 +31,14 @@ export function routes(app: App) {
         ({ body, status }) => {
             const run = ++runs
             app.run = run
+            app.clearApprovals()
             app.stream.tail = []
             app.push({ type: 'send', run, text: body.text })
             const end = (event: { type: string; [key: string]: unknown }) => {
                 if (app.run === run) {
                     // 还是最新一次 send 才清状态，免得挤掉后来者
                     app.run = null
+                    app.clearApprovals()
                     app.stream.tail = []
                 }
                 app.push({ run, ...event })
@@ -53,7 +56,19 @@ export function routes(app: App) {
         { body: t.Object({ text: t.String() }) },
     )
 
-    app.http.post('/api/stop', () => app.agent?.stop())
+    app.http.post('/api/stop', () => {
+        app.clearApprovals()
+        return app.agent?.stop()
+    })
+
+    app.http.post(
+        '/api/approve',
+        ({ body, status }) =>
+            app.approve(body.toolCallId, body.allow, body.reason)
+                ? { ok: true }
+                : status(404, { error: '没有等待审批的工具' }),
+        { body: t.Object({ toolCallId: t.String(), allow: t.Boolean(), reason: t.Optional(t.String()) }) },
+    )
 
     // 其余路径给构建好的前端页面（bun start 先构建；dev 模式网页由 Vite 提供，这里用不到）。找不到的文件回首页。
     const dist = resolve(import.meta.dir, '../frontend/dist')

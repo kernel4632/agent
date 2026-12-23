@@ -13,11 +13,11 @@ load/         加载器：全项目唯一知道模组存在的地方
   web.ts        Vite 配置：/@mods 虚拟脚本 + viteConfig()
 backend/      后端：用 Elysia 把 agent-core 包成网页服务（单会话）
   app.ts        app 对象 + agent-core 桥 + 事件缓存（编号 / 补发）+ snapshot + serve
-  api.ts        四个网页接口：/api/events（推送）、/api/send、/api/stop、其余路径给前端页面
+  api.ts        五个网页接口：/api/events（推送）、/api/send、/api/stop、/api/approve、其余路径给前端页面
   config.ts     config.json 的路径、读、写
 frontend/     前端：Vue 聊天界面（单会话），网页和终端 TUI 共用同一份 chat 状态
-  src/App.vue     聊天界面本体：消息列表、输入框、发送/停止
-  src/app.ts      chat、messageText
+  src/App.vue     聊天界面本体：消息、思考、工具、压缩、审批、输入框、发送/停止
+  src/app.ts      chat、messageText、messageReasoning
   src/stream.ts   SSE 连接：snapshot 整份替换、tail 重放、事件喂给 chat.receive
   src/sse.ts      SSE 客户端：fetch + ReadableStream（浏览器和 Bun 都能跑），断线带编号重连
   src/main.ts     挂载 + connect()
@@ -156,7 +156,8 @@ app.onEvent = event => {
 `app` 上有：`config`（整份 config.json）、`agent`（agent-core 实例，还没有模型时是 `null`）、`http`（Elysia）、
 `run`（正在跑的那次 send 的编号，没在跑是 `null`）、
 `stream`（推送缓存：编号、序号、tail、最近的推送、连着的网页）、
-`apply()`（按 `config.core` 创建或更新 agent）、
+`approvals`（等待中的工具审批）、`apply()`（按 `config.core` 创建或更新 agent）、`approve()`（放行或拒绝审批）、
+`clearApprovals()`（清掉所有等待中的审批）、
 `ask()`（就是 `agent.send`）、`onEvent()`（agent-core 的每个事件先经过它）、`push()`（推一条事件给网页）、
 `snapshot()`（第一次连上时给网页的完整状态）、`serve()`。
 
@@ -168,12 +169,14 @@ app.onEvent = event => {
 
 ### 改前端
 
-前端导出 `chat` 和 `messageText`。模组 `import` 它们，直接改：
+前端导出 `chat`、`messageText` 和 `messageReasoning`。模组 `import` 它们，直接改：
 
 ```ts
 import { chat } from 'frontend'
 
-chat.history // agent-core 的 history；chat.draft 正在写出的回复；chat.run 正在跑的编号；chat.ready 有没有 agent
+chat.history // agent-core 的 history；chat.draft 正在写出的正文；chat.reasoning 正在写出的思考；
+// chat.tools 正在跑的工具；chat.compact 正在压缩；chat.retry 重试信息；chat.warnings 警告；chat.approvals 等待审批；
+// chat.answer 最后一次 send 的步数和用量；chat.run 正在跑的编号；chat.ready 有没有 agent
 
 // 每条推送都经过 chat.receive，包住它处理自己的事件或拦截
 const receive = chat.receive
@@ -294,11 +297,12 @@ app.apply = config => {
 
 ## 接口和连接
 
-| 接口              | 作用                                                               |
-| ----------------- | ------------------------------------------------------------------ |
-| `GET /api/events` | 推送（SSE）。每条带编号；第一次连上先发一条 `snapshot`，之后发增量 |
-| `POST /api/send`  | `{ text }` 调用 `agent.send`，马上返回 `{ run }`；结果从推送里来   |
-| `POST /api/stop`  | 调用 `agent.stop()`，原样返回它的结果                              |
+| 接口                | 作用                                                               |
+| ------------------- | ------------------------------------------------------------------ |
+| `GET /api/events`   | 推送（SSE）。每条带编号；第一次连上先发一条 `snapshot`，之后发增量 |
+| `POST /api/send`    | `{ text }` 调用 `agent.send`，马上返回 `{ run }`；结果从推送里来   |
+| `POST /api/stop`    | 调用 `agent.stop()`，原样返回它的结果                              |
+| `POST /api/approve` | `{ toolCallId, allow, reason? }` 对等待中的工具审批做决定          |
 
 网页只收一条推送。**第一次打开**收一条 snapshot 整份替换，之后只收增量。每条推送都有编号，网页记下最后一个。
 
@@ -316,11 +320,14 @@ app.apply = config => {
 | `answer`              | 基座       | `{ run, answer }`：`agent.send` 返回了，`answer` 是 agent-core 原样的返回值                               |
 | `error`               | 基座       | `{ run, error }`：`agent.send` 抛错了，`error` 是 agent-core 原样的错误（用户停止时 `kind` 是 `aborted`） |
 | `ready`               | 基座       | 有了模型，agent 创建好了                                                                                  |
+| `approval-done`       | 基座       | `{ toolCallId, allowed }`：某个工具审批已有结果                                                           |
 | `模组名:事件名`       | 模组       | 模组自己定，比如设置模组的 `settings:config`                                                              |
 
 agent-core 一个实例一次只跑一件事，新的 `send` 会先停掉上一次，所以 `send` / `answer` / `error` 都带编号 `run`，网页按编号认结束。
 
-`snapshot` 只放 agent-core 的原始数据：`history`、`ready`、`run`，以及 `tail`——这次 send 里最后一条 `message` 之后的 agent-core 事件（history 里还没有的部分）。
+`tool-approve` 里的 `deny` 函数经 JSON 会丢；网页用 `POST /api/approve` 回答，后端调用 `deny()` 或放行。等待中的审批随 `snapshot` 一起发。
+
+`snapshot` 只放 agent-core 的原始数据：`history`、`ready`、`run`、`approvals`，以及 `tail`——这次 send 里最后一条 `message` 之后的 agent-core 事件（history 里还没有的部分）。
 回复到一半刷新时，网页把 `tail` 重放一遍，写到一半的回复就回来了。拼接文字只在网页里做，那是显示，不改数据。
 
 模组用 `app.http.get / post / put(...)` 加接口。其余路径返回构建好的前端页面。

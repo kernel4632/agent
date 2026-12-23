@@ -7,11 +7,14 @@ app 上有什么（模组 import 它，直接改字段）：
     app.http       Elysia 实例，直接 app.http.get('/api/xxx', ...) 加接口
     app.run        正在跑的那次 send 的编号；没在跑是 null
     app.stream     推送缓存：epoch（启动标记）、seq（最后序号）、tail、recent（最近的推送）、listeners（连着的网页）、keep（缓存容量）、deliver()（补发规则）
+    app.approvals  正在等用户决定的工具审批（toolCallId → 待决定）
     app.apply      让一份配置生效：按 config.core 创建或更新 agent
+    app.approve    对某个等待中的工具审批做决定：放行，或调用 deny() 拒绝
+    app.clearApprovals 清掉所有等待中的审批（停止、新消息、这次 send 结束时）
     app.ask        发一条消息（就是 agent.send）
     app.onEvent    agent-core 的每个事件先经过这里，再推给网页；模组包住它拦截
     app.push       推一条事件给所有网页；模组也用它推自己的事件（名字带上模组名，比如 settings:config）
-    app.snapshot() 第一次连上时给网页的完整状态：history、是否有 agent、正在跑的编号、tail
+    app.snapshot() 第一次连上时给网页的完整状态：history、是否有 agent、正在跑的编号、等待中的审批、tail
     app.serve      让配置生效 → 挂网页接口（api.ts 的 routes）→ 开始监听
 
 推给网页的事件：agent-core 的事件原样转发，外加 send() 这次调用本身的开始和结束：
@@ -19,11 +22,13 @@ app 上有什么（模组 import 它，直接改字段）：
     { type: 'answer', run, answer }                     send 返回了，answer 是 agent-core 原样的返回值
     { type: 'error', run, error }                       send 抛错了，error 是 agent-core 的错误（kind、message……）
     { type: 'ready' }                                   有了模型，agent 创建好了
+    { type: 'tool-approve', toolCallId, toolName }      agent-core 的审批请求（deny 函数经 JSON 会丢）
+    { type: 'approval-done', toolCallId, allowed }      某个工具审批已有结果
 
 编号和补发规则（接口在 api.ts）：每条推送带编号「启动标记:序号」，后端留住最近 app.stream.keep 条事件：
 - 重连时网页带上最后收到的编号（标准 Last-Event-ID 请求头），后端只补发它之后的事件；
 - 第一次打开、后端重启过（启动标记 app.stream.epoch 变了）、或漏得太多已经不在缓存里，才发一条 snapshot：
-  agent-core 的 history、是否有 agent、正在跑的编号，以及 tail（这次 send 里最后一条 message 之后的
+  agent-core 的 history、是否有 agent、正在跑的编号、等待中的审批，以及 tail（这次 send 里最后一条 message 之后的
   agent-core 事件，history 里还没有的部分）。网页把 tail 按顺序重放一遍，正在写出的回复就回来了。
 
     import { app } from 'backend'
@@ -58,11 +63,24 @@ export interface Stream {
     deliver(last: string | undefined, signal: AbortSignal): AsyncGenerator<Frame>
 }
 
+// 正在等用户决定的工具审批（给网页看的字段）。
+export interface Approval {
+    toolCallId: string
+    toolName: string
+}
+
+// 等待中的审批：deny 是 agent-core 给的方法，调用即拒绝；resolve 解开 agent-core 的等待。
+export interface PendingApproval extends Approval {
+    deny(reason?: string): void
+    resolve(): void
+}
+
 // 第一次连上时给网页的完整状态。
 export interface Snapshot {
     history: Agent['history']
     ready: boolean
     run: number | null
+    approvals: Approval[]
     tail: Pushed[]
 }
 
@@ -73,7 +91,10 @@ export interface App {
     http: Elysia
     run: number | null
     stream: Stream
+    approvals: Map<string, PendingApproval>
     apply(config: Config): void
+    approve(toolCallId: string, allow: boolean, reason?: string): boolean
+    clearApprovals(): void
     ask(text: string): Promise<unknown>
     onEvent(event: Event): unknown
     push(event: Pushed): void
@@ -86,6 +107,7 @@ export const app: App = {
     agent: null,
     http: new Elysia(),
     run: null,
+    approvals: new Map(),
     stream: {
         epoch: Date.now().toString(36), // 启动标记
         listeners: new Set(),
@@ -141,6 +163,25 @@ export const app: App = {
         }
     },
 
+    approve(toolCallId: string, allow: boolean, reason?: string) {
+        const pending = app.approvals.get(toolCallId)
+        if (!pending) return false
+        app.approvals.delete(toolCallId)
+        if (!allow) pending.deny(reason ?? '用户拒绝')
+        pending.resolve()
+        app.push({ type: 'approval-done', toolCallId, allowed: allow })
+        return true
+    },
+
+    clearApprovals() {
+        for (const [toolCallId, pending] of app.approvals) {
+            pending.deny('已取消')
+            pending.resolve()
+            app.push({ type: 'approval-done', toolCallId, allowed: false })
+        }
+        app.approvals.clear()
+    },
+
     async ask(text: string) {
         const agent = app.agent
         if (!agent) throw new Error('还没有选择模型，没有 agent')
@@ -149,6 +190,18 @@ export const app: App = {
 
     onEvent(event: Event): unknown {
         app.stream.tail = event.type === 'message' ? [] : [...app.stream.tail, event] // 每写进一条 message，tail 从头开始
+        if (event.type === 'tool-approve') {
+            // 审批要等用户决定：先推给网页（deny 函数经 JSON 会丢），返回 Promise 让 agent-core 等。
+            app.push({ type: 'tool-approve', toolCallId: event.toolCallId, toolName: event.toolName })
+            return new Promise<void>(resolve => {
+                app.approvals.set(event.toolCallId, {
+                    toolCallId: event.toolCallId,
+                    toolName: event.toolName,
+                    deny: reason => event.deny(reason),
+                    resolve,
+                })
+            })
+        }
         app.push(event)
         return undefined
     },
@@ -164,12 +217,13 @@ export const app: App = {
         for (const listener of app.stream.listeners) listener()
     },
 
-    // 第一次连上时给网页的完整状态：history、是否有 agent、正在跑的编号，以及 tail。
+    // 第一次连上时给网页的完整状态：history、是否有 agent、正在跑的编号、等待中的审批，以及 tail。
     snapshot(): Snapshot {
         return {
             history: app.agent?.history ?? [],
             ready: app.agent !== null,
             run: app.run,
+            approvals: [...app.approvals.values()].map(({ toolCallId, toolName }) => ({ toolCallId, toolName })),
             tail: app.stream.tail,
         }
     },
