@@ -4,7 +4,6 @@
                                    history（agent-core 的 history）、draft（正在写出的正文）、reasoning（正在写出的思考）、
                                    compact（正在压缩上下文：原因、流式总结）、retry（请求失败后的重试信息）、
                                    warnings（agent-core 的 warning 事件）、
-                                   answer（最后一次 send 的步数和用量）、
                                    run（正在跑的那次 send 的编号，null = 没在跑）、ready（有没有 agent，false = 还没选模型）、
                                    error（最后一次 send 抛的错，原样）、send()、stop()
                                    receive(event)  每条推送都经过它；模组包住它，处理自己的事件或拦截
@@ -22,26 +21,6 @@ export interface Message {
     id?: string
     role: string
     content: unknown
-    // assistant / compact 带请求记录；error 带的是错误信息（kind、model、protocol、attempt）。
-    request?: Partial<RequestRecord> & { kind?: string; protocol?: string; attempt?: number }
-}
-
-// agent-core 挂到 assistant / compact 消息上的请求记录（request-end 事件里也有一份）。
-export interface RequestRecord {
-    model: string
-    start: number
-    first?: number
-    duration: number
-    usage?: { input?: number; output?: number; cacheRead?: number; cacheWrite?: number }
-}
-
-// agent-core 的用量（answer、compact-end 等处）。
-export interface Usage {
-    inputTokens: number
-    outputTokens: number
-    totalTokens: number
-    cacheReadTokens: number
-    cacheWriteTokens: number
 }
 
 // 把一条消息里给人看的部分拼成文字：正文、工具调用、工具结果。网页和 TUI 共用。
@@ -77,7 +56,6 @@ export const chat = reactive({
     compact: null as null | { reason: string; text: string; reasoning: string },
     retry: null as null | { attempt: number; message: string; delay: number; maxTries?: number },
     warnings: [] as string[],
-    answer: null as null | { reason: string; steps: number; usage: Usage },
     run: null as number | null,
     ready: false,
     error: null as null | { kind?: string; message: string },
@@ -145,7 +123,6 @@ export const chat = reactive({
             chat.compact = null
             chat.retry = null
             chat.warnings = []
-            chat.answer = null
         } else if (event.type === 'answer' || event.type === 'error') {
             if (chat.run === event.run) {
                 chat.run = null
@@ -153,9 +130,6 @@ export const chat = reactive({
                 chat.reasoning = ''
                 chat.compact = null
                 chat.retry = null
-                if (event.type === 'answer' && event.answer?.usage) {
-                    chat.answer = { reason: event.answer.reason, steps: event.answer.steps, usage: event.answer.usage }
-                }
             }
             if (event.type === 'error') chat.error = event.error
         } else if (event.type === 'ready') chat.ready = true

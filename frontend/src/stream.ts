@@ -28,7 +28,6 @@ export function connect(base = '') {
                 compact: null,
                 retry: null,
                 warnings: [],
-                answer: null,
                 error: null,
             })
             for (const item of tail) chat.receive(item)

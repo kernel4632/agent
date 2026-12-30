@@ -104,10 +104,6 @@ const status = computed(() => {
             <Text v-if="chat.retry" dim>
                 请求失败：{{ chat.retry.message }}，{{ Math.round(chat.retry.delay / 1000) }} 秒后重试
             </Text>
-            <Text v-if="chat.answer" dim>
-                本次 {{ chat.answer.steps }} 步 · 输入 {{ chat.answer.usage.inputTokens }} / 输出
-                {{ chat.answer.usage.outputTokens }}
-            </Text>
             <component :is="item" v-for="(item, index) in tui.messages" :key="'m' + index" />
         </Box>
         <Box :paddingX="1" :gap="1">
