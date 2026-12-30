@@ -45,11 +45,6 @@ const SPECIAL = new Set([
 ])
 
 onKeyDown(key => {
-    const approval = chat.approvals[0]
-    if (approval && (key.name === 'y' || key.name === 'n')) {
-        void chat.approve(approval.toolCallId, key.name === 'y', key.name === 'n' ? '用户拒绝' : undefined, base)
-        return
-    }
     if (key.name === 'return') send()
     else if (key.name === 'escape') {
         if (chat.run !== null) void chat.stop(base)
@@ -63,11 +58,9 @@ onKeyDown(key => {
     }
 })
 
-// 状态行：错误 > 审批 > 压缩 > 重试 > 正在跑 > 没选模型 > 快捷键提示。
+// 状态行：错误 > 压缩 > 重试 > 正在跑 > 没选模型 > 快捷键提示。
 const status = computed(() => {
     if (chat.error) return chat.error.message
-    const approval = chat.approvals[0]
-    if (approval) return `工具 ${approval.toolName} 要执行：y 允许 / n 拒绝`
     if (chat.compact) return '正在压缩上下文…'
     if (chat.retry) return `请求失败：${chat.retry.message}，${Math.round(chat.retry.delay / 1000)} 秒后重试`
     if (chat.run !== null) return '正在思考… Esc 打断'

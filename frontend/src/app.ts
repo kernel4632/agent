@@ -4,12 +4,12 @@
                                    history（agent-core 的 history）、draft（正在写出的正文）、reasoning（正在写出的思考）、
                                    tools（正在跑的工具：参数、输出、状态、起止时间）、
                                    compact（正在压缩上下文：原因、流式总结）、retry（请求失败后的重试信息）、
-                                   warnings（agent-core 的 warning 事件）、approvals（等待用户决定的工具审批）、
+                                   warnings（agent-core 的 warning 事件）、
                                    answer（最后一次 send 的步数和用量）、
                                    run（正在跑的那次 send 的编号，null = 没在跑）、ready（有没有 agent，false = 还没选模型）、
-                                   error（最后一次 send 抛的错，原样）、send()、stop()、approve()（放行或拒绝某个工具审批）
+                                   error（最后一次 send 抛的错，原样）、send()、stop()
                                    receive(event)  每条推送都经过它；模组包住它，处理自己的事件或拦截
-                                   send / stop / approve 的 base 参数是后端地址：网页不传（同源相对路径），终端 TUI 传 http://127.0.0.1:端口
+                                   send / stop 的 base 参数是后端地址：网页不传（同源相对路径），终端 TUI 传 http://127.0.0.1:端口
     messageText(message)           把一条消息给人看的部分拼成文字（正文、工具调用、工具结果），网页和 TUI 共用
     messageReasoning(message)      把一条消息里的思考块拼成文字，网页和 TUI 共用
 
@@ -43,12 +43,6 @@ export interface Usage {
     totalTokens: number
     cacheReadTokens: number
     cacheWriteTokens: number
-}
-
-// 正在等用户决定的工具审批。
-export interface Approval {
-    toolCallId: string
-    toolName: string
 }
 
 // 正在跑的工具（来自 tool-input-* / tool-call / tool-run / tool-output / tool-result 事件）。
@@ -119,7 +113,6 @@ export const chat = reactive({
     compact: null as null | { reason: string; text: string; reasoning: string },
     retry: null as null | { attempt: number; message: string; delay: number; maxTries?: number },
     warnings: [] as string[],
-    approvals: [] as Approval[],
     answer: null as null | { reason: string; steps: number; usage: Usage },
     run: null as number | null,
     ready: false,
@@ -135,14 +128,6 @@ export const chat = reactive({
 
     async stop(base = '') {
         await fetch(`${base}/api/stop`, { method: 'POST' })
-    },
-
-    async approve(toolCallId: string, allow: boolean, reason?: string, base = '') {
-        await fetch(`${base}/api/approve`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ toolCallId, allow, reason }),
-        })
     },
 
     // 只做显示：agent-core 的事件和 send 的开始结束，照着改界面上的状态。
@@ -217,12 +202,6 @@ export const chat = reactive({
             if (text && !tool.output.includes(text)) tool.output = tool.output ? `${tool.output}\n${text}` : text
             tool.start = result.start ?? tool.start
             tool.end = result.end
-        } else if (event.type === 'tool-approve') {
-            if (!chat.approvals.some(item => item.toolCallId === event.toolCallId)) {
-                chat.approvals.push({ toolCallId: event.toolCallId, toolName: event.toolName })
-            }
-        } else if (event.type === 'approval-done') {
-            chat.approvals = chat.approvals.filter(item => item.toolCallId !== event.toolCallId)
         } else if (event.type === 'send') {
             chat.run = event.run
             chat.error = null
@@ -232,7 +211,6 @@ export const chat = reactive({
             chat.compact = null
             chat.retry = null
             chat.warnings = []
-            chat.approvals = []
             chat.answer = null
         } else if (event.type === 'answer' || event.type === 'error') {
             if (chat.run === event.run) {
@@ -242,7 +220,6 @@ export const chat = reactive({
                 chat.tools = []
                 chat.compact = null
                 chat.retry = null
-                chat.approvals = []
                 if (event.type === 'answer' && event.answer?.usage) {
                     chat.answer = { reason: event.answer.reason, steps: event.answer.steps, usage: event.answer.usage }
                 }
