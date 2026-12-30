@@ -5,8 +5,8 @@
     const { build } = await import('vite')
     await build(await viteConfig())                                // 构建到 frontend/dist
 
-模组插件往网页注入一个 /@mods 脚本（排在前端自己的入口 /src/main.ts 前面），按加载顺序 import 每个模组的 frontend/index.ts。
-被关掉的模组不在里面。
+模组插件往网页注入一个 /@mods 脚本（排在前端自己的入口 /src/main.ts 前面）：先 import frontend 的 app.ts 命名空间，
+再按加载顺序 import 每个模组的 frontend/index.ts 并调用它导出的 setup(frontend)。被关掉的模组不在里面。
 */
 
 import { join } from 'node:path'
@@ -21,12 +21,17 @@ function modsPlugin(): Plugin {
         resolveId: source => (source === scripts ? scripts : undefined),
         load(source) {
             if (source !== scripts) return
-            const imports: string[] = []
+            const lines = [
+                `import * as frontend from ${JSON.stringify(slash(join(root, 'frontend', 'src', 'app.ts')))}`,
+            ]
             for (const mod of mods()) {
-                const frontend = entry(join(mod.dir, 'frontend'), 'index')
-                if (frontend) imports.push(`import ${JSON.stringify(slash(frontend))}`)
+                const file = entry(join(mod.dir, 'frontend'), 'index')
+                if (!file) continue
+                const name = `mod_${mod.name.replaceAll(/\W/g, '_')}`
+                lines.push(`import * as ${name} from ${JSON.stringify(slash(file))}`)
+                lines.push(`${name}.setup(frontend)`)
             }
-            return imports.join('\n')
+            return lines.join('\n')
         },
         transformIndexHtml: {
             order: 'pre',

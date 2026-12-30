@@ -1,8 +1,0 @@
-{
-    "name": "persistence",
-    "private": true,
-    "type": "module",
-    "dependencies": {
-        "backend": "workspace:*"
-    }
-}
