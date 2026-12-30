@@ -2,7 +2,6 @@
 前端里可以直接改的东西。都是 Vue 响应式对象，改了界面马上跟着变（终端 TUI 也在用 chat，见 cli/tui/）：
     chat                           这一个会话，内容都来自 agent-core，网页不改动：
                                    history（agent-core 的 history）、draft（正在写出的正文）、reasoning（正在写出的思考）、
-                                   tools（正在跑的工具：参数、输出、状态、起止时间）、
                                    compact（正在压缩上下文：原因、流式总结）、retry（请求失败后的重试信息）、
                                    warnings（agent-core 的 warning 事件）、
                                    answer（最后一次 send 的步数和用量）、
@@ -45,17 +44,6 @@ export interface Usage {
     cacheWriteTokens: number
 }
 
-// 正在跑的工具（来自 tool-input-* / tool-call / tool-run / tool-output / tool-result 事件）。
-export interface LiveTool {
-    toolCallId: string
-    toolName: string
-    input: string
-    output: string
-    status: 'writing' | 'ready' | 'running' | 'done' | 'error' | 'cancelled'
-    start?: number
-    end?: number
-}
-
 // 把一条消息里给人看的部分拼成文字：正文、工具调用、工具结果。网页和 TUI 共用。
 export function messageText(message: Message) {
     if (typeof message.content === 'string') return message.content
@@ -82,34 +70,10 @@ export function messageReasoning(message: Message) {
         .join('\n')
 }
 
-// 在 chat.tools 里找这个工具，没有就新建一条。
-function liveTool(toolCallId: string, toolName: string) {
-    let tool = chat.tools.find(item => item.toolCallId === toolCallId)
-    if (!tool) {
-        chat.tools.push({ toolCallId, toolName: toolName || '工具', input: '', output: '', status: 'writing' })
-        tool = chat.tools[chat.tools.length - 1]
-    }
-    return tool
-}
-
-// 把对象值写成看得懂的文字。
-function pretty(value: unknown) {
-    if (typeof value === 'string') return value
-    return JSON.stringify(value, null, 2) ?? ''
-}
-
-// 工具结果的文字：和 messageText 里 tool-result 的写法一致。
-function outputText(output: any) {
-    if (typeof output === 'string') return output
-    if (output === undefined) return ''
-    return JSON.stringify(output?.value ?? output) ?? ''
-}
-
 export const chat = reactive({
     history: [] as Message[],
     draft: '',
     reasoning: '',
-    tools: [] as LiveTool[],
     compact: null as null | { reason: string; text: string; reasoning: string },
     retry: null as null | { attempt: number; message: string; delay: number; maxTries?: number },
     warnings: [] as string[],
@@ -146,7 +110,6 @@ export const chat = reactive({
                 chat.draft = ''
                 chat.reasoning = ''
             }
-            if (event.message.role === 'tool') chat.tools = []
         } else if (event.type === 'request-start') {
             if (!event.compact) chat.retry = null // 新的一次尝试开始了
         } else if (event.type === 'request-error') {
@@ -157,10 +120,9 @@ export const chat = reactive({
                 } else chat.compact = null
                 return
             }
-            // 失败那次尝试里冒出来的正文、思考和工具作废（agent-core 不会写进 history）。
+            // 失败那次尝试里冒出来的正文和思考作废（agent-core 不会写进 history）。
             chat.draft = ''
             chat.reasoning = ''
-            chat.tools = []
             chat.retry = event.retry
                 ? {
                       attempt: event.attempt,
@@ -175,39 +137,11 @@ export const chat = reactive({
             chat.compact = { reason: event.reason, text: '', reasoning: '' }
         } else if (event.type === 'compact-end') {
             chat.compact = null
-        } else if (event.type === 'tool-input-start') {
-            liveTool(event.toolCallId, event.toolName)
-        } else if (event.type === 'tool-input-delta') {
-            const tool = chat.tools.find(item => item.toolCallId === event.toolCallId)
-            if (tool) tool.input += event.delta
-        } else if (event.type === 'tool-input-end') {
-            const tool = chat.tools.find(item => item.toolCallId === event.toolCallId)
-            if (tool) tool.status = 'ready'
-        } else if (event.type === 'tool-call') {
-            const tool = liveTool(event.call.toolCallId, event.call.toolName)
-            if (!tool.input) tool.input = event.call.invalid ?? pretty(event.call.input)
-            if (tool.status === 'writing') tool.status = 'ready'
-        } else if (event.type === 'tool-run') {
-            const tool = liveTool(event.toolCallId, event.toolName)
-            tool.status = 'running'
-            tool.start = event.start
-        } else if (event.type === 'tool-output') {
-            liveTool(event.toolCallId, '').output += event.data
-        } else if (event.type === 'tool-result') {
-            const result = event.result
-            const tool = liveTool(result.toolCallId, result.toolName)
-            tool.input = tool.input || pretty(result.input)
-            tool.status = result.error ? 'error' : result.cancelled ? 'cancelled' : 'done'
-            const text = result.error ?? (result.cancelled ? '已取消' : outputText(result.output))
-            if (text && !tool.output.includes(text)) tool.output = tool.output ? `${tool.output}\n${text}` : text
-            tool.start = result.start ?? tool.start
-            tool.end = result.end
         } else if (event.type === 'send') {
             chat.run = event.run
             chat.error = null
             chat.draft = ''
             chat.reasoning = ''
-            chat.tools = []
             chat.compact = null
             chat.retry = null
             chat.warnings = []
@@ -217,7 +151,6 @@ export const chat = reactive({
                 chat.run = null
                 chat.draft = ''
                 chat.reasoning = ''
-                chat.tools = []
                 chat.compact = null
                 chat.retry = null
                 if (event.type === 'answer' && event.answer?.usage) {

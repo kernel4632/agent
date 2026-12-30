@@ -25,7 +25,6 @@ export function connect(base = '') {
                 run,
                 draft: '',
                 reasoning: '',
-                tools: [],
                 compact: null,
                 retry: null,
                 warnings: [],

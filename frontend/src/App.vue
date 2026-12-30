@@ -1,5 +1,5 @@
 <!--
-聊天界面本体，Material 3 骨架：消息区 + 底部输入区。只管把 agent-core 的消息、流式回复、思考、工具、压缩、审批、错误画出来，并能发送、停止、审批。
+聊天界面本体，Material 3 骨架：消息区 + 底部输入区。只管把 agent-core 的消息、流式回复、思考、压缩、错误画出来，并能发送、停止。
 主题：kima 组件读 --kima-*（applyKimaTheme 从种子色生成），跟随系统亮暗。
 -->
 <script setup lang="ts">
@@ -27,21 +27,8 @@ onBeforeUnmount(() => {
     observer.disconnect()
 })
 
-// 显示的消息：有正文、思考或工具调用/结果的都显示（compact 总结也显示）。
+// 显示的消息：有正文或思考的都显示（compact 总结也显示）。
 const visible = computed(() => chat.history.filter(message => messageText(message) || messageReasoning(message)))
-
-const TOOL_STATUS: Record<string, string> = {
-    writing: '生成参数中',
-    ready: '等待执行',
-    running: '执行中',
-    done: '完成',
-    error: '出错',
-    cancelled: '已取消',
-}
-
-function toolStatus(status: string) {
-    return TOOL_STATUS[status] ?? status
-}
 
 const COMPACT_REASON: Record<string, string> = { auto: '自动', overflow: '超长', manual: '手动' }
 
@@ -56,10 +43,6 @@ function seconds(ms: number) {
 
 function retryText(retry: { attempt: number; message: string; delay: number } | null) {
     return retry ? `请求失败：${retry.message}，${seconds(retry.delay)} 后重试（第 ${retry.attempt} 次）` : ''
-}
-
-function toolDuration(tool: { start?: number; end?: number }) {
-    return tool.start !== undefined && tool.end !== undefined ? seconds(tool.end - tool.start) : ''
 }
 
 function submit() {
@@ -107,15 +90,6 @@ function onInput(value: string | number | boolean | null) {
                     <div class="reasoning__text">{{ chat.reasoning }}</div>
                 </details>
                 <div v-if="chat.draft" class="message">{{ chat.draft }}</div>
-                <div v-for="tool in chat.tools" :key="tool.toolCallId" class="tool">
-                    <div class="tool__header">
-                        <span class="tool__name">{{ tool.toolName }}</span>
-                        <span class="tool__status">{{ toolStatus(tool.status) }}</span>
-                        <span v-if="toolDuration(tool)" class="meta">{{ toolDuration(tool) }}</span>
-                    </div>
-                    <pre v-if="tool.input" class="tool__body">{{ tool.input }}</pre>
-                    <pre v-if="tool.output" class="tool__body">{{ tool.output }}</pre>
-                </div>
                 <div v-if="chat.compact" class="message message--compact">
                     <div class="compact__title">正在压缩上下文（{{ compactReason(chat.compact?.reason) }}）</div>
                     <details v-if="chat.compact?.reasoning" class="reasoning" open>
@@ -286,13 +260,6 @@ body {
     white-space: pre-wrap;
 }
 
-.meta {
-    margin-top: 4px;
-    color: var(--kima-on-surface-variant);
-    font-size: 0.8rem;
-    white-space: normal;
-}
-
 .error {
     align-self: flex-start;
     margin: 0;
@@ -308,47 +275,6 @@ body {
     color: var(--kima-on-surface-variant);
     font-size: 0.9rem;
     white-space: pre-wrap;
-}
-
-.tool {
-    padding: 10px 14px;
-    border: 1px solid var(--kima-outline-variant);
-    border-radius: 14px;
-    background: var(--kima-surface-container-low);
-    font-size: 0.9rem;
-}
-
-.tool__header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 8px;
-}
-
-.tool__name {
-    font-weight: 600;
-}
-
-.tool__status,
-.tool__header .meta {
-    color: var(--kima-on-surface-variant);
-    font-size: 0.8rem;
-}
-
-.tool__header .meta {
-    margin-top: 0;
-}
-
-.tool__body {
-    max-height: 240px;
-    margin: 6px 0 0;
-    padding: 0;
-    overflow: auto;
-    color: var(--kima-on-surface-variant);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 0.85rem;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
 }
 
 /* 输入区和消息区同宽，左右居中。 */

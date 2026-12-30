@@ -100,9 +100,6 @@ const status = computed(() => {
             <Text v-if="chat.compact" dim>
                 正在压缩上下文（{{ chat.compact.reason }}）：{{ chat.compact.text || chat.compact.reasoning }} █
             </Text>
-            <Text v-for="tool in chat.tools" :key="tool.toolCallId" dim>
-                工具 {{ tool.toolName }}（{{ tool.status }}）{{ tool.input }} {{ tool.output }}
-            </Text>
             <Text v-for="warning in chat.warnings" :key="warning" dim>警告：{{ warning }}</Text>
             <Text v-if="chat.retry" dim>
                 请求失败：{{ chat.retry.message }}，{{ Math.round(chat.retry.delay / 1000) }} 秒后重试
