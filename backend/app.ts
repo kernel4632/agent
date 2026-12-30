@@ -11,7 +11,7 @@ app 上有什么（模组 import 它，直接改字段）：
     app.ask        发一条消息（就是 agent.send）
     app.onEvent    agent-core 的每个事件先经过这里，再推给网页；模组包住它拦截
     app.push       推一条事件给所有网页；模组也用它推自己的事件（名字带上模组名，比如 settings:config）
-    app.snapshot() 第一次连上时给网页的完整状态：history、是否有 agent、正在跑的编号、等待中的审批、tail
+    app.snapshot() 第一次连上时给网页的完整状态：history、是否有 agent、正在跑的编号、tail
     app.serve      让配置生效 → 挂网页接口（api.ts 的 routes）→ 开始监听
 
 推给网页的事件：agent-core 的事件原样转发，外加 send() 这次调用本身的开始和结束：
