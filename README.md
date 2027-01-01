@@ -75,7 +75,7 @@ TUI 的键鼠：`Enter` 发送、`Shift/Alt/Ctrl+Enter` 换行、`Esc` 打断正
 
 ## 配置文件
 
-默认在用户目录的 `~/.agent/config.json`，环境变量 `AGENT_CONFIG` 可以换成别的路径（像 opencode 的 `OPENCODE_CONFIG`）。
+主目录默认 `~/.agent`，环境变量 `AGENT_HOME` 可以换成别的目录；`config.json` 就在主目录里。
 agent-core 和每个模组各占一块，互不干扰。第一次启动没有它时，从项目里的 `config.example.json` 复制一份：
 
 ```json

@@ -1,6 +1,6 @@
 /*
 配置文件：全项目只有这里知道 config.json 在哪、怎么读写。后端和启动器都从这里读。
-默认在用户目录的 .agent/config.json；环境变量 AGENT_CONFIG 可以换成别的路径（像 opencode 的 OPENCODE_CONFIG）。
+主目录默认 ~/.agent；环境变量 AGENT_HOME 可以换成别的目录，config.json 就在主目录里。
 没有这个文件时，第一次读就从项目里的 config.example.json 复制一份（默认值都写在那份文件里，代码里不藏默认值）。
 
 config.json 的形状：
@@ -23,7 +23,9 @@ export interface Config {
     [block: string]: any
 }
 
-export const path = process.env.AGENT_CONFIG ?? join(homedir(), '.agent', 'config.json')
+// 主目录：AGENT_HOME 优先，默认 ~/.agent。config.json 和模组的数据文件都挂在这。
+export const home = process.env.AGENT_HOME ?? join(homedir(), '.agent')
+export const path = join(home, 'config.json')
 
 export function read(): Config {
     if (!existsSync(path)) {

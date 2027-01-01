@@ -6,22 +6,22 @@
     await loadBackend(app)                             // 依次 import 各模组的 backend.ts
 
 - root               仓库根目录，run.ts 和 web.ts 共用，只有一个来源
-- mods()             扫两处找开着的模组：项目的 mods/ 和 AGENT_HOME（默认 ~/.agent）下的 mods/，
-                     同名以后者为准；config.json 的 disabled 可关掉，按 requires 拓扑排序：
-                     被依赖的先加载；缺依赖或循环依赖直接报错
+- mods()             扫两处找开着的模组：项目的 mods/ 和主目录下的 mods/，同名以后者为准；
+                     config.json 的 disabled 可关掉，按 requires 拓扑排序：被依赖的先加载；
+                     缺依赖或循环依赖直接报错。mod.json 可选：有它就读 requires；
+                     没它但有 backend.ts 或 frontend/index.ts 也算模组
 - loadBackend(app)   依次 import 各模组的 backend.ts 并调用它导出的 setup(app)，对比前后字段打印「换了 app.xxx（前面已有 yyy）」，
                      方便发现两个模组互相挡住
 - entry(dir, base)   在 dir 下按文件名找文件（先 .ts 后 .js），web.ts 也用它
 */
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { read } from '../backend/config'
+import { home, read } from '../backend/config'
 
 export const root = join(import.meta.dir, '..') // 仓库根目录：load/ 的上一级
-// 模组扫描的两处目录：项目的 mods/ 和 AGENT_HOME（没设就是 ~/.agent）下的 mods/。
-const modDirs = [join(root, 'mods'), join(process.env.AGENT_HOME ?? join(homedir(), '.agent'), 'mods')]
+// 模组扫描的两处目录：项目的 mods/ 和主目录下的 mods/。
+const modDirs = [join(root, 'mods'), join(home, 'mods')]
 
 export interface Mod {
     name: string
@@ -41,8 +41,16 @@ export function mods(): Mod[] {
     for (const modDir of modDirs) {
         for (const name of existsSync(modDir) ? readdirSync(modDir).sort() : []) {
             const dir = join(modDir, name)
-            if (disabled.has(name) || !existsSync(join(dir, 'mod.json'))) continue // 没有 mod.json 的不算模组
-            found.set(name, { name, dir, requires: JSON.parse(readFileSync(join(dir, 'mod.json'), 'utf8')).requires ?? [] })
+            if (disabled.has(name)) continue
+            // mod.json 可选：有它就读 requires；没它但有 backend.ts 或 frontend/index.ts 也算模组。
+            const manifest = join(dir, 'mod.json')
+            const hasEntry = entry(dir, 'backend') || entry(join(dir, 'frontend'), 'index')
+            if (!existsSync(manifest) && !hasEntry) continue
+            found.set(name, {
+                name,
+                dir,
+                requires: existsSync(manifest) ? JSON.parse(readFileSync(manifest, 'utf8')).requires ?? [] : [],
+            })
         }
     }
     const order: Mod[] = []

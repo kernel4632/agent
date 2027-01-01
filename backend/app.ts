@@ -3,6 +3,7 @@
 
 app 上有什么（模组 import 它，直接改字段）：
     app.config     整份 config.json（读写见 config.ts）
+    app.home       主目录（AGENT_HOME，默认 ~/.agent）：config.json 在这，模组的数据文件也挂这
     app.agent      agent-core 实例，就是这一个会话；还没有模型时是 null，有了模型才创建
     app.http       Elysia 实例，直接 app.http.get('/api/xxx', ...) 加接口
     app.run        正在跑的那次 send 的编号；没在跑是 null
@@ -33,7 +34,7 @@ app 上有什么（模组 import 它，直接改字段）：
 import { Agent, type Config as CoreConfig, type Event } from '@kernel4632/agent-core'
 import { Elysia } from 'elysia'
 import { routes } from './api'
-import { read, type Config } from './config'
+import { home, read, type Config } from './config'
 
 export type { CoreConfig }
 
@@ -69,6 +70,7 @@ export interface Snapshot {
 // app 的形状写在这里：模组换函数时有类型提示，app 自己引用自己时也不用靠推断。
 export interface App {
     config: Config
+    home: string
     agent: Agent | null
     http: Elysia
     run: number | null
@@ -83,6 +85,7 @@ export interface App {
 
 export const app: App = {
     config: read(),
+    home,
     agent: null,
     http: new Elysia(),
     run: null,

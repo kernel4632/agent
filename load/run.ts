@@ -14,8 +14,8 @@
 run / tui 会先智能判断后端：配置的端口上有服务就直接连上去（和网页同一个会话、同一份历史）；
 没有就在本进程把后端带起来（import app → 加载模组 → serve），tui 的子进程连它。
 
-配置文件默认在 ~/.agent/config.json，环境变量 AGENT_CONFIG 可以换路径（见 backend/config.ts）。
-模组 = mods/<名字>/ 文件夹：mod.json 决定加载顺序，backend.ts 改后端，config.ts 是设置项说明，frontend/ 改前端。
+主目录默认 ~/.agent，环境变量 AGENT_HOME 可以换目录；config.json 就在主目录里（见 backend/config.ts）。
+模组 = mods/<名字>/ 文件夹：backend.ts 改后端（导出 setup(app)），frontend/ 改前端（导出 setup(frontend)），mod.json 可选（requires 声明依赖）。
 config.json 里写 "disabled": ["模组名"] 可以关掉模组（重启后生效）。
 */
 

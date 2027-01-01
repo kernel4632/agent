@@ -7,10 +7,9 @@ App 类型走相对路径 type-only 导入——运行时被擦除，不产生�
 - 存：message（history 追加）和 compact-end（压缩重写 history）事件之后写盘，
   先写临时文件再改名，防止写一半损坏。
 - 恢复：原 apply 跑完，agent 存在且 history 还空着时，把磁盘历史注进去。
-- 文件：默认 AGENT_HOME（没设就是 ~/.agent）下的 history.json，config.json 的 persistence.file 可换路径。
+- 文件：主目录（app.home，即 AGENT_HOME，默认 ~/.agent）下的 history.json。零配置项。
 */
 
-import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import type { App } from '../../backend/app'
@@ -19,8 +18,7 @@ import type { App } from '../../backend/app'
 type Message = NonNullable<App['agent']>['history'][number]
 
 export function setup(app: App) {
-    // 存储路径：config.json 的 persistence.file 可换，默认 AGENT_HOME（没设就是 ~/.agent）下的 history.json。
-    const file: string = app.config.persistence?.file ?? join(process.env.AGENT_HOME ?? join(homedir(), '.agent'), 'history.json')
+    const file = join(app.home, 'history.json')
 
     // 读盘：文件没有或坏了都当空历史，不拦启动。
     function load(): Message[] {

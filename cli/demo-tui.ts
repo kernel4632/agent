@@ -10,19 +10,18 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { MockLanguageModelV4 } from 'ai/test'
 
-// 临时配置必须在 import backend 之前设好：backend/config.ts 在模块加载时就读 AGENT_CONFIG。
+// 临时主目录必须在 import backend 之前设好：backend/config.ts 在模块加载时就读 AGENT_HOME。
 const cfgDir = join(process.env.TEMP ?? '.', 'agent-demo-tui')
 mkdirSync(cfgDir, { recursive: true })
-const cfgPath = join(cfgDir, 'config.json')
 writeFileSync(
-    cfgPath,
+    join(cfgDir, 'config.json'),
     JSON.stringify({
         core: { loop: { idleRounds: 1 } },
         server: { port: 34580, hostname: '127.0.0.1', devPort: 34581 },
         disabled: [],
     }),
 )
-process.env.AGENT_CONFIG = cfgPath
+process.env.AGENT_HOME = cfgDir
 
 const { app } = await import('backend')
 const { loadBackend } = await import('../load/mods')
